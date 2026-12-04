@@ -17,6 +17,21 @@ internal static partial class Program
             return button;
         }
 
+        // Icon plus a short visible label; the accessible name and tooltip keep the full description.
+        Button LabelledCommand(string text, string name, string glyph, Action execute)
+        {
+            var button=MakeButton(name,execute,"Quiet");
+            var content=new StackPanel {Orientation=Orientation.Horizontal};
+            content.Children.Add(new TextBlock {Text=glyph,FontFamily=SidebarIconFont,FontSize=14,Margin=new Thickness(0,0,8,0),
+                VerticalAlignment=VerticalAlignment.Center});
+            content.Children.Add(new TextBlock {Text=text,FontSize=13.5,VerticalAlignment=VerticalAlignment.Center});
+            button.Content=content;
+            button.Padding=new Thickness(10,7,12,7);
+            button.Margin=new Thickness(0,0,6,6);
+            AutomationProperties.SetName(button,name);
+            return button;
+        }
+
         FrameworkElement SectionHeading(string label,string glyph,double size=15)
         {
             var header=new DockPanel();

@@ -51,16 +51,18 @@ internal static partial class Program
 
             var startup=Column();
             startup.Children.Add(SectionHeading("Startup & downloads","\uE896"));
+            // Preferences are saved as soon as they change; there is no separate Save button.
+            Action<Action> autosave=change=>{try{change();result.Text="Saved.";}catch(Exception ex){result.Text=DescribeException(ex);}};
             var gui=new CheckBox{Content="Open graphical interface",IsChecked=useGui.IsChecked,Margin=new Thickness(0,6,0,0)};
             var folder=new CheckBox{Content="Open folder on completion",IsChecked=openAfter.IsChecked};
-            var download=new CheckBox{Content="Download again",IsChecked=force.IsChecked,ToolTip="Bypass cached downloads for the next operation."};
-            gui.Click+=(s,e)=>useGui.IsChecked=gui.IsChecked;startup.Children.Add(gui);
-            folder.Click+=(s,e)=>openAfter.IsChecked=folder.IsChecked;startup.Children.Add(folder);
+            var checkUpdates=new CheckBox{Content="Check for updates on launch",IsChecked=Settings.Bool("app.check_updates"),
+                ToolTip="Checks GitHub for a newer nightly when the window opens and marks games that can be updated."};
+            var download=new CheckBox{Content="Download again (next operation)",IsChecked=force.IsChecked,ToolTip="Bypass cached downloads for the next operation. Not saved."};
+            gui.Click+=(s,e)=>autosave(()=>{useGui.IsChecked=gui.IsChecked;SavePreferences();});startup.Children.Add(gui);
+            folder.Click+=(s,e)=>autosave(()=>{openAfter.IsChecked=folder.IsChecked;SavePreferences();});startup.Children.Add(folder);
+            checkUpdates.Click+=(s,e)=>autosave(()=>SaveSettings(new System.Collections.Generic.Dictionary<string,string>{{"app.check_updates",checkUpdates.IsChecked==true?"true":"false"}}));startup.Children.Add(checkUpdates);
             download.Click+=(s,e)=>force.IsChecked=download.IsChecked;startup.Children.Add(download);
-            var savePreferences=new Button{Content=ActionLabel("Save preferences"),Padding=new Thickness(10,7,10,7),
-                Margin=new Thickness(0,8,0,0),HorizontalAlignment=HorizontalAlignment.Left};
-            savePreferences.Click+=(s,e)=>{try{SavePreferences();result.Text="Preferences saved.";}catch(Exception ex){result.Text=DescribeException(ex);}};
-            var startupCard=Card(startup,new Thickness(12));startupCard.Margin=new Thickness(0,0,0,12);startup.Children.Add(savePreferences);preferences.Children.Add(startupCard);
+            var startupCard=Card(startup,new Thickness(12));startupCard.Margin=new Thickness(0,0,0,12);preferences.Children.Add(startupCard);
 
             var artwork=Column();artwork.Children.Add(SectionHeading("SteamGridDB","\uEB9F"));
             var secret=new PasswordBox{Password=ArtworkToken()??"",Padding=new Thickness(8),Margin=new Thickness(0,8,0,0),
@@ -71,19 +73,26 @@ internal static partial class Program
             var reveal=new CheckBox{Content="Show API key"};artwork.Children.Add(reveal);
             reveal.Checked+=(s,e)=>{plain.Text=secret.Password;plain.Visibility=Visibility.Visible;secret.Visibility=Visibility.Collapsed;};
             reveal.Unchecked+=(s,e)=>{secret.Password=plain.Text;plain.Clear();plain.Visibility=Visibility.Collapsed;secret.Visibility=Visibility.Visible;};
+            // The key is saved when the field loses focus or the dialog closes. An empty field keeps the stored key.
+            string savedKey=ArtworkToken()??"";
+            Action persistKey=()=>{
+                string value=(reveal.IsChecked==true?plain.Text:secret.Password).Trim();
+                if(value.Length==0||value==savedKey)return;
+                try{SaveArtworkToken(value);savedKey=value;artworkAttempts.Clear();result.Text="API key saved.";}
+                catch(Exception ex){result.Text=DescribeException(ex);}
+            };
+            secret.LostFocus+=(s,e)=>persistKey();plain.LostFocus+=(s,e)=>persistKey();
             var artworkActions=new WrapPanel{Margin=new Thickness(0,8,0,0)};
-            var save=new Button{Content=ActionLabel("Save key"),Padding=new Thickness(10,7,10,7),Margin=new Thickness(0,0,6,0)};
-            save.Click+=(s,e)=>{try{SaveArtworkToken(reveal.IsChecked==true?plain.Text:secret.Password);artworkAttempts.Clear();result.Text="API key saved.";}catch(Exception ex){result.Text=DescribeException(ex);}};
             var account=new Button{Content=ActionLabel("Get key"),Style=(Style)FindResource("Quiet"),Padding=new Thickness(8,7,8,7)};
             account.Click+=(s,e)=>Shell("https://www.steamgriddb.com/profile/preferences");
-            artworkActions.Children.Add(save);artworkActions.Children.Add(account);artwork.Children.Add(artworkActions);
+            artworkActions.Children.Add(account);artwork.Children.Add(artworkActions);
             var artworkCard=Card(artwork,new Thickness(12));artworkCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(artworkCard);
 
             var advanced=Column();advanced.Children.Add(SectionHeading("Advanced","\uE713"));
             var tools=new WrapPanel{Margin=new Thickness(0,8,0,0)};
-            var openToml=IconCommand("Open settings file","\uE8A5",()=>{string toml=Path.Combine(AppRoot,"OptiScaler-Tools.toml");if(!File.Exists(toml)){Settings.FilePath=toml;Settings.Save();}Shell(toml);});
-            var clear=IconCommand("Clear Streamline cache","\uE74D",async()=>{if(busy)return;dialog.Close();SelectPage(3);await Execute("clear");});
-            var logsLink=IconCommand("View activity logs","\uE9D9",()=>{dialog.Close();SelectPage(3);});
+            var openToml=LabelledCommand("Settings file","Open settings file","\uE8A5",()=>{string toml=Path.Combine(AppRoot,"OptiScaler-Tools.toml");if(!File.Exists(toml)){Settings.FilePath=toml;Settings.Save();}Shell(toml);});
+            var clear=LabelledCommand("Clear Streamline","Clear Streamline cache","\uE74D",async()=>{if(busy)return;dialog.Close();SelectPage(3);await Execute("clear");});
+            var logsLink=LabelledCommand("Activity logs","View activity logs","\uE9D9",()=>{dialog.Close();SelectPage(3);});
             tools.Children.Add(openToml);tools.Children.Add(clear);tools.Children.Add(logsLink);advanced.Children.Add(tools);
             var advancedCard=Card(advanced,new Thickness(12));advancedCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(advancedCard);
 
@@ -141,7 +150,7 @@ internal static partial class Program
                     result.Text=summary;status.Text=summary;
                     RefreshState();
                     string latest=LatestBuild();
-                    if(latest!=null)FillInstallPackages(latest);
+                    if(latest!=null)FillInstallPackages(SelectedPackage());
                     if(iniTarget.SelectedIndex==0){
                         if(string.IsNullOrEmpty(editedIni)||!File.Exists(editedIni)){
                             if(latest!=null){RefreshIniSubjects(Path.Combine(latest,"OptiScaler.ini"));LoadPackageIni(false);}
@@ -168,6 +177,7 @@ internal static partial class Program
             clear.IsEnabled=!busy;
             optimizeButton.IsEnabled=clearCacheButton.IsEnabled=deleteOldButton.IsEnabled=!busy;
             actions.Add(optimizeButton);actions.Add(clearCacheButton);actions.Add(deleteOldButton);
+            dialog.Closing+=(s,e)=>persistKey();
             dialog.Closed+=(s,e)=>{
                 if(harborThemePicker!=null)harborThemePicker.SelectionChanged-=syncFromSidebar;
                 plain.Clear();secret.Clear();settingsDialog=null;

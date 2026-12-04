@@ -393,6 +393,7 @@ internal static partial class Program
             UserProfileTests(Path.Combine(dir,"user-profile"));
             GameTitleTests(Path.Combine(dir,"game-titles"));
             StorageTests(Path.Combine(dir,"storage"));
+            AutomationTests(Path.Combine(dir,"automation"));
             Console.WriteLine("All tests passed.");
         } finally { Root=savedRoot; try { if(Directory.Exists(dir)) Directory.Delete(dir,true); } catch { } }
     }

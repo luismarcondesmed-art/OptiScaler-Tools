@@ -190,6 +190,7 @@ internal static partial class Program
         if (pathTracing && !string.IsNullOrWhiteSpace(metadata.versionSha256) &&
             !string.Equals(metadata.versionSha256, Hash(Path.Combine(package, "OptiScaler.dll")), StringComparison.OrdinalIgnoreCase))
             throw new AppError("E_PACKAGE_HASH", 30, "The selected Path Tracing package DLL does not match its manifest.");
+        EnsureGameClosed(executable);
         var previous=ReadGameManifest(game);
         if(previous==null){var prof=ReadProfileManifest(executable);if(prof!=null&&!string.IsNullOrEmpty(prof.executable)&&SameExecutable(prof.executable,executable))previous=prof;}
         string proxy=SelectProxy(game,requested,previous);

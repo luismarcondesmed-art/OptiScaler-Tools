@@ -39,7 +39,8 @@ internal static partial class Program {
             if(game==null)panel.Children.Add(Text("Install OptiScaler into a game to manage its settings and updates.",14,"#CBCDD4"));
             else{
                 var versions=new TextBlock{Text="OptiScaler "+game.OptiScaler+"  ·  Streamline "+game.Streamline,FontSize=13.5,Foreground=Token("TextPrimary"),TextWrapping=TextWrapping.Wrap,ToolTip=game.TechnicalInfo};System.Windows.Documents.Typography.SetNumeralAlignment(versions,FontNumeralAlignment.Tabular);panel.Children.Add(versions);
-                var state=Text("\u25CF  "+game.Status+"",13,"#9EE8B8");state.Margin=new Thickness(0,8,0,0);panel.Children.Add(state);
+                bool updateAvailable=game.UpdateAvailable;
+                var state=Text("\u25CF  "+game.Status+(updateAvailable?"  \u00B7  "+LatestKnownNightly():""),13,"#9EE8B8");state.Margin=new Thickness(0,8,0,0);if(updateAvailable){state.FontWeight=FontWeights.Medium;state.ToolTip="A newer official nightly is available. Update keeps this game's INI, loader and OptiPatcher preference.";}panel.Children.Add(state);
                 var path=Text(game.Folder,11,"#A4A6AF");path.Margin=new Thickness(0,7,0,0);path.TextWrapping=TextWrapping.NoWrap;path.TextTrimming=TextTrimming.CharacterEllipsis;path.ToolTip=game.Executable;panel.Children.Add(path);
             }
             var tools=new WrapPanel{Margin=new Thickness(0,18,0,0)};panel.Children.Add(tools);

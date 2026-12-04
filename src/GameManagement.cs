@@ -11,6 +11,7 @@ internal static partial class Program {
         WriteEvent("WARN","PATCHER_RETAINED","Kept the existing x64 OptiPatcher and enabled ASI loading; latest rolling version was not installed.",new{reason=otherwise,sha256=Hash(target)});return "retained-local";
     }
     static async Task RefreshGamePatcher(string executable) {
+        EnsureGameClosed(executable);
         var m=ManagedGame(executable);string folder=Path.GetDirectoryName(Path.GetFullPath(executable));
         string work=Path.Combine(DataRoot,"patcher-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
         string backup=Path.Combine(BackupRoot,DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-patcher-"+Guid.NewGuid().ToString("N"));
@@ -46,6 +47,8 @@ internal static partial class Program {
     }
     static async Task UpdateOneGame(string executable,bool prepare=true,bool worker=true,string requestedPackage=null,bool forceReinstall=false) {
         executable=Path.GetFullPath(executable);
+        // Check before downloading or preparing anything.
+        EnsureGameClosed(executable);
         GameManifest m=null;
         try { m=ManagedGame(executable); }
         catch(AppError e) {
@@ -78,6 +81,7 @@ internal static partial class Program {
     }
     // A proxy change copies only the loader. It does not rebuild or upgrade the game package.
     static void ChangeGameProxy(string executable,string requested,bool forceRepair=false) {
+        EnsureGameClosed(executable);
         var m=ManagedGame(executable);string folder=Path.GetDirectoryName(Path.GetFullPath(executable));
         string old=m.proxy=="dxgi"?"dxgi.dll":m.proxy=="asi"?"OptiScaler.asi":"winmm.dll";
         string source=Contained(folder,old);
@@ -167,6 +171,7 @@ internal static partial class Program {
             WriteEvent("INFO","GAME_REMOVED","Game folder is no longer on disk; removed the entry from Installed games.",new{executable=executable,folderMissing=true});
             return;
         }
+        EnsureGameClosed(executable);
         var m=ReadGameManifest(folder)??ReadProfileManifest(executable);
         if(m==null||m.files==null||string.IsNullOrEmpty(m.executable)||!SameExecutable(m.executable,executable)){
             if(!File.Exists(executable)||forceRemoveModified){

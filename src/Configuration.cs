@@ -8,7 +8,7 @@ using System.Collections.Generic;
 internal sealed class AppSettings
 {
     internal readonly Dictionary<string,string> Values=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) {
-        {"app.gui","true"},{"app.open_output","true"},
+        {"app.gui","true"},{"app.open_output","true"},{"app.check_updates","true"},
         {"game.executable",""},{"game.proxy","auto"},{"game.optipatcher","auto"},
         {"ini.dx11_upscaler","auto"},{"ini.dx12_upscaler","auto"},{"ini.vulkan_upscaler","auto"},
         {"ini.fg_enabled","auto"},{"ini.fg_input","nvngxfg"},{"ini.fg_output","fsrfg"},{"ini.fg_replacement","Combo"},
@@ -47,7 +47,7 @@ internal sealed class AppSettings
         return raw;
     }
     internal void Validate() {
-        foreach(string key in new[]{"app.gui","app.open_output"}) if(!new[]{"true","false"}.Contains(Get(key))) throw Error(0,key+" requires true/false.");
+        foreach(string key in new[]{"app.gui","app.open_output","app.check_updates"}) if(!new[]{"true","false"}.Contains(Get(key))) throw Error(0,key+" requires true/false.");
         if(!new[]{"auto","dxgi","asi","winmm"}.Contains(Get("game.proxy"))) throw Error(0,"game.proxy: use auto, dxgi, asi, or winmm.");
         if(!new[]{"auto","off"}.Contains(Get("game.optipatcher"))) throw Error(0,"game.optipatcher: use auto or off.");
         foreach(var field in Program.ProfileFields) if(!field.Options.Any(x=>x.Value.Equals(Get(field.ConfigKey),StringComparison.OrdinalIgnoreCase))) throw Error(0,"Invalid value for "+field.ConfigKey+": "+Get(field.ConfigKey));

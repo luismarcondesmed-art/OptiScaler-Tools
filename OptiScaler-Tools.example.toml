@@ -2,6 +2,8 @@
 [app]
 gui = true
 open_output = true
+# true checks GitHub for a newer nightly when the window opens and marks games that can be updated.
+check_updates = true
 
 [game]
 executable = ''

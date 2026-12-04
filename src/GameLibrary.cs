@@ -24,7 +24,16 @@ internal static partial class Program
         public string UpdatedUtc {get;set;} public string LastResult {get;set;} public string ErrorCode {get;set;}
         public string CardSummary {get{return (OptiScaler??"Unknown nightly")+"   /   Streamline "+(Streamline??"unknown")+"   /   "+Proxy+"   /   "+Status;}}
         public string Folder {get{return Path.GetDirectoryName(Executable);}}
-        public string Status {get{return !File.Exists(Executable)?"Executable missing":ReadGameManifest(Folder)==null?"Installation missing":LastResult??"Installed";}}
+        public string Status {get{
+            if(!File.Exists(Executable))return "Executable missing";
+            if(ReadGameManifest(Folder)==null)return "Installation missing";
+            string result=LastResult??"Installed";
+            // A newer online nightly only replaces a successful state; failures stay visible.
+            if((result=="Installed"||result=="Updated")&&GameUpdateAvailable(this))return "Update available";
+            return result;
+        }}
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public bool UpdateAvailable {get{return Status=="Update available";}}
     }
     internal sealed class GameLibrary {
         public int schema {get;set;}

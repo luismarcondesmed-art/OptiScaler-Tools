@@ -75,6 +75,7 @@ Keep **OptiScaler-Tools.toml** next to the executable. Existing values remain co
 [app]
 gui = true
 open_output = true
+check_updates = true
 
 [game]
 executable = 'D:\Games\My Game\Binaries\Win64\Game-Win64-Shipping.exe'
@@ -83,6 +84,8 @@ optipatcher = 'auto'
 ```
 
 With `app.gui = true`, starting without arguments opens the graphical interface. With `false`, it opens the console and prepares the latest nightly. `--gui` forces the interface. Explicit commands use CLI mode.
+
+With `app.check_updates = true` (the default), the window checks GitHub for the newest nightly when it opens and marks each game that runs an older official nightly as **Update available**. With `false`, nothing is requested at startup; **Refresh** on the Package updates page checks on demand. The last known release is cached, so the badge also works offline. Path Tracing installations are never flagged.
 
 `proxy` accepts `auto`, `dxgi`, `asi`, or `winmm`. `optipatcher` accepts `auto` or `off`. The `[ini]` values define the default profile used when preparing new packages. The supplied configuration documents every supported key. The parser supports these named tables, quoted strings, booleans, and comments; it is not a general-purpose TOML implementation. Unknown or duplicate keys and invalid values produce `E_CONFIG` with the line number.
 
@@ -123,7 +126,9 @@ OptiPatcher uses a positive executable-name match from the official `dllmain.cpp
 
 Source: https://github.com/optiscaler/OptiPatcher
 
-The helper does not start the game. Installations from a prepared package do not re-check the newest online release; use Update first if current components are required. **Edit OptiScaler.ini** on the Install page opens the game's actual INI directly.
+The helper does not start the game. On the Install page the default package is **Latest official nightly · prepared automatically**: the newest nightly is downloaded and prepared as part of the installation, so a separate Update step is not required. If GitHub cannot be reached and a prepared package already exists, that package is used and `W_PACKAGE_FALLBACK` is logged. Selecting a specific prepared package installs it as-is without checking online. **Edit OptiScaler.ini** on the Install page opens the game's actual INI directly.
+
+Install, Update, Change proxy, OptiPatcher refresh, and Uninstall check whether any program is running from the game folder before touching files. If one is, the operation stops with `E_GAME_RUNNING` / exit code 50 and nothing is changed; close the game and try again.
 
 ## Installed games and Update all
 
@@ -132,6 +137,8 @@ The helper does not start the game. Installations from a prepared package do not
 **Update all** checks and prepares the latest nightly once, then updates every registered game in sequence. Each game keeps its installed loader and OptiPatcher preference. Existing INI values, custom sections, and comments are retained; missing settings from the new package are added. Supported OptiPatcher installation may enable `LoadAsiPlugins` as required. Each game receives its own file backup and transaction. Close the games first.
 
 A failed or missing game does not stop later games from updating. Per-game results remain visible, and logs record `BATCH_START`, `BATCH_GAME`, `BATCH_GAME_FAILED`, and `BATCH_COMPLETE`. Partial completion returns `E_BATCH_PARTIAL` / exit code 55. If preparing the new package fails, no game is updated. Games that have moved or lost their manifest remain listed as missing; import the new executable path and remove the obsolete entry.
+
+Each game card shows its status and three labelled actions: **Update**, **Configure** (opens the game's INI), and **More** (proxy, OptiPatcher, files, and removal). Preferences in **Settings** are saved as soon as they change; the SteamGridDB key is saved when its field loses focus or the dialog closes, and an empty field keeps the stored key.
 
 Select a game to **Open folder**, **Edit INI**, or **Remove from list**. Removing a game does not delete or uninstall its files; it also prevents history discovery from automatically re-adding it. Explicit import adds it again. The list and its backup are saved locally at `source/.cache/installed-games.json` and `.json.bak`; keep that file when moving the app to another folder. It is excluded from GitHub and portable release packages.
 
