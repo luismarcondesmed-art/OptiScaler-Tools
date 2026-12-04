@@ -1,0 +1,51 @@
+---
+name: optiscaler-wpf-harbor
+description: >-
+  Guia de arquitetura visual WPF, sistema de design Harbor v2.1, navegação lateral Fluent,
+  temas dinâmicos (System/Dark/Light), acessibilidade UI Automation e validação da seção 14.4
+  no OptiScaler Tools. Use antes de modificar telas, controles, estilos XAML ou temas.
+---
+
+# Interface WPF, Harbor v2.1 e Navegação Fluent — OptiScaler Tools
+
+Antes de qualquer alteração visual ou de layout, consulte obrigatoriamente:
+1. `docs/HARBOR-DESIGN-GUIDE.md` — contrato global Harbor v2.1.
+2. `docs/PROJECT-BRIEF.md` — prioridades, fluxos e restrições do OptiScaler Tools.
+3. `docs/DESIGN-DECISIONS.md` — histórico de decisões, métricas de contraste e limitações registradas.
+
+Precedência: **instrução explícita do usuário → regras NÚCLEO do guia → `PROJECT-BRIEF.md` → regras ADAPTÁVEIS → recomendações de UX**.
+
+## 1. Mapa dos Arquivos de UI (`src/`)
+
+- `Theme.xaml`: Dicionário base de recursos e `ControlTemplate`s (`SidebarItem`, `SidebarAction`, botões, combos, cards e inputs).
+- `HarborTheme.cs`: Controlador de temas `System`, `Dark` e `Light`, paleta semântica (`BgSidebar`, `BgPrimary`, `BgSurface`, `BgElevated`, `TextPrimary`, `TextMuted`), reação a `SystemEvents.UserPreferenceChanged` (`AppsUseLightTheme`) e persistência em `%APPDATA%/optiscaler_tool/theme.txt` (`theme-test.txt` em `TestMode`).
+- `HarborRefinements.cs` & `CompactInterface.cs`: Ajustes de densidade, cabeçalhos curtos com ícones Fluent, divisores (`GridSplitter`) e organização em duas/três colunas sem rolagem desnecessária em `1024×700` DIPs.
+- `NavigationInterface.cs`: Painel lateral inspirado no Windows `NavigationView` (`240` px expandido, `72` px compacto abaixo de `1120` DIPs, alternável via botão hambúrguer ou `Ctrl+B`), grupos `Games` e `Tools`, `Settings` no rodapé e navegação por teclado (`Tab`, setas, `Home`/`End`, `Enter`).
+- `Interface.cs`: Construção principal das 5 páginas (`Installed games`, `Package updates`, `Install a game`, `Configuration`, `Activity logs`), telas de ação por jogo (`Manage game`) e métodos de teste integrados.
+- `ApplicationSettingsInterface.cs`, `ArtworkInterface.cs`, `GameTitleInterface.cs`, `KeyboardInterface.cs` & `RayRegenerationInterface.cs`: Central `Settings`, galeria assíncrona SteamGridDB com thumbs/cache, identificação de títulos, atalhos globais e controles `[FSR-RR]`.
+
+## 2. Regras Críticas de WPF no Projeto
+
+1. **Nunca congelar nem compartilhar instâncias mutáveis em templates estáticos sem referência dinâmica**:
+   - Em WPF, `ControlTemplate` e `Style.Setters` podem congelar (`Freeze`) `SolidColorBrush` compartilhados e disparar exceção de somente leitura ao abrir a janela ou trocar de tema com biblioteca preenchida.
+   - Use sempre `SetResourceReference(...)` em código C# e `{DynamicResource ...}` em `Theme.xaml` para cores e pincéis controlados por `ApplyHarborTheme()`.
+2. **Paleta neutra e superfícies sólidas**:
+   - Telas operacionais (`Package updates`, `Install a game`, `Configuration`, `Activity logs`, `Settings`, `Manage game`) usam superfícies sólidas neutras e ação primária neutra de alto contraste (`HarborPrimaryForeground`).
+   - Apenas a área hero de `Installed games` exibe arte paisagem real em opacidade total, separada do painel sólido de detalhes (sem lavagem cinza, blur ou gradiente artificial sobre a arte).
+3. **Atalhos e Acessibilidade (`AutomationProperties`)**:
+   - Todo botão de ícone (ex.: expandir/recolher menu, atalhos em `Settings`, ações rápidas de card) **deve** definir `AutomationProperties.SetName(...)` e `ToolTip` em inglês.
+   - Preservar todos os atalhos existentes:
+     - `Alt+1`..`Alt+5`: `Installed games`, `Package updates`, `Install a game`, `Configuration`, `Activity logs`.
+     - `Ctrl+B`: alternar sidebar expandida/compacta.
+     - `Ctrl+F`: focar busca (`Installed games`, `Configuration`, `Activity logs`).
+     - `Ctrl+S`: salvar alterações no editor `.ini`.
+     - `Esc`: voltar de tela de ação do jogo para a biblioteca.
+     - `F1`: exibir ajuda de atalhos.
+
+## 3. Checklist de Validação Visual e Acessível (Seção 14.4)
+
+Ao alterar a interface:
+1. Adicionar ou atualizar verificações automatizadas no método de teste WPF correspondente (executado via `--ui-test` em workspace isolado).
+2. Validar nos temas **Dark** e **Light** (e lógica **System**) nas resoluções desktop aplicáveis: `1920×1080`, `1440×900` e `1024×768` (respeitando o mínimo `1024×700` DIPs — registrar explicitamente que `390×844` não se aplica a esta janela desktop).
+3. Conferir contraste de texto/foco sobre superfícies, ordem de tabulação (`IsTabStop`, foco visível) e ações acessíveis sem depender exclusivamente de hover do mouse.
+4. Registrar em `docs/DESIGN-DECISIONS.md` a data, o que mudou, as métricas/testes executados, o caminho das capturas em `work/` ou `docs/design-validation/` e as limitações reais (ex.: leitor de tela real, DPI alto ou mudança ao vivo do tema do Windows se não tiverem sido exercitados manualmente).

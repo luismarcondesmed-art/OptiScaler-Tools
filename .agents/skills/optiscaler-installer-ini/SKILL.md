@@ -1,0 +1,48 @@
+---
+name: optiscaler-installer-ini
+description: >-
+  Contratos e arquitetura do preparador de pacotes (OptiScaler + Streamline), worker de instalação
+  transacional, proxies (dxgi/asi/winmm), OptiPatcher, backups deduplicados por SHA-256, perfil universal
+  (%APPDATA%/optiscaler_tool) e editor não-destrutivo de OptiScaler.ini. Use ao alterar lógica de negócio,
+  instalação, rollback, biblioteca de jogos ou parser TOML/INI.
+---
+
+# Pacotes, Instalador Transacional, Perfil Universal e Editor INI — OptiScaler Tools
+
+## 1. Preparação de Pacotes (`Program.cs`, `PreparedPackages.cs`, `Storage.cs`)
+
+- **OptiScaler nightly**: Consulta `optiscaler/OptiScaler-nightly` (incluindo pre-releases), filtra pacotes Windows x64 (`.zip`/`.7z`), baixa em até 8 segmentos HTTP Range com fallback para conexão única e valida tamanho + `digest` SHA-256 quando fornecido.
+- **NVIDIA Streamline**: Consulta `NVIDIA-RTX/Streamline`, ignora builds ARM/x86/Linux/debug/symbols, extrai apenas DLLs de produção em `bin/x64` para `source/streamline/` com `.manifest.json` (hashes por DLL) e remove o ZIP do SDK após verificação.
+- **Montagem (`output/<nightly>/`)**: Combina o pacote base com `source/dlssenabler/version.dll` (copiado como `OptiScaler/dlss-enabler-headless.dll`), `source/amd_files/*.dll`, `source/streamline/`, salva o template original em `OptiScaler/OptiScaler-Tools.defaults.ini` antes de aplicar o perfil `[ini]` do TOML e grava `instalacao.json` + `OptiScaler-Tools.changelog.md`.
+
+## 2. Instalador Transacional e Proxies (`GameInstaller.cs`, `GameManagement.cs`)
+
+- **Worker no mesmo binário**: A instalação roda via `OptiScaler-Tools.exe --setup-worker` com lock por destino (`.optiscaler.lock`), validando que o executável do jogo é PE x64 (`0x8664`) e que nenhum caminho contém links/junções (`ReparsePoint`) ou escape de diretório (`Contained`, `SafeFiles`).
+- **Ordem automática de proxy (`SelectProxy`)**:
+  1. `dxgi` (`dxgi.dll`)
+  2. `asi` (`OptiScaler.asi` + `source/asi_loader/asiloader.dll` instalado como `version.dll`)
+  3. `winmm` (`winmm.dll`)
+  - `Owned()` verifica se uma DLL existente pertence a uma instalação anterior gerenciada (hash no `OptiScaler-Tools.install.json` ou `OriginalFilename == "OptiScaler.dll"`). Arquivos de outros mods nunca são sobrescritos; se nenhum modo estiver livre, aborta com `E_PROXY_CONFLICT` (exit `51`).
+- **OptiPatcher**: Em modo `auto`, lê as regras positivas (`CHECK_UE(...)` e `exeName == ...`, ignorando comentários/macros) do `dllmain.cpp` oficial para executáveis na pasta do jogo. Quando suportado, instala `OptiScaler/plugins/OptiPatcher.asi` e define `[Plugins] LoadAsiPlugins=true`. Se offline, mantém patcher local válido com aviso.
+- **Backups deduplicados e Rollback**:
+  - Arquivos cujo SHA-256 já coincide com o destino não são regravados nem duplicados no backup.
+  - Originais `< 64 KiB` ficam diretamente na pasta da transação; originais `>= 64 KiB` são comprimidos com gzip uma única vez em `%APPDATA%/optiscaler_tool/.backups/.objects/<sha256>.gz` e referenciados em `compressedOriginals` no `transaction.json`.
+  - Em falha durante a instalação, o rollback restaura originais verificando o SHA-256 e remove arquivos novos (`ROLLBACK_OK` / `E_ROLLBACK`).
+  - `Remove OptiScaler` percorre o histórico de manifestos/transações (resolvendo junções via `GetFinalPathNameByHandleW` e pastas `legacy-*` renomeadas), restaura originais pré-instalação quando disponíveis, emite `W_BACKUP_MISSING` sem falhar com `DirectoryNotFoundException` caso um backup antigo da cadeia tenha sido removido do disco, remove subpastas `OptiScaler\` vazias e preserva DLLs modificadas externamente com `W_UNINSTALL_MODIFIED`. `Forget game` apenas remove o registro da biblioteca e adiciona a pasta a `ignoredFolders`.
+
+## 3. Perfil Universal Windows (`UserProfile.cs`, `GameLibrary.cs`, `SteamGridArtwork.cs`, `GameTitles.cs`)
+
+- Raiz em produção: `%APPDATA%/optiscaler_tool/` (em `TestMode`: `<Root>/.user-profile` ou `--test-profile`).
+- Estrutura por jogo: `<exe-sanitizado>-<hash10>/` com `game.json`, snapshot `OptiScaler.ini`, `installation.json` e `background.cover` manual opcional.
+- Raiz compartilhada: índice de jogos + `.bak`, `.artwork/` (imagens SteamGridDB `sgdb-*.cover` deduplicadas por ID), `.backups/`, `.workspaces.txt` (para resolver backups legados de outros diretórios) e `steamgriddb.key` (protegida por `ProtectedData` / Windows DPAPI para o usuário atual).
+- Identificação de títulos (`GameTitles.cs`): prioridade para título customizado pelo usuário → manifesto Steam (`steam_appid.txt` / `appmanifest_*.acf`) → jogo SteamGridDB selecionado/cacheado → metadados `FileVersionInfo` → nome limpo do executável (sem sufixos `Win64-Shipping`).
+
+## 4. Configuração TOML e Editor `OptiScaler.ini` (`Configuration.cs`, `EditorWorkflow.cs`, `IniDefaults.cs`)
+
+- **Parser `OptiScaler-Tools.toml`**: Aceita somente tabelas e chaves conhecidas (`[app]`, `[game]`, `[ini]`), strings entre aspas, booleanos e comentários; chaves desconhecidas/duplicadas ou valores inválidos lançam `E_CONFIG` (exit `10`) com número da linha.
+- **Edição não-destrutiva de `.ini`**:
+  - Alterar apenas as chaves efetivamente modificadas dentro de suas respectivas seções `[Section]`, preservando comentários multi-linha/inline, ordem, espaçamento de linhas intocadas e chaves desconhecidas (`Current: ...`).
+  - Sincronizar bidirecionalmente `Quick controls` e `All settings` sem perder edições pendentes ao pesquisar ou trocar de visualização.
+  - Sempre criar `.bak` antes de gravar e atualizar o snapshot em `%APPDATA%/optiscaler_tool/` quando o alvo for um jogo registrado (`SnapshotEditedGame`).
+  - `Reset to defaults` usa exclusivamente `OptiScaler/OptiScaler-Tools.defaults.ini` da mesma versão/release (nunca mistura defaults de outra release).
+  - Bloquear salvamento inline em combinações inválidas (`FGInput=nvngxfg` com `FGOutput` incompatível como `xefg`/`dlssg` nos pacotes oficiais suportados).

@@ -1,0 +1,128 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using FilePath=System.IO.Path;
+
+internal static partial class Program
+{
+    sealed partial class MainWindow
+    {
+        readonly ComboBox iniSubject=new ComboBox();readonly TextBlock resetHint=new TextBlock();Button resetIni,iniBrowse;
+        readonly RadioButton quickView=new RadioButton(),fullView=new RadioButton(),modelsView=new RadioButton();
+        ScrollViewer quickPane;
+        void BuildEditorPage()
+        {
+            var page=Page("Configuration","Edit the selected game's or package's OptiScaler.ini.");
+            var dock=new DockPanel();
+            var actionsBar=new DockPanel{Margin=new Thickness(0,8,0,0)};
+            resetIni=IconCommand("Reset to defaults","\uE777",StageFactoryDefaults);
+            DockPanel.SetDock(resetIni,Dock.Left);actionsBar.Children.Add(resetIni);
+            saveIni=MakeButton("Save changes",async()=>await Execute("ini"),"Primary");
+            saveIni.Margin=new Thickness(0);DockPanel.SetDock(saveIni,Dock.Right);actionsBar.Children.Add(saveIni);
+            changes.VerticalAlignment=VerticalAlignment.Center;changes.Margin=new Thickness(8,0,8,0);actionsBar.Children.Add(changes);
+            DockPanel.SetDock(actionsBar,Dock.Bottom);dock.Children.Add(actionsBar);
+
+            var source=new Grid{Margin=new Thickness(0,0,0,8)};
+            source.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(212)});
+            source.ColumnDefinitions.Add(new ColumnDefinition());
+            source.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            UseCompactCombo(iniTarget,"Configuration source");
+            iniTarget.Items.Add("OptiScaler package");iniTarget.Items.Add("Installed application");iniTarget.SelectedIndex=0;
+            iniTarget.Margin=new Thickness(0,0,6,0);source.Children.Add(iniTarget);Watch(iniTarget);
+            UseCompactCombo(iniSubject,"Configuration file");
+            iniSubject.Tag="Choose a configuration";iniSubject.Margin=new Thickness(0,0,6,0);
+            Grid.SetColumn(iniSubject,1);source.Children.Add(iniSubject);Watch(iniSubject);
+            var sourceActions=Row();
+            iniBrowse=IconCommand("Browse for an installed executable","\uE8B7",BrowseEditorApplication);
+            iniBrowse.Visibility=Visibility.Collapsed;
+            sourceActions.Children.Add(iniBrowse);
+            sourceActions.Children.Add(IconCommand("Reload configuration","\uE72C",RefreshConfig));
+            sourceActions.Children.Add(IconCommand("Open INI in text editor","\uE70F",ManualConfig));
+            Grid.SetColumn(sourceActions,2);source.Children.Add(sourceActions);
+            DockPanel.SetDock(source,Dock.Top);dock.Children.Add(source);
+            iniTarget.SelectionChanged+=(s,e)=>{
+                if(refreshing)return;int next=iniTarget.SelectedIndex;
+                if(!CanDiscard()){refreshing=true;iniTarget.SelectedIndex=currentIniTarget;refreshing=false;return;}
+                currentIniTarget=next;ClearIniSelection();RefreshIniSubjects();LoadSelectedSubject();
+            };
+            iniSubject.SelectionChanged+=(s,e)=>{if(refreshing)return;if(!CanDiscard()){refreshing=true;SetSubject(editedIni);refreshing=false;return;}LoadSelectedSubject();};
+
+            var views=Row();views.Margin=new Thickness(0,0,0,8);
+            foreach(var item in new[]{quickView,modelsView,fullView})
+            {
+                item.GroupName="EditorView";item.Style=(Style)FindResource("EditorTab");views.Children.Add(item);
+            }
+            quickView.Content=ActionLabel("Quick controls");
+            modelsView.Content=ActionLabel("Models & profiles");
+            fullView.Content=ActionLabel("All settings");
+            DockPanel.SetDock(views,Dock.Top);dock.Children.Add(views);
+
+            quickSettings.ColumnDefinitions.Add(new ColumnDefinition());
+            quickSettings.ColumnDefinitions.Add(new ColumnDefinition());
+            var rendering=Column();rendering.Margin=new Thickness(0,0,6,0);
+            rendering.Children.Add(FieldsCard("Upscaling","\uE740",ProfileFields.Take(3).ToArray(),3));
+            rendering.Children.Add(FieldsCard("Frame generation","\uE7F4",ProfileFields.Skip(3).Take(4).ToArray(),2));
+            quickSettings.Children.Add(rendering);
+            var compatibility=Column();compatibility.Margin=new Thickness(6,0,0,0);
+            var spoofBox=Column();spoofBox.Children.Add(SectionHeading("GPU spoofing","\uE950"));
+            foreach(var option in new[]{new Choice("auto","Automatic"),new Choice("off","Disabled"),new Choice("streamline","Streamline only"),new Choice("full","Full spoofing"),new Choice("custom","Custom settings")})spoof.Items.Add(option);
+            SetChoice(spoof,"auto");UseCompactCombo(spoof,"GPU spoofing");spoof.Margin=new Thickness(0,8,0,0);spoofBox.Children.Add(spoof);
+            spoof.SelectionChanged+=(s,e)=>{if(!loadingIni){dirty.Add("spoofing");SyncRawFromQuick();}UpdateSpoofHint();UpdateDirty();};
+            Watch(spoof);compatibility.Children.Add(Card(spoofBox,new Thickness(12)));
+            compatibility.Children.Add(BuildRayRegenerationCard());
+            Grid.SetColumn(compatibility,1);quickSettings.Children.Add(compatibility);
+
+            var advanced=Column();
+            advanced.Children.Add(FieldsCard("Models","\uE950",ProfileFields.Skip(7).ToArray(),3));
+            var profiles=new WrapPanel();
+            profiles.Children.Add(MakeButton("Recommended profile",StageDefaults,"Quiet"));
+            profiles.Children.Add(MakeButton("Saved profile",StageSavedProfile,"Quiet"));
+            profiles.Children.Add(MakeButton("Save profile",SaveProfile,"Quiet"));
+            advanced.Children.Add(profiles);
+
+            var content=new Grid();
+            quickPane=Scroll(quickSettings);content.Children.Add(quickPane);
+            var modelsPane=Scroll(advanced);content.Children.Add(modelsPane);
+            BuildAllSettings();content.Children.Add(allSettings);
+            Action changeView=()=>{
+                quickPane.Visibility=quickView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+                modelsPane.Visibility=modelsView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+                allSettings.Visibility=fullView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+                if(fullView.IsChecked==true)RenderIniRows();
+            };
+            quickView.Checked+=(s,e)=>changeView();modelsView.Checked+=(s,e)=>changeView();fullView.Checked+=(s,e)=>changeView();
+            quickView.IsChecked=true;dock.Children.Add(content);AddBody(page,dock);UpdateDirty();
+        }
+        void SetSubject(string path){iniSubject.SelectedItem=iniSubject.Items.OfType<Choice>().FirstOrDefault(x=>string.Equals(x.Value,path,StringComparison.OrdinalIgnoreCase));}
+        void RefreshIniSubjects(string preferred=null){
+            bool previous=refreshing;refreshing=true;try{
+                var old=iniSubject.SelectedItem as Choice;string selected=preferred??(old==null?null:old.Value);iniSubject.Items.Clear();
+                if(iniTarget.SelectedIndex==0){
+                    if(Directory.Exists(BuildsRoot))foreach(string folder in Directory.GetDirectories(BuildsRoot).Where(x=>File.Exists(FilePath.Combine(x,"instalacao.json"))).OrderByDescending(Directory.GetLastWriteTimeUtc))iniSubject.Items.Add(new Choice(FilePath.Combine(folder,"OptiScaler.ini"),FilePath.GetFileName(folder)));
+                    AddRayRegenerationPackages();
+                }
+                else{
+                    try{foreach(var game in ReadLibrary().games.OrderBy(x=>x.Name))iniSubject.Items.Add(new Choice(FilePath.Combine(game.Folder,"OptiScaler.ini"),game.Name+" · "+game.OptiScaler));}catch(Exception e){status.Text=DescribeException(e);}
+                    string manual=preferred??editedIni;if(!string.IsNullOrWhiteSpace(manual)&&!iniSubject.Items.OfType<Choice>().Any(x=>x.Value.Equals(manual,StringComparison.OrdinalIgnoreCase)))iniSubject.Items.Add(new Choice(manual,FilePath.GetFileName(FilePath.GetDirectoryName(manual))+" · selected application"));
+                }
+                SetSubject(selected);if(iniSubject.SelectedIndex<0&&iniSubject.Items.Count>0)iniSubject.SelectedIndex=0;iniSubject.Tag=iniTarget.SelectedIndex==0?"Choose a prepared nightly":"Choose an installed application";iniBrowse.Visibility=iniTarget.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
+            }finally{refreshing=previous;}
+        }
+        void ClearIniSelection(){editedIni=null;dirty.Clear();iniEntries.Clear();rawValues.Clear();iniSubject.ToolTip=null;resetHint.Text="Choose a package or an application's executable to continue.";RenderIniRows();UpdateDirty();}
+        void LoadSelectedSubject(){var selected=iniSubject.SelectedItem as Choice;if(selected==null||!LoadIni(selected.Value))ClearIniSelection();}
+        bool SelectApplicationIni(string path){
+            if(!CanDiscard()||!File.Exists(path))return false;refreshing=true;try{iniTarget.SelectedIndex=1;currentIniTarget=1;RefreshIniSubjects(path);SetSubject(path);}finally{refreshing=false;}return LoadIni(path);
+        }
+        void BrowseEditorApplication(){var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Application executable (*.exe)|*.exe",CheckFileExists=true,Title="Choose the application whose OptiScaler.ini you want to edit"};if(dialog.ShowDialog(this)!=true)return;string path=FilePath.Combine(FilePath.GetDirectoryName(dialog.FileName),"OptiScaler.ini");if(!File.Exists(path))throw new AppError("E_INI_PATH",40,"This application does not have an OptiScaler.ini beside its executable.");SelectApplicationIni(path);}
+        void StageFactoryDefaults(){
+            string path=FindIniDefaults(editedIni);if(path==null)throw new AppError("E_INI_DEFAULTS",40,"No original defaults are saved for this version. Update the matching package first, then try again.");
+            var defaults=new IniDocument(path).Entries();loadingIni=true;try{
+                foreach(var entry in defaults){if(!iniEntries.Any(x=>x.Id.Equals(entry.Id,StringComparison.OrdinalIgnoreCase)))iniEntries.Add(entry);rawValues[entry.Id]=entry.Value;dirty.Add("raw:"+entry.Id);var known=ProfileFields.FirstOrDefault(x=>IniId(x.Section,x.Key).Equals(entry.Id,StringComparison.OrdinalIgnoreCase));if(known!=null){SetChoice(editors[known.ConfigKey],entry.Value);dirty.Add(known.ConfigKey);}}SetChoice(spoof,"custom");dirty.Remove("spoofing");
+            }finally{loadingIni=false;}RenderIniRows();UpdateSpoofHint();UpdateDirty();status.Text="Original release defaults staged for the selected file. Save changes to apply; custom keys are kept.";
+        }
+    }
+}
+

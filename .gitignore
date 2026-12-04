@@ -1,0 +1,43 @@
+# Local configuration, game paths and user data
+OptiScaler-Tools.toml
+*.bak
+*.tmp
+output/
+source/.cache/
+.self-test-*/
+.ui-test-*/
+
+# Locally supplied components and built executables
+*.dll
+*.exe
+*.7z
+*.zip
+!source/**/.gitkeep
+
+# Editor and build state
+.vs/
+bin/
+obj/
+/source/artwork/
+/src/references/
+.user-profile/
+
+# Generated development builds, captures, packages and local evidence
+/work/
+/dist/
+/artifacts/
+/docs/design-validation/
+/src/interface-*.png
+/src/harbor-dark/
+/src/harbor-light/
+theme-test.txt
+*.key
+*.pfx
+*.p12
+.env
+.env.*
+!.env.example
+
+# Separate projects kept beside the app (own repository / upstream reference, very large)
+/cp2077_rrfork/
+/OptiScaler-FSR-RR-fsr-rr-cp2077/
