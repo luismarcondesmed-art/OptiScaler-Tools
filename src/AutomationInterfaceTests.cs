@@ -103,6 +103,59 @@ internal static partial class Program
                 finally{dialog.Close();}
             }
             finally{LogReceived=previousListener;}
+            await TestGameSettingsPanel(executable);
+        }
+
+        async Task TestGameSettingsPanel(string executable)
+        {
+            string folder=Path.GetDirectoryName(executable),ini=Path.Combine(folder,"OptiScaler.ini");
+            var seeded=new IniDocument(ini);seeded.Set("FrameGen","Enabled","false");seeded.Set("Upscalers","Dx12Upscaler","xess");seeded.Set("Custom","Keep","yes");seeded.Save(false);
+            gameSearch.Clear();RefreshGames();
+            var game=gameList.Items.OfType<InstalledGame>().Single(x=>x.Executable==executable);
+            OpenGameAction(game,"update");UpdateLayout();PumpDispatcher();
+            var texts=VisualChildren<TextBlock>(gameWorkflow).Select(x=>x.Text).ToList();
+            Check(texts.Contains("Current setup")&&texts.Contains("Load method")&&texts.Contains("dxgi.dll")&&texts.Contains("test-nightly")&&texts.Contains("OptiScaler settings")&&!texts.Any(x=>x!=null&&System.Text.RegularExpressions.Regex.IsMatch(x,@"\d{4}-\d{2}-\d{2}T")),
+                  "The Update screen shows the game's current setup and its OptiScaler settings");
+            Check(gameEditors.Count==ProfileFields.Length&&Selected(gameEditors["ini.fg_enabled"])=="false"&&Selected(gameEditors["ini.dx12_upscaler"])=="xess"&&gameSpoof!=null&&gameEditors.Values.All(x=>x.IsVisible&&AutomationProperties.GetName(x).Length>0),
+                  "Per-game settings are read from the game's own OptiScaler.ini with named controls");
+            Check(!gameSave.IsEnabled&&!gameRevert.IsEnabled,"Save and Revert stay disabled until a setting changes");
+
+            SetChoice(gameEditors["ini.fg_enabled"],"true");
+            Check(gameSave.IsEnabled&&gameSettingsStatus.Text.Contains("unsaved"),"Changing a setting enables Save and reports the unsaved change");
+            SetChoice(gameEditors["ini.fg_input"],"nvngxfg");SetChoice(gameEditors["ini.fg_output"],"xefg");
+            Check(!gameSave.IsEnabled&&gameSettingsStatus.Text.Contains("requires FSR FG"),"Invalid frame-generation combinations block saving with an explanation");
+            SetChoice(gameEditors["ini.fg_output"],"fsrfg");
+            gameRevert.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(Selected(gameEditors["ini.fg_enabled"])=="false"&&!gameSave.IsEnabled&&new IniDocument(ini).Get("FrameGen","Enabled")=="false","Revert restores the values from the file without writing it");
+
+            SetChoice(gameEditors["ini.fg_enabled"],"true");SetChoice(gameEditors["ini.dlss_preset"],"11");
+            gameSave.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var saved=new IniDocument(ini);
+            Check(saved.Get("FrameGen","Enabled")=="true"&&saved.Get("DLSS","RenderPresetForAll")=="11"&&saved.Get("DLSS","RenderPresetOverride")=="true"&&saved.Get("Custom","Keep")=="yes"
+                  &&File.Exists(ini+".bak")&&new IniDocument(ini+".bak").Get("FrameGen","Enabled")=="false"&&!gameSave.IsEnabled&&gameSettingsStatus.Text.StartsWith("Saved"),
+                  "Saving writes only the changed keys, keeps custom sections and backs up the previous file");
+
+            foreach(string theme in new[]{"dark","light"})
+            {
+                string previous=harborPreference;double width=Width,height=Height;
+                harborPreference=theme;ApplyHarborTheme();
+                foreach(var size in new[]{new Size(1440,900),new Size(1024,768)})
+                {
+                    Width=size.Width;Height=size.Height;UpdateLayout();PumpDispatcher();
+                    Check(gameEditors.Values.All(x=>x.ActualWidth>=170),"Per-game settings remain readable in "+theme+" at "+size.Width);
+                    Capture(Path.Combine(CaptureDir,"interface-game-settings-"+theme+"-"+size.Width+".png"));
+                }
+                Width=width;Height=height;harborPreference=previous;ApplyHarborTheme();
+            }
+
+            SetChoice(gameEditors["ini.dx12_upscaler"],"dlss");
+            var run=VisualChildren<Button>(gameWorkflow).First(x=>Convert.ToString(x.ToolTip).StartsWith("Install the selected package"));
+            run.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for(int attempt=0;attempt<500&&(busy||new IniDocument(ini).Get("Upscalers","Dx12Upscaler")!="dlss");attempt++)await Task.Delay(20);
+            for(int attempt=0;attempt<500&&busy;attempt++)await Task.Delay(20);
+            Check(new IniDocument(ini).Get("Upscalers","Dx12Upscaler")=="dlss"&&new IniDocument(ini).Get("FrameGen","Enabled")=="true"&&ReadGameManifest(folder)!=null,
+                  "Update this game saves pending configuration first and the update keeps it");
+            ShowGameLibrary();
         }
     }
 }

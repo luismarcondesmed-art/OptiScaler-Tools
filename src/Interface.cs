@@ -211,8 +211,8 @@ internal static partial class Program
             var headingText=Text(title+"  ·  "+game.Name,16);headingText.FontWeight=FontWeights.Medium;headingText.VerticalAlignment=VerticalAlignment.Center;heading.Children.Add(headingText);
             gameWorkflow.Children.Add(heading);
             gameDetails.FontSize=14;gameDetails.Foreground=Token("TextPrimary");
-            var details=new Expander{Header="Installation details",Content=Card(gameDetails,new Thickness(10)),Margin=new Thickness(0,0,0,10)};
-            gameWorkflow.Children.Add(details);
+            if(action=="update")gameWorkflow.Children.Add(GameSetupSummary(game));
+            else gameWorkflow.Children.Add(new Expander{Header="Installation details",Content=Card(gameDetails,new Thickness(10)),Margin=new Thickness(0,0,0,10)});
             if(action=="update")
             {
                 gameWorkflow.Children.Add(PackageField(managedPackage));
@@ -255,13 +255,14 @@ internal static partial class Program
                     WorkflowButton("Forget game (keep files)",()=>{ForgetGame(game.Executable);RefreshGames();ShowGameLibrary();},"Quiet")));
                 gameWorkflow.Children.Add(groups);
             }else{
-                gameWorkflow.Children.Add(Text("Close the game before continuing.",12,"#B4B4B4"));var run=WorkflowButton(action=="uninstall"?"Remove OptiScaler":action=="proxy"?"Apply proxy":action=="patcher"?"Check and update":"Update this game",async()=>{try{await ManageSelected(action);var refreshed=gameList.Items.OfType<InstalledGame>().FirstOrDefault(x=>x.Executable.Equals(game.Executable,StringComparison.OrdinalIgnoreCase));if(refreshed!=null)OpenGameAction(refreshed,action);else ShowGameLibrary();}catch(Exception ex){ShowError(ex);}},"Primary");run.HorizontalAlignment=HorizontalAlignment.Left;run.Margin=new Thickness(0,10,0,0);if(action=="update")run.ToolTip="Install the selected package and keep this game's INI, loader and OptiPatcher preference.";gameWorkflow.Children.Add(run);
+                gameWorkflow.Children.Add(Text("Close the game before continuing.",12,"#B4B4B4"));var run=WorkflowButton(action=="uninstall"?"Remove OptiScaler":action=="proxy"?"Apply proxy":action=="patcher"?"Check and update":"Update this game",async()=>{try{if(action=="update")SaveGameSettings();await ManageSelected(action);var refreshed=gameList.Items.OfType<InstalledGame>().FirstOrDefault(x=>x.Executable.Equals(game.Executable,StringComparison.OrdinalIgnoreCase));if(refreshed!=null)OpenGameAction(refreshed,action);else ShowGameLibrary();}catch(Exception ex){ShowError(ex);}},"Primary");run.HorizontalAlignment=HorizontalAlignment.Left;run.Margin=new Thickness(0,10,0,0);if(action=="update")run.ToolTip="Install the selected package and keep this game's INI, loader and OptiPatcher preference. Unsaved configuration changes are saved first.";gameWorkflow.Children.Add(run);
             }
+            if(action=="update")gameWorkflow.Children.Add(GameSettingsCard(game));
             RefreshGameSelection();
         }
         void RefreshGameSelection(){
             var game=gameList.SelectedItem as InstalledGame;foreach(var control in gameActions)control.IsEnabled=!busy&&game!=null;
-            RenderGameHero(game);if(game!=null){AutoGameTitle(game);AutoGameArtwork(game);}if(game==null){gameDetails.Text="Select a game to manage its installation. Double-click a game to open Manage game.";return;}
+            RenderGameHero(game);if(game!=null){AutoGameTitle(game);AutoGameArtwork(game);}UpdateGameSettingsState();if(game==null){gameDetails.Text="Select a game to manage its installation. Double-click a game to open Manage game.";return;}
             var manifest=ReadGameManifest(game.Folder);SetChoice(managedProxy,game.Proxy);
             gameDetails.Text=game.Name+"  |  "+game.Status+"\n"+game.Executable+"\nOptiPatcher: "+(manifest==null?"Unknown":manifest.patcher??"Not recorded")+"  |  Last result: "+(game.ErrorCode??"OK")+"\nUpdated: "+(game.UpdatedUtc??"Not recorded");
         }
@@ -497,8 +498,7 @@ internal static partial class Program
                 foreach(var field in ProfileFields){SetChoice(editors[field.ConfigKey],doc.Get(field.Section,field.Key));var entry=iniEntries.FirstOrDefault(x=>x.Id.Equals(IniId(field.Section,field.Key),StringComparison.OrdinalIgnoreCase));editors[field.ConfigKey].ToolTip=entry==null?"["+field.Section+"] "+field.Key:IniHelp(entry);}
                 iniSection.Items.Clear();iniSection.Items.Add("All sections");foreach(string section in iniEntries.Select(x=>x.Section).Distinct(StringComparer.OrdinalIgnoreCase))iniSection.Items.Add(section);iniSection.SelectedIndex=0;iniSearch.Text="";
                 spoof.ToolTip="A preset for the spoofing switches. Open All settings to read each switch's original INI comments and edit it individually.";
-                string[] keys={"StreamlineSpoofing","Dxgi","Vulkan","VulkanExtensionSpoofing","Registry","User32","SpoofHAGS"};
-                string mode=keys.All(x=>doc.Get("Spoofing",x)=="auto")?"auto":keys.All(x=>doc.Get("Spoofing",x)=="true")?"full":keys.All(x=>doc.Get("Spoofing",x)=="false")?"off":doc.Get("Spoofing","StreamlineSpoofing")=="true"&&keys.Where(x=>x!="StreamlineSpoofing"&&x!="SpoofHAGS").All(x=>doc.Get("Spoofing",x)=="false")?"streamline":"custom";
+                string mode=DetectSpoofing(doc);
                 SetChoice(spoof,mode);editedIni=FilePath.GetFullPath(path);dirty.Clear();UpdateSpoofHint();UpdateDirty();
                 iniSubject.ToolTip=editedIni;string defaults=FindIniDefaults(editedIni);resetHint.Text=defaults==null?"Original defaults unavailable for this version. Prepare the matching nightly to enable reset.":"Reset restores this version's original defaults. Changes apply only when saved.";resetIni.ToolTip=resetHint.Text;
             }finally{loadingIni=false;}
