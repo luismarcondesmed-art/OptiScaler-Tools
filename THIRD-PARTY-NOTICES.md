@@ -3,6 +3,7 @@
 OptiScaler Tools is an independent helper and is not an official OptiScaler manager.
 
 - OptiScaler: https://github.com/optiscaler/OptiScaler
+- DLSS Enabler: https://github.com/artur-graniszewski/DLSS-Enabler (and https://www.nexusmods.com/site/mods/757)
 - NVIDIA Streamline: https://github.com/NVIDIA-RTX/Streamline
 - OptiPatcher: https://github.com/optiscaler/OptiPatcher
 - SteamGridDB service and community artwork: https://www.steamgriddb.com
