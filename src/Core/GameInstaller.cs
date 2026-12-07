@@ -96,8 +96,8 @@ internal static partial class Program
     }
     static void StageLocalSources(string staging) {
         string opti=Path.Combine(staging,"OptiScaler");Directory.CreateDirectory(opti);
-        string enabler=Path.Combine(SourceRoot,"dlssenabler","version.dll");
-        if(File.Exists(enabler))File.Copy(enabler,Path.Combine(opti,"dlss-enabler-headless.dll"),true);
+        string enabler=ResolveDlssEnablerSource();
+        if(!string.IsNullOrEmpty(enabler) && File.Exists(enabler))File.Copy(enabler,Path.Combine(opti,"dlss-enabler-headless.dll"),true);
         string amd=Path.Combine(SourceRoot,"amd_files");if(Directory.Exists(amd))foreach(string file in Directory.GetFiles(amd,"*.dll"))File.Copy(file,Path.Combine(opti,Path.GetFileName(file)),true);
         if(Dlls(StreamlineRoot)) {
             string manifest=Path.Combine(StreamlineRoot,".manifest.json");

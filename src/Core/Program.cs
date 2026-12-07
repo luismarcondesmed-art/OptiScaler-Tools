@@ -61,7 +61,7 @@ internal static partial class Program
                 Root=Path.GetFullPath(args[i]);
                 ExplicitDest=true;
             }
-            if(args.Contains("--help")) { Console.WriteLine("OptiScaler-Tools [--gui|--install|--streamline|--clear-streamline|--clear-cache|--clean-old|--optimize-storage|--prune-missing|--update-all|--games|--artwork|--menu|--self-test|--organize] [--game GAME.exe] [--proxy auto|dxgi|asi|winmm] [--skip-missing] [--repair-missing] [--dest PATH] [--force] [--no-open] [--no-pause]\nWithout arguments, follows app.gui in OptiScaler-Tools.toml. --install prepares the latest nightly in CLI mode.\n--game installs the local package beside the selected executable. --games lists registered installations. --update-all prepares the latest nightly and updates every registered game, preserving game INI settings (--skip-missing ignores uninstalled games; --repair-missing repairs wiped manifests). --clear-cache, --clean-old, --optimize-storage and --prune-missing maintain disk space and library entries safely. Logs: output/.logs."); return 0; }
+            if(args.Contains("--help")) { Console.WriteLine("OptiScaler-Tools [--gui|--install|--streamline|--clear-streamline|--update-dlss-enabler PATH|--clear-cache|--clean-old|--optimize-storage|--prune-missing|--update-all|--games|--artwork|--menu|--self-test|--organize] [--game GAME.exe] [--proxy auto|dxgi|asi|winmm] [--skip-missing] [--repair-missing] [--dest PATH] [--force] [--no-open] [--no-pause]\nWithout arguments, follows app.gui in OptiScaler-Tools.toml. --install prepares the latest nightly in CLI mode.\n--update-dlss-enabler replaces source/dlssenabler/version.dll from a downloaded version.dll or dlss-enabler-headless.dll and syncs the latest prepared package.\n--game installs the local package beside the selected executable. --games lists registered installations. --update-all prepares the latest nightly and updates every registered game, preserving game INI settings (--skip-missing ignores uninstalled games; --repair-missing repairs wiped manifests). --clear-cache, --clean-old, --optimize-storage and --prune-missing maintain disk space and library entries safely. Logs: output/.logs."); return 0; }
             if(args.Contains("--self-test")) { SelfTest(); return 0; }
             if(args.Contains("--ui-test")) { UiTest(); return 0; }
             if(gui) { RunWindow(); return 0; }
@@ -83,6 +83,7 @@ internal static partial class Program
                 }
                 else if(args.Contains("--menu")) Menu();
                 else if(args.Contains("--streamline")) { Open(Streamline().GetAwaiter().GetResult()); }
+                else if(args.Contains("--update-dlss-enabler")) { var updated = UpdateDlssEnabler(Argument(args,"--update-dlss-enabler",null)); Log("DLSS Enabler updated: " + updated.TargetPath); }
                 else if(args.Contains("--clear-streamline")) ClearStreamline();
                 else if(args.Contains("--clear-cache")) ClearAppCache();
                 else if(args.Contains("--clean-old")) RemoveOldFiles();
@@ -310,9 +311,9 @@ internal static partial class Program
             string ini=Directory.GetFiles(work,"OptiScaler.ini",SearchOption.AllDirectories).OrderBy(x=>x.Split(Path.DirectorySeparatorChar).Length).FirstOrDefault();
             if(ini==null) throw new AppError("E_INI_MISSING",40,"OptiScaler.ini was not found in the package.");
             string build=Path.GetDirectoryName(ini), plugins=Path.Combine(build,"optiscaler"); Directory.CreateDirectory(plugins);
-            string dll=Path.Combine(SourceRoot,"dlssenabler","version.dll"), dst=Path.Combine(plugins,"dlss-enabler-headless.dll");
-            if(File.Exists(dll)) CopyOrLinkReadOnly(dll,dst);
-            else throw new AppError("E_SOURCE_ENABLER",53,"DLSS Enabler was not found at source/dlssenabler/version.dll. Keep the source folder beside the application.");
+            string dll=ResolveDlssEnablerSource(), dst=Path.Combine(plugins,"dlss-enabler-headless.dll");
+            if(!string.IsNullOrEmpty(dll) && File.Exists(dll)) CopyOrLinkReadOnly(dll,dst);
+            else throw new AppError("E_SOURCE_ENABLER",53,"DLSS Enabler was not found in source/dlssenabler. Select version.dll in Package updates or place it in source/dlssenabler/version.dll.");
             if(new FileInfo(dst).Length==0) throw new Exception("version.dll is empty.");
             string streamline;
             try { streamline=await Streamline(); }
@@ -394,6 +395,7 @@ internal static partial class Program
             GameTitleTests(Path.Combine(dir,"game-titles"));
             StorageTests(Path.Combine(dir,"storage"));
             AutomationTests(Path.Combine(dir,"automation"));
+            DlssEnablerTests(Path.Combine(dir,"dlss-enabler"));
             Console.WriteLine("All tests passed.");
         } finally { Root=savedRoot; try { if(Directory.Exists(dir)) Directory.Delete(dir,true); } catch { } }
     }

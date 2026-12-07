@@ -3,13 +3,13 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $compiler)) { throw '.NET Framework 4.x compiler not found.' }
-$sources = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File | ForEach-Object FullName)
+$sources = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.cs' -File -Recurse | Sort-Object FullName | ForEach-Object FullName)
 $output = if ($OutputPath) { [IO.Path]::GetFullPath($OutputPath) } else { Join-Path $projectRoot 'OptiScaler-Tools.exe' }
 New-Item -ItemType Directory -Path (Split-Path -Parent $output) -Force | Out-Null
 $references = @('/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Net.Http.dll','/r:System.Security.dll','/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll')
 $wpfRoot = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\WPF'
 $references += @("/r:$wpfRoot\PresentationFramework.dll", "/r:$wpfRoot\PresentationCore.dll", "/r:$wpfRoot\WindowsBase.dll", '/r:System.Xaml.dll')
-$theme = Join-Path $PSScriptRoot 'Theme.xaml'
+$theme = Join-Path $PSScriptRoot 'UI\Theme.xaml'
 $icon = Join-Path $PSScriptRoot 'assets\app.ico'
 $assemblyName = [IO.Path]::GetFileNameWithoutExtension($output)
 $gResources = Join-Path ([IO.Path]::GetTempPath()) ($assemblyName + '.' + [Guid]::NewGuid().ToString('N').Substring(0,8) + '.g.resources')

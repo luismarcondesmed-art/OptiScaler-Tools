@@ -297,9 +297,9 @@ internal static partial class Program
         if (string.IsNullOrEmpty(packageFolder) || !Directory.Exists(packageFolder) || IsReparse(packageFolder)) yield break;
         string opti = Path.Combine(packageFolder, "optiscaler");
         if (!Directory.Exists(opti) || IsReparse(opti)) yield break;
-        string enabler = Path.Combine(SourceRoot, "dlssenabler", "version.dll");
+        string enabler = ResolveDlssEnablerSource();
         string targetEnabler = Path.Combine(opti, "dlss-enabler-headless.dll");
-        if (File.Exists(enabler) && File.Exists(targetEnabler))
+        if (!string.IsNullOrEmpty(enabler) && File.Exists(enabler) && File.Exists(targetEnabler))
             yield return new KeyValuePair<string, string>(enabler, targetEnabler);
         string amd = Path.Combine(SourceRoot, "amd_files");
         if (Directory.Exists(amd) && !IsReparse(amd))

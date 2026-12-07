@@ -25,7 +25,7 @@ internal static partial class Program
         readonly List<FrameworkElement> pages=new List<FrameworkElement>();
         readonly List<RadioButton> navigation=new List<RadioButton>();
         readonly List<Control> actions=new List<Control>();
-        readonly TextBlock status=new TextBlock(),packageVersion=new TextBlock(),streamVersion=new TextBlock(),changes=new TextBlock(),emptyLog=new TextBlock();
+        readonly TextBlock status=new TextBlock(),packageVersion=new TextBlock(),streamVersion=new TextBlock(),enablerVersion=new TextBlock(),changes=new TextBlock(),emptyLog=new TextBlock();
         readonly TextBox gamePath=new TextBox(),activity=new TextBox(),search=new TextBox();
         readonly ComboBox packages=new ComboBox(),proxies=new ComboBox(),spoof=new ComboBox(),iniTarget=new ComboBox(),logFiles=new ComboBox(),levels=new ComboBox();
         readonly CheckBox force=new CheckBox(),openAfter=new CheckBox(),useGui=new CheckBox(),patcher=new CheckBox();
@@ -42,7 +42,7 @@ internal static partial class Program
         List<IniDocument.Entry> iniEntries=new List<IniDocument.Entry>();
         readonly HashSet<string> dirty=new HashSet<string>();readonly List<UiLogRow> logRows=new List<UiLogRow>();
         readonly ObservableCollection<UiLogRow> visibleRows=new ObservableCollection<UiLogRow>();
-        Button update,openLatest,install,saveIni;bool busy,loadingIni,refreshing;string editedIni;int pageIndex,currentIniTarget;
+        Button update,openLatest,updateEnabler,openEnablerFolder,install,saveIni;bool busy,loadingIni,refreshing;string editedIni;int pageIndex,currentIniTarget;
         internal MainWindow() {
             Title="OptiScaler Tools";Width=1440;Height=900;MinWidth=1024;MinHeight=700;
             using(var appIcon=System.Drawing.Icon.ExtractAssociatedIcon(typeof(Program).Assembly.Location))if(appIcon!=null)Icon=System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(appIcon.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
@@ -87,7 +87,7 @@ internal static partial class Program
         ScrollViewer Scroll(UIElement body){return new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,0)};}
         void SelectPage(int index){if(index>=pages.Count)return;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==4&&gameAction!=null)ShowGameLibrary();}
         void BuildUpdatePage(){
-            var page=Page("Package updates","Prepare an official nightly or update the Streamline cache.");
+            var page=Page("Package updates","Prepare an official nightly, update Streamline, or replace DLSS Enabler.");
             var layout=new Grid();
             layout.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             layout.RowDefinitions.Add(new RowDefinition());
@@ -95,12 +95,19 @@ internal static partial class Program
             prepared.Children.Add(SectionHeading("Local package","\uE7B8"));
             packageVersion.FontSize=20;packageVersion.FontWeight=FontWeights.Medium;packageVersion.Margin=new Thickness(0,6,0,0);prepared.Children.Add(packageVersion);
             streamVersion.Foreground=Token("TextMuted");streamVersion.Margin=new Thickness(0,4,0,0);prepared.Children.Add(streamVersion);
+            enablerVersion.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");enablerVersion.Margin=new Thickness(0,2,0,0);System.Windows.Documents.Typography.SetNumeralAlignment(enablerVersion,FontNumeralAlignment.Tabular);prepared.Children.Add(enablerVersion);
             var commands=new WrapPanel{Margin=new Thickness(0,12,0,0)};
             update=MakeButton("Prepare nightly",async()=>await Execute("prepare"),"Primary");
+            updateEnabler=MakeButton("Update DLSS Enabler",async()=>await BrowseAndUpdateDlssEnabler(),"Quiet");
+            updateEnabler.ToolTip="Select a downloaded DLSS Enabler version.dll (or dlss-enabler-headless.dll) to replace source/dlssenabler/version.dll and refresh the prepared package.";
             openLatest=IconCommand("Open package folder","\uE8B7",OpenReady);
+            openEnablerFolder=IconCommand("Open DLSS Enabler folder","\uE838",OpenDlssEnablerFolder);
+            openEnablerFolder.ToolTip="Open source/dlssenabler folder for manual replacement";
             commands.Children.Add(update);
             commands.Children.Add(MakeButton("Update Streamline",async()=>await Execute("streamline"),"Quiet"));
+            commands.Children.Add(updateEnabler);
             commands.Children.Add(openLatest);
+            commands.Children.Add(openEnablerFolder);
             prepared.Children.Add(commands);
             layout.Children.Add(Card(prepared,new Thickness(14)));
 
@@ -539,7 +546,7 @@ internal static partial class Program
             finally{notesLoading=false;if(!Dispatcher.HasShutdownStarted)refreshNotes.IsEnabled=!busy;}
         }
         void RefreshState(){
-            string latest=LatestBuild();if(!notesLoading){releaseNotes.Text=CachedReleaseNotes()??"Release notes are loading…";if(string.IsNullOrWhiteSpace(notesStatus.Text))notesStatus.Text=CachedReleaseNotes()==null?"Waiting for GitHub":"Saved release notes (online freshness not yet checked)";}packageVersion.Text=latest==null?"No package prepared":FilePath.GetFileName(latest);streamVersion.Text="Streamline  "+ReadStreamlineTag();openLatest.IsEnabled=!busy&&latest!=null;
+            string latest=LatestBuild();if(!notesLoading){releaseNotes.Text=CachedReleaseNotes()??"Release notes are loading…";if(string.IsNullOrWhiteSpace(notesStatus.Text))notesStatus.Text=CachedReleaseNotes()==null?"Waiting for GitHub":"Saved release notes (online freshness not yet checked)";}packageVersion.Text=latest==null?"No package prepared":FilePath.GetFileName(latest);streamVersion.Text="Streamline  "+ReadStreamlineTag();enablerVersion.Text=ReadDlssEnablerInfo().Summary;openLatest.IsEnabled=!busy&&latest!=null;if(openEnablerFolder!=null)openEnablerFolder.IsEnabled=!busy;
             FillInstallPackages(SelectedPackage());
             RefreshLogs();RefreshGames();RefreshIniSubjects();UpdateDirty();
         }
@@ -552,6 +559,40 @@ internal static partial class Program
         void ShowError(Exception e){if(!busy)try{BeginSession("interface-error");EndSession(false,e);RefreshLogs();}catch{}status.Text=ErrorCode(e)+" · "+DescribeException(e);status.Foreground=Token("TextMuted");Append(status.Text);MessageBox.Show(this,DescribeException(e)+"\n\nCode: "+ErrorCode(e)+"\nLogs: "+LogsRoot,"OptiScaler Tools",MessageBoxButton.OK,MessageBoxImage.Error);}
         void Shell(string path){if(!TestMode)Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}
         void OpenReady(){string latest=LatestBuild();if(latest!=null)Shell(latest);}
+        void OpenDlssEnablerFolder(){Directory.CreateDirectory(DlssEnablerFolder);Shell(DlssEnablerFolder);}
+        async Task BrowseAndUpdateDlssEnabler(){
+            if(busy)return;
+            var dialog=new Microsoft.Win32.OpenFileDialog{
+                Title="Select DLSS Enabler DLL (version.dll)",
+                Filter="DLSS Enabler DLL (version.dll; dlss-enabler-headless.dll; *.dll)|version.dll;dlss-enabler-headless.dll;*.dll|All files (*.*)|*.*",
+                CheckFileExists=true
+            };
+            if(dialog.ShowDialog(this)!=true)return;
+            await UpdateDlssEnablerFromPath(dialog.FileName);
+        }
+        internal async Task<DlssEnablerUpdateResult> UpdateDlssEnablerFromPath(string path){
+            if(busy)return null;
+            busy=true;foreach(var control in actions)control.IsEnabled=false;progress.Visibility=Visibility.Visible;
+            status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");status.Text="Updating DLSS Enabler…";
+            DlssEnablerUpdateResult updated=null;
+            try{
+                logRows.Clear();RenderLogs();BeginSession("dlss-enabler");
+                updated=await Task.Run(()=>{using(var gate=AcquireLock()){Organize();return UpdateDlssEnabler(path);}});
+                EndSession(true,null);
+                status.Text=updated.SyncedLatestPackage
+                    ? "DLSS Enabler updated and synced to "+updated.LatestPackageName+"."
+                    : "DLSS Enabler updated. It will be included when preparing or updating OptiScaler.";
+                status.Foreground=Brush("#9ABDB1");
+            }catch(Exception e){
+                try{EndSession(false,e);}catch{}
+                if(TestMode)throw;
+                ShowError(e);
+            }finally{
+                busy=false;progress.Visibility=Visibility.Collapsed;foreach(var control in actions)control.IsEnabled=true;
+                RefreshState();if(SessionId!=null&&logFiles.Items.Contains(SessionId+".jsonl"))logFiles.SelectedItem=SessionId+".jsonl";
+            }
+            return updated;
+        }
         async Task Execute(string action){
             if(busy)return;string game=gamePath.Text,package=SelectedPackage(),proxy=Selected(proxies),patch=patcher.IsChecked==true?"auto":"off";bool shouldOpen=openAfter.IsChecked==true;
             if((action=="game"||action=="all")&&dirty.Count>0){if(!CanDiscard())return;LoadIni(editedIni);}busy=true;foreach(var control in actions)control.IsEnabled=false;progress.Visibility=Visibility.Visible;status.Foreground=Token("TextPrimary");status.Text="Starting…";Force=force.IsChecked==true;NoOpen=true;NoPause=true;
@@ -585,6 +626,11 @@ internal static partial class Program
             string binary=FilePath.Combine(LatestBuild(),"OptiScaler.dll"),before=Hash(binary);
             File.WriteAllText(FilePath.Combine(LatestBuild(),"OptiScaler-Tools.changelog.md"),"Stale notes");
             await LoadLatestNotes();Check(releaseNotes.Text.Contains("Fixture change")&&Hash(binary)==before,"Refresh notes fetches the newest online release without rebuilding the package");
+        }
+        internal async Task TestDlssEnablerUi(){
+            string downloadedEnabler=FilePath.Combine(Root,"downloaded-version.dll");File.WriteAllBytes(downloadedEnabler,PeDllFixture(9));
+            var enablerUpdate=await UpdateDlssEnablerFromPath(downloadedEnabler);
+            Check(enablerUpdate!=null&&enablerUpdate.SyncedLatestPackage&&Hash(FilePath.Combine(LatestBuild(),"OptiScaler","dlss-enabler-headless.dll"))==Hash(downloadedEnabler)&&enablerVersion.Text.Contains("DLSS Enabler"),"Updating DLSS Enabler through the WPF interface replaces version.dll, syncs the latest package and refreshes UI status");
         }
         internal async Task TestGameLibrary(){
             string folder=FilePath.Combine(Root,"games","Library fixture");Directory.CreateDirectory(folder);string executable=FilePath.Combine(folder,"LibraryGame.exe");File.WriteAllBytes(executable,PeFixture());
