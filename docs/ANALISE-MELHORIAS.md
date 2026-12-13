@@ -159,7 +159,7 @@ Built-in defaults (pacote)  →  GPU profile (auto)  →  Global profile (usuár
 
 **Status (04/12/2026):** a fase 1 está concluída, exceto pelo item "tema só em Settings", que foi mantido na sidebar por ser assinatura do guia Harbor. Detalhes e evidências estão em `DESIGN-DECISIONS.md`.
 
-**Status (13/12/2026):** a fase 2 está em andamento. A parte 1 está concluída: página do jogo com abas, reparo sugerido e ação contextual na biblioteca. Faltam os diálogos de confirmação para as ações restantes e a saída de *Package updates* da sidebar para Settings → Components.
+**Status (13/12/2026):** a fase 2 está concluída: página do jogo com abas, reparo sugerido, ação contextual na biblioteca, confirmações com tema próprio para ações que alteram arquivos ou a biblioteca, e *Package updates* renomeada para *Components* e movida para Settings.
 
 Cada fase deve seguir a verificação do `AGENTS.md`: build isolado, `--self-test`, `--ui-test`, capturas nos dois temas e registro em `DESIGN-DECISIONS.md`.
 

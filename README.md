@@ -6,7 +6,7 @@ A portable Windows app for preparing OptiScaler nightlies, installing them into 
 
 The WPF interface uses a neutral charcoal palette inspired by ChatGPT for Windows, subtle Mica, rounded controls, vector sidebar icons, and Segoe UI Variable Text with a Segoe UI fallback.
 
-- **1. Update OptiScaler** — one **Update** button, with **Open latest** and **Update Streamline** underneath. Detailed activity is collapsed until needed.
+- **Components** — the prepared OptiScaler nightly, Streamline and DLSS Enabler. Installing or updating a game prepares the newest nightly automatically, so this page is not in the sidebar: open it from **Settings → Startup & downloads → Components** or with `Alt+2`.
 - **2. Install** — choose the actual game executable, a prepared nightly, and a load method. **Install** is the primary action. **Open folder** opens the game directory; **Edit OptiScaler.ini** opens the installed file directly in its associated editor.
 - **Edit .ini** — separate groups for Upscaling, Frame generation, and GPU spoofing. Choose **OptiScaler package** or **Installed application**, then the nightly or registered game. Hardware-specific controls and profiles are under **Models and profiles**.
 - **Logs / setup** — session history, severity and text filters, and the GUI/CLI and download preferences.
@@ -148,6 +148,8 @@ The game page has four tabs:
 - **More** — artwork, game name, SteamGridDB, folders, the full INI editor, and **Forget game**.
 
 Double-click or Enter on a card opens the Overview.
+
+Changing the load method, reinstalling, removing OptiScaler and forgetting a game ask for confirmation first. The dialog names what will change and what is kept; for removals, Cancel has the focus, so Enter does not remove anything.
 
 Preferences in **Settings** are saved as soon as they change; the SteamGridDB key is saved when its field loses focus or the dialog closes, and an empty field keeps the stored key.
 

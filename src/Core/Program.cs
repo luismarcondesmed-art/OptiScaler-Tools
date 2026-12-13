@@ -313,7 +313,7 @@ internal static partial class Program
             string build=Path.GetDirectoryName(ini), plugins=Path.Combine(build,"optiscaler"); Directory.CreateDirectory(plugins);
             string dll=ResolveDlssEnablerSource(), dst=Path.Combine(plugins,"dlss-enabler-headless.dll");
             if(!string.IsNullOrEmpty(dll) && File.Exists(dll)) CopyOrLinkReadOnly(dll,dst);
-            else throw new AppError("E_SOURCE_ENABLER",53,"DLSS Enabler was not found in source/dlssenabler. Select version.dll in Package updates or place it in source/dlssenabler/version.dll.");
+            else throw new AppError("E_SOURCE_ENABLER",53,"DLSS Enabler was not found in source/dlssenabler. Select version.dll in Settings > Components or place it in source/dlssenabler/version.dll.");
             if(new FileInfo(dst).Length==0) throw new Exception("version.dll is empty.");
             string streamline;
             try { streamline=await Streamline(); }

@@ -62,6 +62,18 @@ internal static partial class Program
             folder.Click+=(s,e)=>autosave(()=>{openAfter.IsChecked=folder.IsChecked;SavePreferences();});startup.Children.Add(folder);
             checkUpdates.Click+=(s,e)=>autosave(()=>SaveSettings(new System.Collections.Generic.Dictionary<string,string>{{"app.check_updates",checkUpdates.IsChecked==true?"true":"false"}}));startup.Children.Add(checkUpdates);
             download.Click+=(s,e)=>force.IsChecked=download.IsChecked;startup.Children.Add(download);
+            // Package preparation is plumbing: it happens automatically, so it lives here instead of the sidebar.
+            string preparedPackage=LatestBuild(),knownNightly=LatestKnownNightly();
+            string preparedName=preparedPackage==null?null:Path.GetFileName(preparedPackage);
+            var componentRow=new DockPanel{Margin=new Thickness(0,8,0,0)};
+            var openComponents=LabelledCommand("Components","Open components","\uE896",()=>{dialog.Close();SelectPage(0);});
+            openComponents.Margin=new Thickness(8,0,0,0);openComponents.ToolTip="Prepare, refresh or replace OptiScaler, Streamline and DLSS Enabler manually";
+            DockPanel.SetDock(openComponents,Dock.Right);componentRow.Children.Add(openComponents);
+            var componentInfo=new TextBlock{FontSize=12.5,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,
+                Text="Prepared: "+(preparedName??"none yet")+(preparedName!=null&&knownNightly!=null&&IsNewerNightly(knownNightly,preparedName)?" Â· newer: "+knownNightly:"")+". Updated automatically when you install or update."};
+            componentInfo.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");
+            AutomationProperties.SetName(componentInfo,"Component status");componentRow.Children.Add(componentInfo);
+            startup.Children.Add(componentRow);
             var startupCard=Card(startup,new Thickness(12));startupCard.Margin=new Thickness(0,0,0,12);preferences.Children.Add(startupCard);
 
             var artwork=Column();artwork.Children.Add(SectionHeading("SteamGridDB","\uEB9F"));

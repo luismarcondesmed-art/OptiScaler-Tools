@@ -21,7 +21,7 @@ Precedência: **instrução explícita do usuário → regras NÚCLEO do guia �
 - `HarborTheme.cs`: Controlador de temas `System`, `Dark` e `Light`, paleta semântica (`BgSidebar`, `BgPrimary`, `BgSurface`, `BgElevated`, `TextPrimary`, `TextMuted`), reação a `SystemEvents.UserPreferenceChanged` (`AppsUseLightTheme`) e persistência em `%APPDATA%/optiscaler_tool/theme.txt` (`theme-test.txt` em `TestMode`).
 - `HarborRefinements.cs` & `CompactInterface.cs`: Ajustes de densidade, cabeçalhos curtos com ícones Fluent, divisores (`GridSplitter`) e organização em duas/três colunas sem rolagem desnecessária em `1024×700` DIPs.
 - `NavigationInterface.cs`: Painel lateral inspirado no Windows `NavigationView` (`240` px expandido, `72` px compacto abaixo de `1120` DIPs, alternável via botão hambúrguer ou `Ctrl+B`), grupos `Games` e `Tools`, `Settings` no rodapé e navegação por teclado (`Tab`, setas, `Home`/`End`, `Enter`).
-- `Interface.cs`: Construção principal das 5 páginas (`Installed games`, `Package updates`, `Install a game`, `Configuration`, `Activity logs`), telas de ação por jogo (`Manage game`) e métodos de teste integrados.
+- `Interface.cs`: Construção principal das 5 páginas (Components sem item visível na sidebar; aberta por Settings e `Alt+2`) (`Installed games`, `Components`, `Install a game`, `Configuration`, `Activity logs`), telas de ação por jogo (`Manage game`) e métodos de teste integrados.
 - `ApplicationSettingsInterface.cs`, `ArtworkInterface.cs`, `GameTitleInterface.cs`, `KeyboardInterface.cs` & `RayRegenerationInterface.cs`: Central `Settings`, galeria assíncrona SteamGridDB com thumbs/cache, identificação de títulos, atalhos globais e controles `[FSR-RR]`.
 
 ## 2. Regras Críticas de WPF no Projeto
@@ -30,12 +30,12 @@ Precedência: **instrução explícita do usuário → regras NÚCLEO do guia �
    - Em WPF, `ControlTemplate` e `Style.Setters` podem congelar (`Freeze`) `SolidColorBrush` compartilhados e disparar exceção de somente leitura ao abrir a janela ou trocar de tema com biblioteca preenchida.
    - Use sempre `SetResourceReference(...)` em código C# e `{DynamicResource ...}` em `Theme.xaml` para cores e pincéis controlados por `ApplyHarborTheme()`.
 2. **Paleta neutra e superfícies sólidas**:
-   - Telas operacionais (`Package updates`, `Install a game`, `Configuration`, `Activity logs`, `Settings`, `Manage game`) usam superfícies sólidas neutras e ação primária neutra de alto contraste (`HarborPrimaryForeground`).
+   - Telas operacionais (`Components`, `Install a game`, `Configuration`, `Activity logs`, `Settings`, `Manage game`) usam superfícies sólidas neutras e ação primária neutra de alto contraste (`HarborPrimaryForeground`).
    - Apenas a área hero de `Installed games` exibe arte paisagem real em opacidade total, separada do painel sólido de detalhes (sem lavagem cinza, blur ou gradiente artificial sobre a arte).
 3. **Atalhos e Acessibilidade (`AutomationProperties`)**:
    - Todo botão de ícone (ex.: expandir/recolher menu, atalhos em `Settings`, ações rápidas de card) **deve** definir `AutomationProperties.SetName(...)` e `ToolTip` em inglês.
    - Preservar todos os atalhos existentes:
-     - `Alt+1`..`Alt+5`: `Installed games`, `Package updates`, `Install a game`, `Configuration`, `Activity logs`.
+     - `Alt+1`..`Alt+5`: `Installed games`, `Components`, `Install a game`, `Configuration`, `Activity logs`.
      - `Ctrl+B`: alternar sidebar expandida/compacta.
      - `Ctrl+F`: focar busca (`Installed games`, `Configuration`, `Activity logs`).
      - `Ctrl+S`: salvar alterações no editor `.ini`.

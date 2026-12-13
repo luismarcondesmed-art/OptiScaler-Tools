@@ -87,7 +87,7 @@ internal static partial class Program
         ScrollViewer Scroll(UIElement body){return new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,0)};}
         void SelectPage(int index){if(index>=pages.Count)return;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==4&&gameAction!=null)ShowGameLibrary();}
         void BuildUpdatePage(){
-            var page=Page("Package updates","Prepare an official nightly, update Streamline, or replace DLSS Enabler.");
+            var page=Page("Components","OptiScaler nightly, Streamline and DLSS Enabler. Install and Update prepare the newest nightly automatically; use this page to prepare, refresh or replace components manually.");
             var layout=new Grid();
             layout.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             layout.RowDefinitions.Add(new RowDefinition());
@@ -230,7 +230,7 @@ internal static partial class Program
                 ?(bypass?"Force-remove managed OptiScaler files from "+game.Name+"?\n\nModified managed files will be backed up in the uninstall backup folder before removal."
                         :"Remove managed OptiScaler files from "+game.Name+"?\n\nClose the game first. Pre-install originals are restored when available. Modified DLLs and unrelated mods are kept. The edited INI is backed up.")
                 :"This game's folder is no longer on disk:\n"+game.Folder+"\n\nRemove "+game.Name+" from Installed games?";
-            if(action=="uninstall"&&!TestMode&&MessageBox.Show(this,uninstallPrompt,"Remove OptiScaler",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+            if(action=="uninstall"&&!ConfirmAction(folderExists?(bypass?"Force remove OptiScaler?":"Remove OptiScaler?"):"Remove missing game?",uninstallPrompt,folderExists?(bypass?"Force remove":"Remove OptiScaler"):"Remove entry",true))return;
             busy=true;foreach(var control in actions)control.IsEnabled=false;RefreshGameSelection();progress.Visibility=Visibility.Visible;NoOpen=true;NoPause=true;Force=false;
             bool retryWithBypass=false;
             try{BeginSession("game-"+action);await Task.Run(async()=>{

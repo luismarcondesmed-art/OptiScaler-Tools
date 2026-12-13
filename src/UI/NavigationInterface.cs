@@ -15,7 +15,9 @@ internal static partial class Program
         const double CompactSidebarWidth = 72;
         const double CompactSidebarThreshold = 1120;
         static readonly int[] SidebarOrder = { 4, 1, 0, 2, 3 };
-        static readonly string[] SidebarLabels = { "Package updates", "Install a game", "Configuration", "Activity logs", "Installed games" };
+        // Components (page 0) lives in Settings and Alt+2; its sidebar item stays in the radio group but is hidden.
+        static readonly int[] SidebarKeyboardOrder = { 4, 1, 2, 3 };
+        static readonly string[] SidebarLabels = { "Components", "Install a game", "Configuration", "Activity logs", "Installed games" };
         static readonly string[] SidebarGlyphs = { "\uE896", "\uE710", "\uE70F", "\uE9D9", "\uE8F1" };
         static readonly string[] SidebarShortcuts = { "Alt+2", "Alt+3", "Alt+4", "Alt+5", "Alt+1" };
         static readonly FontFamily SidebarIconFont = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
@@ -83,6 +85,7 @@ internal static partial class Program
             }
             AddSidebarGroup(0, "Games", 0, 2);
             AddSidebarGroup(1, "Tools", 2, 3);
+            navigation[0].Visibility = Visibility.Collapsed;
             sidebarSections.PreviewKeyDown += NavigateSidebar;
 
             var footer = new StackPanel();
@@ -199,13 +202,13 @@ internal static partial class Program
 
         static int SidebarKeyboardTarget(int current, Key key)
         {
-            int offset = Array.IndexOf(SidebarOrder, current);
+            int offset = Array.IndexOf(SidebarKeyboardOrder, current);
             switch (key)
             {
-                case Key.Up: return SidebarOrder[(offset + SidebarOrder.Length - 1) % SidebarOrder.Length];
-                case Key.Down: return SidebarOrder[(offset + 1) % SidebarOrder.Length];
-                case Key.Home: return SidebarOrder[0];
-                case Key.End: return SidebarOrder[SidebarOrder.Length - 1];
+                case Key.Up: return SidebarKeyboardOrder[(offset + SidebarKeyboardOrder.Length - 1) % SidebarKeyboardOrder.Length];
+                case Key.Down: return SidebarKeyboardOrder[(offset + 1) % SidebarKeyboardOrder.Length];
+                case Key.Home: return SidebarKeyboardOrder[0];
+                case Key.End: return SidebarKeyboardOrder[SidebarKeyboardOrder.Length - 1];
                 default: return current;
             }
         }
@@ -241,7 +244,7 @@ internal static partial class Program
             try
             {
                 Check(sidebarHeadings[0].Text == "Games" && sidebarHeadings[1].Text == "Tools"
-                    && navigation.Count == 5, "Fluent navigation groups all five destinations");
+                    && navigation.Count == 5 && navigation[0].Visibility == Visibility.Collapsed && navigation.Count(x=>x.Visibility==Visibility.Visible) == 4, "Fluent navigation shows four game and tool destinations; Components moved to Settings");
                 for (int i = 0; i < navigation.Count; i++)
                 {
                     var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(navigation[i]);

@@ -160,7 +160,7 @@ internal static partial class Program
                     title="Game executable not found";
                     detail="The game may have moved or been uninstalled. Locate its new .exe to keep this game's settings and artwork, or remove the entry.";
                     tools.Children.Add(WorkflowButton("Locate .exe",()=>LocateMissingGame(game),"Primary"));
-                    tools.Children.Add(WorkflowButton("Remove entry",()=>{ForgetGame(game.Executable);RefreshGames();ShowGameLibrary();status.Text="Removed missing game from Installed games.";},"Quiet"));
+                    tools.Children.Add(WorkflowButton("Remove entry",()=>ForgetWithConfirmation(game),"Quiet"));
                     break;
                 case "missing-manifest":
                     title="Installation record is missing";
@@ -211,7 +211,7 @@ internal static partial class Program
             body.Children.Add(managedProxy);gameActions.Add(managedProxy);Watch(managedProxy);
             var repairLoader=new CheckBox{Content="Repair loader from package if modified or missing",Margin=new Thickness(0,0,0,8),ToolTip="Bypass E_PROXY_CHANGED by sourcing the loader from the prepared package."};
             AutomationProperties.SetName(repairLoader,"Repair loader bypass");body.Children.Add(repairLoader);gameActions.Add(repairLoader);Watch(repairLoader);
-            body.Children.Add(WorkflowButton("Apply load method",async()=>await RunGameOperation(game,"proxy",repairLoader.IsChecked==true)));
+            body.Children.Add(WorkflowButton("Apply load method",async()=>{string from=ProxyLabel(manifest==null?game.Proxy:manifest.proxy),to=ProxyLabel(Selected(managedProxy));if(!ConfirmAction("Change load method?",game.Name+" will load OptiScaler through "+to+" instead of "+from+". Files that still match the managed installation are replaced and the originals are backed up. Close the game first.","Change load method"))return;await RunGameOperation(game,"proxy",repairLoader.IsChecked==true);}));
             gameWorkflow.Children.Add(load);
 
             var patcher=GameSection("OptiPatcher","","Status: "+(manifest==null||string.IsNullOrWhiteSpace(manifest.patcher)?"Not recorded":manifest.patcher)+". Checks the official supported-games list for this executable and installs or updates the plugin when supported.",out body);
@@ -219,7 +219,7 @@ internal static partial class Program
             gameWorkflow.Children.Add(patcher);
 
             var reinstall=GameSection("Reinstall OptiScaler","","Copies the package files again and restores missing ones. This game's INI values, loader and OptiPatcher preference are kept.",out body);
-            body.Children.Add(WorkflowButton("Reinstall",async()=>await RunGameOperation(game,"update",true)));
+            body.Children.Add(WorkflowButton("Reinstall",async()=>{if(!ConfirmAction("Reinstall OptiScaler?","The package files are copied into "+game.Name+" again and missing ones are restored. The INI values, loader and OptiPatcher preference are kept, and replaced files are backed up. Close the game first.","Reinstall"))return;await RunGameOperation(game,"update",true);}));
             gameWorkflow.Children.Add(reinstall);
 
             var remove=GameSection("Remove OptiScaler","","Restores pre-install originals when available. Modified DLLs and unrelated mods are kept, and the INI is backed up.",out body);
@@ -229,6 +229,17 @@ internal static partial class Program
             gameWorkflow.Children.Add(remove);
             foreach(var card in gameWorkflow.Children.OfType<Border>())
                 if(card.Child is StackPanel)foreach(var button in ((StackPanel)card.Child).Children.OfType<Button>())button.HorizontalAlignment=HorizontalAlignment.Left;
+        }
+
+        void ForgetGameEntry(InstalledGame game,bool confirmed)
+        {
+            if(!confirmed)return;
+            ForgetGame(game.Executable);RefreshGames();ShowGameLibrary();status.Text="Removed "+game.Name+" from Installed games. Its files were not changed.";
+        }
+
+        void ForgetWithConfirmation(InstalledGame game)
+        {
+            ForgetGameEntry(game,ConfirmAction("Forget "+game.Name+"?","The game is removed from Installed games. Files in its folder, its saved profile and artwork are not changed, and importing it again restores the entry.","Forget game"));
         }
 
         void BuildGameMore(InstalledGame game)
@@ -245,7 +256,7 @@ internal static partial class Program
                 WorkflowButton("Locate .exe",()=>LocateMissingGame(game),"Quiet"),
                 WorkflowButton("Open saved profile",()=>{Directory.CreateDirectory(GameProfileDirectory(game.Executable));Shell(GameProfileDirectory(game.Executable));},"Quiet"),
                 WorkflowButton("Edit INI in full editor",()=>OpenGameAction(game,"edit"),"Quiet"),
-                WorkflowButton("Forget game (keep files)",()=>{ForgetGame(game.Executable);RefreshGames();ShowGameLibrary();},"Quiet")));
+                WorkflowButton("Forget game (keep files)",()=>ForgetWithConfirmation(game),"Quiet")));
             gameWorkflow.Children.Add(groups);
         }
     }

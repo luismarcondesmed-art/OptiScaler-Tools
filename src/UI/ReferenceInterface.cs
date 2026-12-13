@@ -45,8 +45,8 @@ internal static partial class Program {
             }
             var tools=new WrapPanel{Margin=new Thickness(0,18,0,0)};panel.Children.Add(tools);
             Action<string,Action,bool> add=(text,click,primary)=>{var b=MakeButton(text,click,primary?"Primary":null);b.FontSize=14;b.Margin=new Thickness(0,0,8,6);b.Padding=new Thickness(18,10,18,10);heroActions.Add(b);tools.Children.Add(b);};
-            if(game==null){add("Install a game",()=>SelectPage(1),true);add("Prepare OptiScaler",()=>SelectPage(0),false);}
-            else if(!File.Exists(game.Executable)){add("Locate .exe",()=>LocateMissingGame(game),true);add("Remove entry",()=>{ForgetGame(game.Executable);RefreshGames();status.Text="Removed missing game from Installed games.";},false);add("Manage game",()=>OpenGameAction(game,"update"),false);}
+            if(game==null){add("Install a game",()=>SelectPage(1),true);add("Components",()=>SelectPage(0),false);}
+            else if(!File.Exists(game.Executable)){add("Locate .exe",()=>LocateMissingGame(game),true);add("Remove entry",()=>ForgetWithConfirmation(game),false);add("Manage game",()=>OpenGameAction(game,"update"),false);}
             else{
                 // Same contextual next step as the card: Repair, Update or Configure.
                 string next=game.PrimaryAction;

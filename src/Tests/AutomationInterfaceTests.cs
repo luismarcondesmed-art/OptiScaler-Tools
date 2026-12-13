@@ -163,6 +163,7 @@ internal static partial class Program
             Check(new IniDocument(ini).Get("Upscalers","Dx12Upscaler")=="dlss"&&new IniDocument(ini).Get("FrameGen","Enabled")=="true"&&ReadGameManifest(folder)!=null,
                   "Settings saved in the Configuration tab are kept by Update this game");
             await TestRepairSuggestions(game);
+            await TestComponentsAndConfirmations(game);
             ShowGameLibrary();
         }
 
@@ -212,6 +213,75 @@ internal static partial class Program
             Check(libraryHome.Visibility==Visibility.Visible&&current().UpdatedUtc!=updatedBefore&&status.Text=="Game installation updated.","The card's Update runs the update in one click and stays in the library");
             CacheReleaseNotes(new Release{tag_name="test-nightly",body="Fixture",html_url="https://github.com/optiscaler/OptiScaler-nightly/releases/tag/test-nightly"});
             RefreshGames();
+        }
+
+        async Task TestComponentsAndConfirmations(InstalledGame original)
+        {
+            string executable=original.Executable,folder=original.Folder;
+            Func<string,Button> button=label=>VisualChildren<Button>(gameWorkflow).FirstOrDefault(x=>Convert.ToString(x.ToolTip)==label||Convert.ToString(x.Content)==label);
+            Func<Task> settle=async()=>{for(int attempt=0;attempt<20&&!busy;attempt++)await Task.Delay(10);for(int attempt=0;attempt<500&&busy;attempt++)await Task.Delay(20);};
+
+            SelectPage(0);UpdateLayout();
+            Check(pageIndex==0&&pages[0].IsVisible&&VisualChildren<TextBlock>(pages[0]).Any(x=>x.Text=="Components")&&!navigation[0].IsVisible,"Components opens as a page without a sidebar entry");
+            navigation[4].IsChecked=true;UpdateLayout();
+            Check(pageIndex==4&&navigation[0].IsChecked!=true,"Sidebar destinations still switch pages after visiting Components");
+
+            OpenApplicationSettings();PumpDispatcher();
+            var settings=Application.Current.Windows.OfType<Window>().First(x=>x.Title=="Application settings");
+            settings.UpdateLayout();
+            var info=VisualChildren<TextBlock>(settings).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Component status");
+            var open=VisualChildren<Button>(settings).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Open components");
+            Check(info!=null&&info.Text.Contains("Prepared: test-nightly")&&info.Text.Contains("automatically")&&open!=null,"Settings shows the prepared nightly and links to Components");
+            foreach(string theme in new[]{"dark","light"})
+            {
+                string saved=harborPreference;harborPreference=theme;ApplyHarborTheme();settings.UpdateLayout();PumpDispatcher();
+                CaptureVisual((FrameworkElement)settings.Content,Path.Combine(CaptureDir,"interface-settings-components-"+theme+".png"));
+                harborPreference=saved;ApplyHarborTheme();
+            }
+            open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpDispatcher();
+            Check(!settings.IsVisible&&pageIndex==0,"Open components closes Settings and shows the Components page");
+
+            var game=gameList.Items.OfType<InstalledGame>().Single(x=>x.Executable==executable);
+            string proxyBefore=ReadGameManifest(folder).proxy;
+            confirmAnswer=title=>false;confirmations.Clear();
+            try
+            {
+                OpenGameAction(game,"installation");UpdateLayout();
+                SetChoice(managedProxy,proxyBefore=="winmm"?"dxgi":"winmm");
+                button("Apply load method").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await settle();
+                button("Reinstall").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await settle();
+                button("Remove OptiScaler").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await settle();
+                OpenGameAction(game,"more");UpdateLayout();
+                button("Forget game (keep files)").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await settle();
+                Check(confirmations.SequenceEqual(new[]{"Change load method?","Reinstall OptiScaler?","Remove OptiScaler?","Forget "+game.Name+"?"})
+                      &&ReadGameManifest(folder)!=null&&ReadGameManifest(folder).proxy==proxyBefore&&ReadLibrary().games.Any(x=>x.Executable==executable),
+                      "Changing the load method, reinstalling, removing and forgetting ask first, and Cancel changes nothing");
+            }
+            finally{confirmAnswer=null;}
+
+            bool? answer=null;
+            var dialog=BuildConfirmDialog("Remove OptiScaler?","Managed files are removed and originals restored.","Remove OptiScaler",true,result=>answer=result);
+            dialog.WindowStartupLocation=WindowStartupLocation.Manual;dialog.Left=-20000;dialog.Top=-20000;dialog.Show();dialog.UpdateLayout();PumpDispatcher();
+            var dialogButtons=VisualChildren<Button>(dialog).ToList();
+            var confirm=dialogButtons.First(x=>AutomationProperties.GetName(x)=="Remove OptiScaler");var cancel=dialogButtons.First(x=>AutomationProperties.GetName(x)=="Cancel");
+            Check(dialogButtons.Count==2&&cancel.IsCancel&&!confirm.IsDefault&&confirm.Style==(Style)FindResource("Primary"),
+                  "Destructive confirmations offer Cancel and a labelled action, and Enter does not confirm them");
+            foreach(string theme in new[]{"dark","light"})
+            {
+                string saved=harborPreference;harborPreference=theme;ApplyHarborTheme();dialog.UpdateLayout();PumpDispatcher();
+                CaptureVisual((FrameworkElement)dialog.Content,Path.Combine(CaptureDir,"interface-confirmation-"+theme+".png"));
+                harborPreference=saved;ApplyHarborTheme();
+            }
+            cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpDispatcher();
+            Check(answer==false&&!dialog.IsVisible,"Cancel closes the confirmation without confirming");
+            answer=null;
+            dialog=BuildConfirmDialog("Change load method?","Body","Change load method",false,result=>answer=result);
+            dialog.WindowStartupLocation=WindowStartupLocation.Manual;dialog.Left=-20000;dialog.Top=-20000;dialog.Show();PumpDispatcher();
+            confirm=VisualChildren<Button>(dialog).First(x=>AutomationProperties.GetName(x)=="Change load method");
+            Check(confirm.IsDefault,"Non-destructive confirmations accept Enter");
+            confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpDispatcher();
+            Check(answer==true&&!dialog.IsVisible,"Confirming closes the dialog and proceeds");
+            ShowGameLibrary();
         }
     }
 }

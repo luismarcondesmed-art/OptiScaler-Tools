@@ -19,7 +19,7 @@ internal static partial class Program {
             ModifierKeys modifiers=Keyboard.Modifiers;
             if(key==Key.F1){
                 e.Handled=true;
-                MessageBox.Show(this,"Tab / Shift+Tab — Move between controls\nArrow keys — Select games and options\nEnter / Space — Activate the focused button\nEnter in SteamGridDB search — Search games\nCtrl+F — Focus the current page's search\nCtrl+S — Save INI changes in the editor\nAlt+1 — Library\nAlt+2 — Package updates\nAlt+3 — Install\nAlt+4 — Configuration\nAlt+5 — Activity logs\nEsc — Return from a game action\nCtrl+B — Expand or collapse navigation\nAlt+F4 — Close the application","Keyboard shortcuts",MessageBoxButton.OK,MessageBoxImage.Information);return;
+                MessageBox.Show(this,"Tab / Shift+Tab — Move between controls\nArrow keys — Select games and options\nEnter / Space — Activate the focused button\nEnter in SteamGridDB search — Search games\nCtrl+F — Focus the current page's search\nCtrl+S — Save INI changes in the editor\nAlt+1 — Library\nAlt+2 — Components (packages)\nAlt+3 — Install\nAlt+4 — Configuration\nAlt+5 — Activity logs\nEsc — Return from a game action\nCtrl+B — Expand or collapse navigation\nAlt+F4 — Close the application","Keyboard shortcuts",MessageBoxButton.OK,MessageBoxImage.Information);return;
             }
             if(modifiers==ModifierKeys.Control&&key==Key.B){
                 e.Handled=true;ToggleSidebar();return;
