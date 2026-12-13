@@ -33,7 +33,7 @@ internal static partial class Program
         bool notesLoading;Button refreshNotes,loadLogSession;readonly TextBlock notesStatus=new TextBlock();
         readonly TextBox releaseNotes=new TextBox(),gameSearch=new TextBox(); readonly ComboBox managedProxy=new ComboBox(),managedPackage=new ComboBox(); readonly List<Control> gameActions=new List<Control>();
         readonly Grid gameHero=new Grid();readonly List<Control> heroActions=new List<Control>();
-        readonly ListBox gameList=new ListBox();readonly Grid gameViews=new Grid();readonly StackPanel gameWorkflow=new StackPanel();UIElement libraryHome;string gameAction;readonly TextBlock gameCount=new TextBlock(),gameDetails=new TextBlock();Button updateAll,removeMissing;CheckBox bypassOption;
+        readonly ListBox gameList=new ListBox();readonly Grid gameViews=new Grid();readonly StackPanel gameWorkflow=new StackPanel();UIElement libraryHome;string gameAction;readonly TextBlock gameCount=new TextBlock(),gameDetails=new TextBlock();Button updateAll,removeMissing;
         readonly Dictionary<string,ComboBox> editors=new Dictionary<string,ComboBox>();
         readonly Dictionary<string,string> rawValues=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string,TextBox> rawEditors=new Dictionary<string,TextBox>(StringComparer.OrdinalIgnoreCase);
@@ -182,91 +182,28 @@ internal static partial class Program
             var gameTitle=new FrameworkElementFactory(typeof(TextBlock));gameTitle.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Name"));gameTitle.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");gameTitle.SetValue(TextBlock.FontSizeProperty,14.0);gameTitle.SetValue(TextBlock.FontWeightProperty,FontWeights.Medium);gameTitle.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);gameTitle.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);titleRow.AppendChild(gameTitle);content.AppendChild(titleRow);
             var info=new FrameworkElementFactory(typeof(TextBlock));info.Name="GameStatus";info.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Status"));info.SetValue(TextBlock.FontSizeProperty,12.0);info.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");info.SetBinding(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding("TechnicalInfo"));content.AppendChild(info);
             var tools=new FrameworkElementFactory(typeof(WrapPanel));tools.Name="HoverActions";tools.SetValue(UIElement.VisibilityProperty,Visibility.Collapsed);tools.SetValue(FrameworkElement.MarginProperty,new Thickness(0,8,0,0));
-            // Labelled quick actions. Proxy, OptiPatcher and removal stay in Manage game (More).
-            foreach(var command in new[]{new[]{"update","Update",""},new[]{"edit","Configure",""},new[]{"more","More",""}}){
+            // Two labelled actions: the contextual next step (Locate, Repair, Update or Configure) and the game page.
+            foreach(var command in new[]{new string[]{null,null,null},new[]{"open","Manage","\uE8A7"}}){
+                bool contextual=command[0]==null;
                 var button=new FrameworkElementFactory(typeof(Button));
                 var label=new FrameworkElementFactory(typeof(StackPanel));label.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
-                var glyph=new FrameworkElementFactory(typeof(TextBlock));glyph.SetValue(TextBlock.TextProperty,command[2]);glyph.SetValue(TextBlock.FontFamilyProperty,new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"));glyph.SetValue(TextBlock.FontSizeProperty,12.0);glyph.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);glyph.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,6,0));label.AppendChild(glyph);
-                var caption=new FrameworkElementFactory(typeof(TextBlock));caption.SetValue(TextBlock.TextProperty,command[1]);caption.SetValue(TextBlock.FontSizeProperty,12.5);caption.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);label.AppendChild(caption);
+                var glyph=new FrameworkElementFactory(typeof(TextBlock));if(contextual)glyph.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("PrimaryGlyph"));else glyph.SetValue(TextBlock.TextProperty,command[2]);glyph.SetValue(TextBlock.FontFamilyProperty,new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"));glyph.SetValue(TextBlock.FontSizeProperty,12.0);glyph.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);glyph.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,6,0));label.AppendChild(glyph);
+                var caption=new FrameworkElementFactory(typeof(TextBlock));if(contextual){caption.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("PrimaryLabel"));caption.SetValue(TextBlock.FontWeightProperty,FontWeights.Medium);}else caption.SetValue(TextBlock.TextProperty,command[1]);caption.SetValue(TextBlock.FontSizeProperty,12.5);caption.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);label.AppendChild(caption);
                 button.AppendChild(label);
-                button.SetValue(Control.PaddingProperty,new Thickness(8,5,10,5));button.SetValue(FrameworkElement.TagProperty,command[0]);button.SetValue(FrameworkElement.ToolTipProperty,command[1]+" for this game");button.SetValue(System.Windows.Automation.AutomationProperties.NameProperty,command[1]);button.SetValue(FrameworkElement.StyleProperty,(Style)FindResource("Quiet"));button.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,6,4));button.AddHandler(Button.ClickEvent,new RoutedEventHandler(GameCardAction));tools.AppendChild(button);
+                button.SetValue(Control.PaddingProperty,new Thickness(8,5,10,5));if(contextual){button.SetBinding(FrameworkElement.TagProperty,new System.Windows.Data.Binding("PrimaryAction"));button.SetBinding(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding("Status"));button.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty,new System.Windows.Data.Binding("PrimaryLabel"));}
+                else{button.SetValue(FrameworkElement.TagProperty,command[0]);button.SetValue(FrameworkElement.ToolTipProperty,"Open this game's page: setup, configuration, installation and more");button.SetValue(System.Windows.Automation.AutomationProperties.NameProperty,command[1]);}button.SetValue(FrameworkElement.StyleProperty,(Style)FindResource("Quiet"));button.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,6,4));button.AddHandler(Button.ClickEvent,new RoutedEventHandler(GameCardAction));tools.AppendChild(button);
             }content.AppendChild(tools);
             var template=new DataTemplate(typeof(InstalledGame)){VisualTree=card};
             foreach(string property in new[]{"IsMouseOver","IsKeyboardFocusWithin","IsSelected"}){var trigger=new DataTrigger{Binding=new System.Windows.Data.Binding(property){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(ListBoxItem),1)},Value=true};trigger.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Visible,"HoverActions"));trigger.Setters.Add(new Setter(Border.BorderBrushProperty,new DynamicResourceExtension("TextPrimary"),"GameCard"));template.Triggers.Add(trigger);}
             // An available update is actionable information: full-contrast text and medium weight.
             var updateTrigger=new DataTrigger{Binding=new System.Windows.Data.Binding("UpdateAvailable"),Value=true};updateTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty,new DynamicResourceExtension("TextPrimary"),"GameStatus"));updateTrigger.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.Medium,"GameStatus"));template.Triggers.Add(updateTrigger);
+            var attentionTrigger=new DataTrigger{Binding=new System.Windows.Data.Binding("NeedsAttention"),Value=true};attentionTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty,new DynamicResourceExtension("TextPrimary"),"GameStatus"));attentionTrigger.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.Medium,"GameStatus"));template.Triggers.Add(attentionTrigger);
             gameList.ItemTemplate=template;
-            gameList.SelectionChanged+=(s,e)=>RefreshGameSelection();gameList.MouseDoubleClick+=(s,e)=>{if(!busy&&gameList.SelectedItem!=null)OpenGameAction(SelectedGame(),"more");};body.Children.Add(gameList);
+            gameList.SelectionChanged+=(s,e)=>RefreshGameSelection();gameList.MouseDoubleClick+=(s,e)=>{if(!busy&&gameList.SelectedItem!=null)OpenGameAction(SelectedGame(),"update");};body.Children.Add(gameList);
             gameViews.Children.Add(home);gameWorkflow.Margin=new Thickness(0,0,0,8);var workflowScroll=Scroll(gameWorkflow);workflowScroll.Visibility=Visibility.Collapsed;gameViews.Children.Add(workflowScroll);AddBody(page,gameViews);
             foreach(var choice in new[]{new Choice("dxgi","dxgi.dll"),new Choice("asi",".asi + version.dll"),new Choice("winmm","winmm.dll")})managedProxy.Items.Add(choice);
         }
-        void GameCardAction(object sender,RoutedEventArgs e){
-            e.Handled=true;if(busy)return;var button=sender as Button;var game=button==null?null:button.DataContext as InstalledGame;if(game!=null)OpenGameAction(game,Convert.ToString(button.Tag));
-        }
-        void ShowGameLibrary(){if(busy)return;gameAction=null;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);}
         Button WorkflowButton(string label,Action click,string style=null){var button=MakeButton(label,click,style);button.Margin=new Thickness(0,0,8,10);gameActions.Add(button);return button;}
-        void OpenGameAction(InstalledGame game,string action){
-            if(busy)return;gameList.SelectedItem=game;
-            if(action=="artwork"){OpenArtworkSettings(game);return;}
-            if(action=="edit"){if(SelectApplicationIni(FilePath.Combine(game.Folder,"OptiScaler.ini")))SelectPage(2);return;}
-            foreach(var control in gameActions)actions.Remove(control);gameActions.Clear();bypassOption=null;if(managedPackage.Parent is Panel)((Panel)managedPackage.Parent).Children.Remove(managedPackage);if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;gameWorkflow.Children.Clear();gameAction=action;
-            SelectPage(4);gameAction=action;libraryHome.Visibility=Visibility.Collapsed;gameViews.Children[1].Visibility=Visibility.Visible;
-            string title=action=="update"?"Update OptiScaler":action=="proxy"?"Change load method":action=="patcher"?"Update OptiPatcher":action=="uninstall"?"Remove OptiScaler":"Manage game";
-            var heading=new DockPanel{Margin=new Thickness(0,0,0,10)};
-            var back=IconCommand("Back to games","\uE72B",ShowGameLibrary);gameActions.Add(back);
-            heading.Children.Add(back);
-            var headingText=Text(title+"  ·  "+game.Name,16);headingText.FontWeight=FontWeights.Medium;headingText.VerticalAlignment=VerticalAlignment.Center;heading.Children.Add(headingText);
-            gameWorkflow.Children.Add(heading);
-            gameDetails.FontSize=14;gameDetails.Foreground=Token("TextPrimary");
-            if(action=="update")gameWorkflow.Children.Add(GameSetupSummary(game));
-            else gameWorkflow.Children.Add(new Expander{Header="Installation details",Content=Card(gameDetails,new Thickness(10)),Margin=new Thickness(0,0,0,10)});
-            if(action=="update")
-            {
-                gameWorkflow.Children.Add(PackageField(managedPackage));
-                FillUpdatePackages(game);
-                gameActions.Add(managedPackage);
-                Watch(managedPackage);
-                bypassOption=new CheckBox{Content="Repair / reinstall if manifest or INI is missing",IsChecked=ReadGameManifest(game.Folder)==null,Margin=new Thickness(0,2,0,8),ToolTip="Bypass E_GAME_IDENTITY / E_INI_PATH / proxy conflicts by reinstalling with saved profile settings."};
-                System.Windows.Automation.AutomationProperties.SetName(bypassOption,"Repair or reinstall bypass");
-                gameWorkflow.Children.Add(bypassOption);gameActions.Add(bypassOption);Watch(bypassOption);
-            }
-            if(action=="proxy"){
-                managedProxy.Width=240;managedProxy.HorizontalAlignment=HorizontalAlignment.Left;managedProxy.Margin=new Thickness(0,0,0,10);gameWorkflow.Children.Add(managedProxy);gameActions.Add(managedProxy);Watch(managedProxy);
-                bypassOption=new CheckBox{Content="Repair loader from package if modified or missing",Margin=new Thickness(0,0,0,10),ToolTip="Bypass E_PROXY_CHANGED by sourcing OptiScaler.dll from the prepared package."};
-                System.Windows.Automation.AutomationProperties.SetName(bypassOption,"Repair loader bypass");
-                gameWorkflow.Children.Add(bypassOption);gameActions.Add(bypassOption);Watch(bypassOption);
-            }
-            if(action=="uninstall"){
-                bypassOption=new CheckBox{Content="Force remove modified managed files (backed up first)",Margin=new Thickness(0,2,0,8),ToolTip="Bypass W_UNINSTALL_MODIFIED by backing up and removing modified managed files."};
-                System.Windows.Automation.AutomationProperties.SetName(bypassOption,"Force remove modified files bypass");
-                gameWorkflow.Children.Add(bypassOption);gameActions.Add(bypassOption);Watch(bypassOption);
-            }
-            if(action=="more"){
-                var groups=new System.Windows.Controls.Primitives.UniformGrid{Columns=3};
-                groups.Children.Add(ManagementGroup("OptiScaler","\uE70F",
-                    WorkflowButton("Configuration",()=>OpenGameAction(game,"edit"),"Quiet"),
-                    WorkflowButton("Update",()=>OpenGameAction(game,"update"),"Quiet"),
-                    WorkflowButton("Change proxy",()=>OpenGameAction(game,"proxy"),"Quiet"),
-                    WorkflowButton("OptiPatcher",()=>OpenGameAction(game,"patcher"),"Quiet")));
-                groups.Children.Add(ManagementGroup("Appearance","\uE91B",
-                    WorkflowButton("Background",()=>OpenArtworkGallery(game,false),"Quiet"),
-                    WorkflowButton("Game icon",()=>OpenArtworkGallery(game,true),"Quiet"),
-                    WorkflowButton("Import background",()=>ChooseGameArtwork(game),"Quiet"),
-                    WorkflowButton("Game name",()=>OpenGameIdentity(game),"Quiet"),
-                    WorkflowButton("SteamGridDB",()=>OpenArtworkSettings(game),"Quiet")));
-                groups.Children.Add(ManagementGroup("Files","\uE8B7",
-                    WorkflowButton("Open folder",()=>Shell(game.Folder),"Quiet"),
-                    WorkflowButton("Locate .exe",()=>LocateMissingGame(game),"Quiet"),
-                    WorkflowButton("Open saved profile",()=>{Directory.CreateDirectory(GameProfileDirectory(game.Executable));Shell(GameProfileDirectory(game.Executable));},"Quiet"),
-                    WorkflowButton("Remove OptiScaler",()=>OpenGameAction(game,"uninstall"),"Quiet"),
-                    WorkflowButton("Forget game (keep files)",()=>{ForgetGame(game.Executable);RefreshGames();ShowGameLibrary();},"Quiet")));
-                gameWorkflow.Children.Add(groups);
-            }else{
-                gameWorkflow.Children.Add(Text("Close the game before continuing.",12,"#B4B4B4"));var run=WorkflowButton(action=="uninstall"?"Remove OptiScaler":action=="proxy"?"Apply proxy":action=="patcher"?"Check and update":"Update this game",async()=>{try{if(action=="update")SaveGameSettings();await ManageSelected(action);var refreshed=gameList.Items.OfType<InstalledGame>().FirstOrDefault(x=>x.Executable.Equals(game.Executable,StringComparison.OrdinalIgnoreCase));if(refreshed!=null)OpenGameAction(refreshed,action);else ShowGameLibrary();}catch(Exception ex){ShowError(ex);}},"Primary");run.HorizontalAlignment=HorizontalAlignment.Left;run.Margin=new Thickness(0,10,0,0);if(action=="update")run.ToolTip="Install the selected package and keep this game's INI, loader and OptiPatcher preference. Unsaved configuration changes are saved first.";gameWorkflow.Children.Add(run);
-            }
-            if(action=="update")gameWorkflow.Children.Add(GameSettingsCard(game));
-            RefreshGameSelection();
-        }
         void RefreshGameSelection(){
             var game=gameList.SelectedItem as InstalledGame;foreach(var control in gameActions)control.IsEnabled=!busy&&game!=null;
             RenderGameHero(game);if(game!=null){AutoGameTitle(game);AutoGameArtwork(game);}UpdateGameSettingsState();if(game==null){gameDetails.Text="Select a game to manage its installation. Double-click a game to open Manage game.";return;}
@@ -285,7 +222,7 @@ internal static partial class Program
         }
         async Task ManageSelected(string action,bool? forceBypass=null){
             if(busy)return;var game=SelectedGame();string proxy=Selected(managedProxy);
-            bool bypass=forceBypass ?? (bypassOption!=null&&bypassOption.IsChecked==true);
+            bool bypass=forceBypass??false;
             var packageChoice=managedPackage.SelectedItem as Choice;string requestedPackage=gameAction=="update"&&packageChoice!=null?packageChoice.Value:null;
             if(!CanDiscard())return;
             bool folderExists=Directory.Exists(game.Folder);
@@ -644,7 +581,7 @@ internal static partial class Program
             SetChoice(managedProxy,"winmm");await ManageSelected("proxy");Check(ReadGameManifest(folder).proxy=="winmm"&&File.ReadAllText(path).Contains("Enabled=false"),"Per-game proxy changes work through the interface without replacing the INI");
             await ManageSelected("update");Check(ReadGameManifest(folder).proxy=="winmm"&&new IniDocument(path).Get("FrameGen","Enabled")=="false","Per-game update works through the interface and preserves its loader and INI");
             Capture(FilePath.Combine(CaptureDir,"interface-installed-games.png"));
-            Check(canvas.RowDefinitions.Count==2&&canvas.ColumnDefinitions.Count==2&&canvas.ColumnDefinitions[0].Width.Value==ExpandedSidebarWidth&&gameHero.Children.Count>0&&heroActions.Count==3,"The expanded sidebar and selected-game panel expose the three main game actions");
+            Check(canvas.RowDefinitions.Count==2&&canvas.ColumnDefinitions.Count==2&&canvas.ColumnDefinitions[0].Width.Value==ExpandedSidebarWidth&&gameHero.Children.Count>0&&heroActions.Count==(SelectedGame().PrimaryAction=="configure"?2:3)&&Convert.ToString(((Button)heroActions[0]).Content)==SelectedGame().PrimaryLabel,"The expanded sidebar and selected-game panel expose the contextual next step and Manage game");
             var sampleGame=SelectedGame();Directory.CreateDirectory(GameProfileDirectory(sampleGame.Executable));
             using(var sample=new System.Drawing.Bitmap(1200,400)){using(var graphics=System.Drawing.Graphics.FromImage(sample)){graphics.Clear(System.Drawing.Color.FromArgb(15,45,85));graphics.FillRectangle(System.Drawing.Brushes.Crimson,0,0,240,400);graphics.FillRectangle(System.Drawing.Brushes.White,1140,0,60,400);}sample.Save(GameArtworkPath(sampleGame),System.Drawing.Imaging.ImageFormat.Png);}heroSignature=null;RenderGameHero(sampleGame);UpdateLayout();
             Check(VisualChildren<Image>(gameHero).Count()==1&&VisualChildren<Image>(gameHero).First().Stretch==Stretch.Uniform,"Hero fits a complete landscape image without cropping or stretching its aspect ratio");
@@ -652,16 +589,22 @@ internal static partial class Program
             Check(!VisualChildren<Border>(gameHero).Any(x=>x.Background is LinearGradientBrush)&&VisualChildren<Image>(gameHero).All(x=>x.Opacity==1),"Hero artwork has no haze, opacity reduction or gradient overlays");
             var selectedGame=SelectedGame();UpdateLayout();
             var cardButtons=VisualChildren<Button>(gameList).Where(x=>x.Tag is string).ToList();
-            Check(cardButtons.Select(x=>Convert.ToString(x.Tag)).SequenceEqual(new[]{"update","edit","more"})&&cardButtons.All(x=>VisualChildren<TextBlock>(x).Any(t=>t.Text==System.Windows.Automation.AutomationProperties.GetName(x))),"Game cards show three labelled quick actions: Update, Configure and More");
-            cardButtons.First(x=>Convert.ToString(x.Tag)=="update").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
+            Func<string,bool> hasButton=label=>VisualChildren<Button>(gameWorkflow).Any(b=>Convert.ToString(b.ToolTip)==label||Convert.ToString(b.Content)==label||VisualChildren<TextBlock>(b).Any(t=>t.Text!=null&&t.Text.Contains(label)));
+            Func<string> checkedTab=()=>VisualChildren<RadioButton>(gameWorkflow).Where(x=>x.IsChecked==true).Select(x=>Convert.ToString(x.Content)).FirstOrDefault();
+            Check(selectedGame.PrimaryAction=="configure"&&cardButtons.Select(x=>Convert.ToString(x.Tag)).SequenceEqual(new[]{"configure","open"})&&cardButtons.All(x=>VisualChildren<TextBlock>(x).Any(t=>t.Text==System.Windows.Automation.AutomationProperties.GetName(x))),"Game cards show the contextual next step and Manage, both labelled");
+            cardButtons.First(x=>Convert.ToString(x.Tag)=="open").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
             Check(gameList.ItemTemplate.Triggers.OfType<DataTrigger>().Any(x=>((System.Windows.Data.Binding)x.Binding).Path.Path=="IsMouseOver"),"Game cards expose their action buttons on hover, with keyboard and selection fallbacks");
-            Check(gameViews.Children[1].Visibility==Visibility.Visible&&libraryHome.Visibility==Visibility.Collapsed&&managedPackage.IsVisible,"The card Update action opens the update screen without changing files");
+            Check(gameViews.Children[1].Visibility==Visibility.Visible&&libraryHome.Visibility==Visibility.Collapsed&&managedPackage.IsVisible&&checkedTab()=="Overview"&&VisualChildren<RadioButton>(gameWorkflow).Select(x=>Convert.ToString(x.Content)).SequenceEqual(new[]{"Overview","Configuration","Installation","More"}),"Manage opens the game page on its Overview tab without changing files");
+            cardButtons.First(x=>Convert.ToString(x.Tag)=="configure").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
+            Check(checkedTab()=="Configuration"&&gameEditors.Count>0&&gameEditors.Values.All(x=>x.IsVisible),"The card's Configure action opens the game's Configuration tab");
             OpenGameAction(selectedGame,"proxy");UpdateLayout();
-            Check(managedProxy.IsVisible&&bypassOption!=null&&System.Windows.Automation.AutomationProperties.GetName(bypassOption)=="Repair loader bypass","The proxy screen keeps its selector and loader-repair bypass");
-            OpenGameAction(selectedGame,"uninstall");UpdateLayout();Check(gameWorkflow.Children.OfType<Button>().Any(x=>Convert.ToString(x.Content)=="Remove OptiScaler")&&bypassOption!=null&&System.Windows.Automation.AutomationProperties.GetName(bypassOption)=="Force remove modified files bypass","The card remove action opens a review screen with a force-remove bypass without uninstalling immediately");
-            OpenGameAction(selectedGame,"more");UpdateLayout();Check(gameWorkflow.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children.Count==3,"Manage game groups actions into three aligned sections");Capture(FilePath.Combine(CaptureDir,"interface-management-organized.png"));OpenGameAction(selectedGame,"update");UpdateLayout();Check(gameWorkflow.Children.OfType<Button>().Any(x=>Convert.ToString(x.Content)=="Update this game")&&bypassOption!=null&&System.Windows.Automation.AutomationProperties.GetName(bypassOption)=="Repair or reinstall bypass","Game action screens can be switched repeatedly and expose the repair bypass");
+            var installationChecks=VisualChildren<CheckBox>(gameWorkflow).Select(x=>System.Windows.Automation.AutomationProperties.GetName(x)).ToList();
+            Check(checkedTab()=="Installation"&&managedProxy.IsVisible&&installationChecks.Contains("Repair loader bypass")&&installationChecks.Contains("Force remove modified files bypass")&&new[]{"Apply load method","Check and update","Reinstall","Remove OptiScaler"}.All(hasButton),"The Installation tab gathers load method, OptiPatcher, reinstall and removal with their bypass options");Capture(FilePath.Combine(CaptureDir,"interface-game-installation.png"));
+            OpenGameAction(selectedGame,"more");UpdateLayout();Check(checkedTab()=="More"&&gameWorkflow.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children.Count==2,"More groups appearance and file actions into two aligned sections");Capture(FilePath.Combine(CaptureDir,"interface-management-organized.png"));
+            VisualChildren<RadioButton>(gameWorkflow).First(x=>Convert.ToString(x.Content)=="Overview").IsChecked=true;PumpDispatcher();UpdateLayout();
+            Check(checkedTab()=="Overview"&&managedPackage.IsVisible&&hasButton("Update this game"),"Game tabs can be switched repeatedly and return to the update action");
             double originalWidth=Width,originalHeight=Height;Width=MinWidth;Height=MinHeight;UpdateLayout();
-            Check(gameWorkflow.ActualWidth>0&&gameWorkflow.Children.OfType<Button>().All(x=>x.ActualWidth>0&&x.ActualWidth<=gameWorkflow.ActualWidth),"Game action controls remain usable at the minimum window size");Width=originalWidth;Height=originalHeight;UpdateLayout();
+            Check(gameWorkflow.ActualWidth>0&&VisualChildren<Button>(gameWorkflow).Where(x=>x.IsVisible).All(x=>x.ActualWidth>0&&x.ActualWidth<=gameWorkflow.ActualWidth),"Game action controls remain usable at the minimum window size");Width=originalWidth;Height=originalHeight;UpdateLayout();
             Capture(FilePath.Combine(CaptureDir,"interface-game-action.png"));
             OpenGameIdentity(selectedGame);UpdateLayout();gameWorkflow.Children.OfType<TextBox>().Single().Text="My Library Game";VisualChildren<Button>(gameWorkflow).First(x=>Convert.ToString(x.Content)=="Save name").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(ReadLibrary().games.Single().Name=="My Library Game"&&File.Exists(path),"The game identity screen saves a custom library title without changing the game's INI or executable");

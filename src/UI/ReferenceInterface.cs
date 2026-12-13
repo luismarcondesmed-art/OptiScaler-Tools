@@ -46,9 +46,14 @@ internal static partial class Program {
             var tools=new WrapPanel{Margin=new Thickness(0,18,0,0)};panel.Children.Add(tools);
             Action<string,Action,bool> add=(text,click,primary)=>{var b=MakeButton(text,click,primary?"Primary":null);b.FontSize=14;b.Margin=new Thickness(0,0,8,6);b.Padding=new Thickness(18,10,18,10);heroActions.Add(b);tools.Children.Add(b);};
             if(game==null){add("Install a game",()=>SelectPage(1),true);add("Prepare OptiScaler",()=>SelectPage(0),false);}
-            else if(!File.Exists(game.Executable)){add("Locate .exe",()=>LocateMissingGame(game),true);add("Remove entry",()=>{ForgetGame(game.Executable);RefreshGames();status.Text="Removed missing game from Installed games.";},false);add("Manage game",()=>OpenGameAction(game,"more"),false);}
-            else if(ReadGameManifest(game.Folder)==null){add("Repair / Reinstall",()=>OpenGameAction(game,"update"),true);add("Configuration",()=>OpenGameAction(game,"edit"),false);add("Manage game",()=>OpenGameAction(game,"more"),false);}
-            else{add("Update",()=>OpenGameAction(game,"update"),true);add("Configuration",()=>OpenGameAction(game,"edit"),false);add("Manage game",()=>OpenGameAction(game,"more"),false);}
+            else if(!File.Exists(game.Executable)){add("Locate .exe",()=>LocateMissingGame(game),true);add("Remove entry",()=>{ForgetGame(game.Executable);RefreshGames();status.Text="Removed missing game from Installed games.";},false);add("Manage game",()=>OpenGameAction(game,"update"),false);}
+            else{
+                // Same contextual next step as the card: Repair, Update or Configure.
+                string next=game.PrimaryAction;
+                add(next=="repair"?"Review and repair":game.PrimaryLabel,()=>{if(next=="update"){gameList.SelectedItem=game;RunCardUpdate();}else OpenGameAction(game,next=="configure"?"configure":"update");},true);
+                if(next!="configure")add("Configuration",()=>OpenGameAction(game,"configure"),false);
+                add("Manage game",()=>OpenGameAction(game,"update"),false);
+            }
             var record=game==null?null:ReadArtwork(game.Executable);var caption=Text(record!=null&&record.imageId>0?"Artwork: SteamGridDB"+(string.IsNullOrEmpty(record.author)?"":" / "+record.author):"",11,"#9B9DA7");artworkCaption=caption;caption.Margin=new Thickness(0,5,0,0);if(game!=null)panel.Children.Add(caption);
         }
     }

@@ -27,6 +27,7 @@ internal static partial class Program
         public string Status {get{
             if(!File.Exists(Executable))return "Executable missing";
             if(ReadGameManifest(Folder)==null)return "Installation missing";
+            if(!File.Exists(Path.Combine(Folder,"OptiScaler.ini")))return "Configuration missing";
             string result=LastResult??"Installed";
             // A newer online nightly only replaces a successful state; failures stay visible.
             if((result=="Installed"||result=="Updated")&&GameUpdateAvailable(this))return "Update available";
@@ -34,6 +35,28 @@ internal static partial class Program
         }}
         [System.Web.Script.Serialization.ScriptIgnore]
         public bool UpdateAvailable {get{return Status=="Update available";}}
+        // The most useful next step for this game, shown as the card's main action.
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public string PrimaryAction {get{string issue=GameIssueKind(this);return issue=="missing-exe"?"locate":issue!=null?"repair":UpdateAvailable?"update":"configure";}}
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public string PrimaryLabel {get{string action=PrimaryAction;return action=="locate"?"Locate":action=="repair"?"Repair":action=="update"?"Update":"Configure";}}
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public string PrimaryGlyph {get{string action=PrimaryAction;return action=="locate"?"":action=="repair"?"":action=="update"?"":"";}}
+        [System.Web.Script.Serialization.ScriptIgnore]
+        public bool NeedsAttention {get{return GameIssueKind(this)!=null;}}
+    }
+
+    // Detected problems that have a known fix. Order matters: the first match is the one to solve first.
+    static string GameIssueKind(InstalledGame game)
+    {
+        if(game==null)return null;
+        if(!File.Exists(game.Executable))return "missing-exe";
+        if(ReadGameManifest(game.Folder)==null)return "missing-manifest";
+        if(!File.Exists(Path.Combine(game.Folder,"OptiScaler.ini")))return "missing-ini";
+        if(game.ErrorCode=="E_PROXY_CHANGED")return "loader-changed";
+        if(game.ErrorCode=="W_UNINSTALL_MODIFIED")return "uninstall-modified";
+        if(game.LastResult=="Failed")return "failed";
+        return null;
     }
     internal sealed class GameLibrary {
         public int schema {get;set;}

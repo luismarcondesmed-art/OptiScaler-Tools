@@ -138,9 +138,18 @@ Install, Update, Change proxy, OptiPatcher refresh, and Uninstall check whether 
 
 A failed or missing game does not stop later games from updating. Per-game results remain visible, and logs record `BATCH_START`, `BATCH_GAME`, `BATCH_GAME_FAILED`, and `BATCH_COMPLETE`. Partial completion returns `E_BATCH_PARTIAL` / exit code 55. If preparing the new package fails, no game is updated. Games that have moved or lost their manifest remain listed as missing; import the new executable path and remove the obsolete entry.
 
-A game's **Update** screen shows its current setup (status, OptiScaler and Streamline versions, load method, OptiPatcher, last update) with shortcuts to change the load method or check OptiPatcher, and an **OptiScaler settings** card read from that game's own `OptiScaler.ini`: upscalers, frame generation, FSR, DLSS preset, and GPU spoofing. **Save configuration** writes only the changed keys, keeps comments and custom sections, and backs up the previous file as `OptiScaler.ini.bak`; **Revert** discards unsaved changes; **All settings…** opens the full editor for that game. Invalid frame-generation combinations cannot be saved. Unsaved changes are saved before **Update this game** runs, and the update keeps them.
+Each game card shows its status and two labelled actions. The first is the most useful next step for that game: **Locate** when the executable has moved, **Repair** when the installation record or `OptiScaler.ini` is missing or the last operation failed, **Update** when a newer official nightly is available (it runs the update directly and keeps the game's INI, loader, and OptiPatcher preference), and **Configure** otherwise. **Manage** opens the game page. The selected-game panel offers the same next step.
 
-Each game card shows its status and three labelled actions: **Update**, **Configure** (opens the game's INI), and **More** (proxy, OptiPatcher, files, and removal). Preferences in **Settings** are saved as soon as they change; the SteamGridDB key is saved when its field loses focus or the dialog closes, and an empty field keeps the stored key.
+The game page has four tabs:
+
+- **Overview** — a suggested fix when a problem is detected (missing executable, installation record, or INI; a loader changed outside the app; files kept during removal; a failed operation), the current setup (status, OptiScaler and Streamline versions, load method, OptiPatcher, last update), and **Update this game** with the package selector.
+- **Configuration** — the game's own `OptiScaler.ini`: upscalers, frame generation, FSR, DLSS preset, and GPU spoofing. **Save configuration** writes only the changed keys, keeps comments and custom sections, and backs up the previous file as `OptiScaler.ini.bak`; **Revert** discards unsaved changes; **All settings…** opens the full editor for that game. Invalid frame-generation combinations cannot be saved. Leaving the tab with unsaved changes asks whether to save them.
+- **Installation** — load method (with the loader-repair option), OptiPatcher, **Reinstall**, and **Remove OptiScaler** (with the force-remove option).
+- **More** — artwork, game name, SteamGridDB, folders, the full INI editor, and **Forget game**.
+
+Double-click or Enter on a card opens the Overview.
+
+Preferences in **Settings** are saved as soon as they change; the SteamGridDB key is saved when its field loses focus or the dialog closes, and an empty field keeps the stored key.
 
 Select a game to **Open folder**, **Edit INI**, or **Remove from list**. Removing a game does not delete or uninstall its files; it also prevents history discovery from automatically re-adding it. Explicit import adds it again. The list and its backup are saved locally at `source/.cache/installed-games.json` and `.json.bak`; keep that file when moving the app to another folder. It is excluded from GitHub and portable release packages.
 

@@ -10,7 +10,7 @@ internal static partial class Program {
             status.ToolTip="Tab / Shift+Tab: move focus · Enter / Space: activate · Ctrl+F: search · Ctrl+S: save INI · Alt+1–5: pages · Ctrl+B: navigation pane · Esc: back · F1: shortcuts";
             gameList.KeyDown+=(s,e)=>{
                 if(e.Key==Key.Enter&&!busy&&e.OriginalSource is ListBoxItem&&gameList.SelectedItem!=null){
-                    e.Handled=true;OpenGameAction(SelectedGame(),"more");
+                    e.Handled=true;OpenGameAction(SelectedGame(),"update");
                 }
             };
         }

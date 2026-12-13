@@ -114,8 +114,10 @@ internal static partial class Program
             var game=gameList.Items.OfType<InstalledGame>().Single(x=>x.Executable==executable);
             OpenGameAction(game,"update");UpdateLayout();PumpDispatcher();
             var texts=VisualChildren<TextBlock>(gameWorkflow).Select(x=>x.Text).ToList();
-            Check(texts.Contains("Current setup")&&texts.Contains("Load method")&&texts.Contains("dxgi.dll")&&texts.Contains("test-nightly")&&texts.Contains("OptiScaler settings")&&!texts.Any(x=>x!=null&&System.Text.RegularExpressions.Regex.IsMatch(x,@"\d{4}-\d{2}-\d{2}T")),
-                  "The Update screen shows the game's current setup and its OptiScaler settings");
+            Check(texts.Contains("Current setup")&&texts.Contains("Load method")&&texts.Contains("dxgi.dll")&&texts.Contains("test-nightly")&&!texts.Contains("OptiScaler settings")&&!texts.Any(x=>x!=null&&System.Text.RegularExpressions.Regex.IsMatch(x,@"\d{4}-\d{2}-\d{2}T")),
+                  "The Overview tab shows the game's current setup with readable dates");
+            OpenGameAction(game,"configure");UpdateLayout();PumpDispatcher();
+            Check(VisualChildren<TextBlock>(gameWorkflow).Any(x=>x.Text=="OptiScaler settings"),"The Configuration tab shows the game's OptiScaler settings");
             Check(gameEditors.Count==ProfileFields.Length&&Selected(gameEditors["ini.fg_enabled"])=="false"&&Selected(gameEditors["ini.dx12_upscaler"])=="xess"&&gameSpoof!=null&&gameEditors.Values.All(x=>x.IsVisible&&AutomationProperties.GetName(x).Length>0),
                   "Per-game settings are read from the game's own OptiScaler.ini with named controls");
             Check(!gameSave.IsEnabled&&!gameRevert.IsEnabled,"Save and Revert stay disabled until a setting changes");
@@ -149,13 +151,67 @@ internal static partial class Program
             }
 
             SetChoice(gameEditors["ini.dx12_upscaler"],"dlss");
+            VisualChildren<RadioButton>(gameWorkflow).First(x=>Convert.ToString(x.Content)=="Overview").IsChecked=true;PumpDispatcher();UpdateLayout();
+            Check(gameDirty.Count==0&&gameSave==null&&new IniDocument(ini).Get("Upscalers","Dx12Upscaler")=="xess"&&managedPackage.IsVisible,
+                  "Leaving the Configuration tab without saving does not write the INI (automated runs discard; interactive runs ask)");
+            OpenGameAction(game,"configure");SetChoice(gameEditors["ini.dx12_upscaler"],"dlss");gameSave.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            OpenGameAction(game,"update");UpdateLayout();
             var run=VisualChildren<Button>(gameWorkflow).First(x=>Convert.ToString(x.ToolTip).StartsWith("Install the selected package"));
             run.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            for(int attempt=0;attempt<500&&(busy||new IniDocument(ini).Get("Upscalers","Dx12Upscaler")!="dlss");attempt++)await Task.Delay(20);
+            for(int attempt=0;attempt<20&&!busy;attempt++)await Task.Delay(20);
             for(int attempt=0;attempt<500&&busy;attempt++)await Task.Delay(20);
             Check(new IniDocument(ini).Get("Upscalers","Dx12Upscaler")=="dlss"&&new IniDocument(ini).Get("FrameGen","Enabled")=="true"&&ReadGameManifest(folder)!=null,
-                  "Update this game saves pending configuration first and the update keeps it");
+                  "Settings saved in the Configuration tab are kept by Update this game");
+            await TestRepairSuggestions(game);
             ShowGameLibrary();
+        }
+
+        async Task TestRepairSuggestions(InstalledGame original)
+        {
+            string executable=original.Executable,folder=original.Folder,ini=Path.Combine(folder,"OptiScaler.ini");
+            Func<InstalledGame> current=()=>{RefreshGames();return gameList.Items.OfType<InstalledGame>().Single(x=>x.Executable==executable);};
+            Func<string,Button> button=label=>VisualChildren<Button>(gameWorkflow).FirstOrDefault(x=>Convert.ToString(x.ToolTip)==label||Convert.ToString(x.Content)==label);
+            Func<string,bool> banner=title=>VisualChildren<Border>(gameWorkflow).Any(x=>AutomationProperties.GetName(x)=="Suggested fix: "+title);
+
+            File.Move(ini,ini+".moved");
+            var game=current();
+            Check(game.Status=="Configuration missing"&&game.PrimaryAction=="repair"&&game.PrimaryLabel=="Repair"&&game.NeedsAttention,"A missing INI marks the game for repair on its card");
+            ShowGameLibrary();gameList.SelectedItem=game;RefreshGameSelection();UpdateLayout();
+            Check(heroActions.Count>0&&Convert.ToString(((Button)heroActions[0]).Content)=="Review and repair"&&heroActions[0].Style==(Style)FindResource("Primary"),"The selected game header offers the same contextual repair as its card");
+            OpenGameAction(game,"update");UpdateLayout();
+            Check(banner("OptiScaler.ini is missing")&&button("Repair")!=null&&!VisualChildren<Button>(gameWorkflow).Any(x=>x.Style==(Style)FindResource("Primary")&&Convert.ToString(x.ToolTip).StartsWith("Install the selected package")),
+                  "The Overview suggests the repair and keeps it as the only primary action");
+            foreach(string theme in new[]{"dark","light"})
+            {
+                string saved=harborPreference;harborPreference=theme;ApplyHarborTheme();UpdateLayout();PumpDispatcher();
+                Capture(Path.Combine(CaptureDir,"interface-game-repair-"+theme+".png"));
+                harborPreference=saved;ApplyHarborTheme();
+            }
+            button("Repair").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for(int attempt=0;attempt<20&&!busy;attempt++)await Task.Delay(20);
+            for(int attempt=0;attempt<500&&busy;attempt++)await Task.Delay(20);
+            game=current();
+            Check(File.Exists(ini)&&GameIssueKind(game)==null&&game.PrimaryAction!="repair"&&!banner("OptiScaler.ini is missing"),"Repair restores the INI and the suggestion disappears");
+            if(File.Exists(ini+".moved"))File.Delete(ini+".moved");
+
+            RecordGameResult(executable,"Failed","E_PROXY_CHANGED");game=current();OpenGameAction(game,"update");UpdateLayout();
+            Check(GameIssueKind(game)=="loader-changed"&&banner("The loader was changed outside OptiScaler Tools")&&button("Repair loader")!=null,"A modified loader suggests Repair loader");
+            RecordGameResult(executable,"Failed","E_GAME_RUNNING");game=current();OpenGameAction(game,"update");UpdateLayout();
+            Check(GameIssueKind(game)=="failed"&&banner("The last operation failed (E_GAME_RUNNING)")&&button("Try again")!=null&&button("Activity logs")!=null,"A failed operation suggests trying again and the activity log");
+            RecordGameResult(executable,"Updated",null);
+
+            string newer="nightly-20991231-000000";
+            CacheReleaseNotes(new Release{tag_name=newer,body="Fixture",html_url="https://github.com/optiscaler/OptiScaler-nightly/releases/tag/"+newer});
+            ShowGameLibrary();game=current();gameList.SelectedItem=game;UpdateLayout();PumpDispatcher();
+            var cardUpdate=VisualChildren<Button>(gameList).FirstOrDefault(x=>x.DataContext==gameList.SelectedItem&&Convert.ToString(x.Tag)=="update");
+            Check(game.PrimaryAction=="update"&&cardUpdate!=null,"A game with a newer nightly shows Update as its card action");
+            string updatedBefore=game.UpdatedUtc;
+            cardUpdate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for(int attempt=0;attempt<20&&!busy;attempt++)await Task.Delay(20);
+            for(int attempt=0;attempt<500&&busy;attempt++)await Task.Delay(20);
+            Check(libraryHome.Visibility==Visibility.Visible&&current().UpdatedUtc!=updatedBefore&&status.Text=="Game installation updated.","The card's Update runs the update in one click and stays in the library");
+            CacheReleaseNotes(new Release{tag_name="test-nightly",body="Fixture",html_url="https://github.com/optiscaler/OptiScaler-nightly/releases/tag/test-nightly"});
+            RefreshGames();
         }
     }
 }
