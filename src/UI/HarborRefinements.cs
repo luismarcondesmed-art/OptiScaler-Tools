@@ -102,6 +102,13 @@ internal static partial class Program {
             dialog.SourceInitialized+=(s,e)=>ApplyWindowChrome(dialog);
             var dock=new DockPanel();var frame=new Border{Padding=new Thickness(24),Background=Token("BgPrimary"),Child=dock};dialog.Content=frame;
             dialog.Resources=Resources;
+            // The SteamGridDB game is chosen here, so a missing or wrong match never sends the user to another screen.
+            var gameRow=new DockPanel{Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(gameRow,Dock.Top);dock.Children.Add(gameRow);
+            var gameLabel=new TextBlock{Text="Game",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0),FontWeight=FontWeights.Medium};DockPanel.SetDock(gameLabel,Dock.Left);gameRow.Children.Add(gameLabel);
+            var matches=new ComboBox{Width=260,Margin=new Thickness(8,0,0,0)};UseCompactCombo(matches,"SteamGridDB game");DockPanel.SetDock(matches,Dock.Right);
+            var findGames=new Button{Content=ActionLabel("Search"),Style=(Style)FindResource("Quiet"),Padding=new Thickness(12,6,12,6),Margin=new Thickness(8,0,0,0)};System.Windows.Automation.AutomationProperties.SetName(findGames,"Search SteamGridDB games");DockPanel.SetDock(findGames,Dock.Right);
+            gameRow.Children.Add(matches);gameRow.Children.Add(findGames);
+            var query=new TextBox{Text=game.Name,Padding=new Thickness(8,5,8,5),VerticalContentAlignment=VerticalAlignment.Center,ToolTip="Search SteamGridDB by game name"};System.Windows.Automation.AutomationProperties.SetName(query,"Search game name");gameRow.Children.Add(query);
             var message=new TextBlock{Text="Loading SteamGridDB artwork…",Margin=new Thickness(0,0,0,12),TextWrapping=TextWrapping.Wrap};DockPanel.SetDock(message,Dock.Top);dock.Children.Add(message);
             var apply=new Button{Content=ActionLabel("Use selected artwork"),Style=(Style)FindResource("Primary"),IsEnabled=false,Margin=new Thickness(0,12,0,0),Padding=new Thickness(16)};DockPanel.SetDock(apply,Dock.Bottom);dock.Children.Add(apply);
             var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(260)});grid.ColumnDefinitions.Add(new ColumnDefinition());dock.Children.Add(grid);
@@ -110,7 +117,7 @@ internal static partial class Program {
             var thumbnail=new FrameworkElementFactory(typeof(Image));thumbnail.SetValue(FrameworkElement.HeightProperty,72.0);thumbnail.SetValue(Image.StretchProperty,Stretch.Uniform);thumbnail.SetBinding(Image.SourceProperty,new System.Windows.Data.Binding("PreviewImage"));tile.AppendChild(thumbnail);
             var description=new FrameworkElementFactory(typeof(TextBlock));description.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);description.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Description"));tile.AppendChild(description);choices.ItemTemplate=new DataTemplate{VisualTree=tile};
             var preview=new Image{Stretch=Stretch.Uniform,Margin=new Thickness(16)};Grid.SetColumn(preview,1);grid.Children.Add(preview);
-            string selectedPath=null;int generation=0;
+            string selectedPath=null;int generation=0;ArtworkGame chosenGame=null;int listGeneration=0;
             Func<Task> loadPreview=async()=>{
                 int current=++generation;apply.IsEnabled=false;selectedPath=null;var image=choices.SelectedItem as ArtworkImage;if(image==null)return;
                 message.Text="Downloading preview…";preview.Source=null;
@@ -119,19 +126,55 @@ internal static partial class Program {
             };
             choices.SelectionChanged+=async(s,e)=>{if(e.Source==choices)await loadPreview();};
             var retry=new Button{Content=ActionLabel("Retry preview"),Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(retry,Dock.Bottom);dock.Children.Insert(1,retry);retry.Click+=async(s,e)=>await loadPreview();
-            apply.Click+=async(s,e)=>{var image=choices.SelectedItem as ArtworkImage;if(image==null||selectedPath==null)return;apply.IsEnabled=false;choices.IsEnabled=false;message.Text="Downloading original image…";try{string original=await DownloadChosenArtwork(image,icon);if(!dialog.IsVisible)return;string target=icon?Path.Combine(GameProfileDirectory(game.Executable),"icon.png"):GameArtworkPath(game);Directory.CreateDirectory(Path.GetDirectoryName(target));File.Copy(original,target,true);heroSignature=null;RefreshGames();dialog.Close();}catch(Exception ex){message.Text=DescribeException(ex);}finally{apply.IsEnabled=true;choices.IsEnabled=true;}};
+            apply.Click+=async(s,e)=>{var image=choices.SelectedItem as ArtworkImage;if(image==null||selectedPath==null)return;apply.IsEnabled=false;choices.IsEnabled=false;message.Text="Downloading original image…";try{string original=await DownloadChosenArtwork(image,icon);if(!dialog.IsVisible)return;string target=icon?Path.Combine(GameProfileDirectory(game.Executable),"icon.png"):GameArtworkPath(game);Directory.CreateDirectory(Path.GetDirectoryName(target));File.Copy(original,target,true);if(chosenGame!=null){var saved=ReadArtwork(game.Executable)??new ArtworkRecord();saved.gameId=chosenGame.id;saved.title=chosenGame.name;SaveArtwork(game.Executable,saved);}heroSignature=null;RefreshGames();dialog.Close();}catch(Exception ex){message.Text=DescribeException(ex);}finally{apply.IsEnabled=true;choices.IsEnabled=true;}};
+            Func<string,Task> loadImages=async identity=>{
+                int current=++listGeneration;generation++;choices.Items.Clear();preview.Source=null;selectedPath=null;apply.IsEnabled=false;
+                message.Text="Loading SteamGridDB artwork…";
+                try{
+                    var images=await ArtworkApi<ArtworkImage>((icon?"icons/":"heroes/")+identity+"?mimes="+(icon?"image%2Fpng":"image%2Fpng,image%2Fjpeg")+"&nsfw=false&humor=false&epilepsy=false&limit=20");
+                    if(!dialog.IsVisible||current!=listGeneration)return;
+                    foreach(var image in images.Where(x=>x.id>0&&!x.nsfw&&!x.humor&&!x.epilepsy&&TrustedArtworkUrl(x.url)))choices.Items.Add(image);
+                    message.Text=choices.Items.Count==0?"No artwork found for this game. Search for another match above.":"Choose an image to preview.";
+                    if(choices.Items.Count>0)choices.SelectedIndex=0;
+                    var warm=choices.Items.Cast<ArtworkImage>().Take(10).ToArray();
+                    try{TrimPreviewCache(ArtworkRoot,choices.Items.Cast<ArtworkImage>().Select(x=>"preview-"+(icon?"icon-":"hero-")+x.id+".png"));}catch(IOException){}catch(UnauthorizedAccessException){}
+                    await Task.WhenAll(warm.Select(async image=>{try{if(!dialog.IsVisible)return;string file=await DownloadChosenArtwork(image,icon,true);var bitmap=await Task.Run(()=>LoadArtworkPreview(file));if(dialog.IsVisible)image.PreviewImage=bitmap;}catch{ /* Selection and retry surface individual download errors. */ }}));
+                }catch(Exception ex){if(dialog.IsVisible&&current==listGeneration)message.Text=DescribeException(ex);}
+            };
+            bool fillingMatches=false;
+            matches.SelectionChanged+=async(s,e)=>{
+                if(fillingMatches)return;var item=matches.SelectedItem as ComboBoxItem;if(item==null)return;
+                var match=item.Tag as ArtworkGame;chosenGame=match;
+                await loadImages(match!=null?"game/"+match.id:(string)item.Tag);
+            };
+            Func<bool,Task> searchGames=async initial=>{
+                findGames.IsEnabled=false;message.Text="Searching SteamGridDB…";
+                try{
+                    var found=await SearchArtworkGames(query.Text);if(!dialog.IsVisible)return;
+                    fillingMatches=true;matches.Items.Clear();
+                    foreach(var match in found)matches.Items.Add(new ComboBoxItem{Content=match.name,Tag=match});
+                    fillingMatches=false;
+                    var exact=found.Where(x=>NormalizeGameName(x.name)==NormalizeGameName(query.Text)).ToArray();
+                    if(found.Length==0){choices.Items.Clear();preview.Source=null;apply.IsEnabled=false;message.Text="No games found. Try another name.";}
+                    else if(initial&&exact.Length==1)matches.SelectedIndex=Array.IndexOf(found,exact[0]);
+                    else if(!initial)matches.SelectedIndex=0;
+                    else{choices.Items.Clear();preview.Source=null;apply.IsEnabled=false;message.Text="Select the matching game above to see its artwork.";matches.Focus();}
+                }catch(Exception ex){if(dialog.IsVisible)message.Text=DescribeException(ex);}
+                finally{fillingMatches=false;findGames.IsEnabled=true;}
+            };
+            findGames.Click+=async(s,e)=>await searchGames(false);
+            query.KeyDown+=async(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;await searchGames(false);}};
             dialog.Show();
             try{
-                var record=ReadArtwork(game.Executable);string identity=record!=null&&record.gameId>0?"game/"+record.gameId:null;
-                if(identity==null){string steam=DetectSteamId(game.Executable);if(steam!=null)identity="steam/"+steam;else{var matches=await SearchArtworkGames(game.Name);var exact=matches.Where(x=>NormalizeGameName(x.name)==NormalizeGameName(game.Name)).ToArray();if(exact.Length!=1){message.Text="Choose the correct game in artwork settings first.";return;}identity="game/"+exact[0].id;}}
-                var images=await ArtworkApi<ArtworkImage>((icon?"icons/":"heroes/")+identity+"?mimes="+(icon?"image%2Fpng":"image%2Fpng,image%2Fjpeg")+"&nsfw=false&humor=false&epilepsy=false&limit=20");
-                if(!dialog.IsVisible)return;
-                foreach(var image in images.Where(x=>x.id>0&&!x.nsfw&&!x.humor&&!x.epilepsy&&TrustedArtworkUrl(x.url)))choices.Items.Add(image);
-                message.Text=choices.Items.Count==0?"No artwork found. Try choosing another game match in artwork settings.":"Choose an image to preview.";
-                if(choices.Items.Count>0)choices.SelectedIndex=0;
-                var warm=choices.Items.Cast<ArtworkImage>().Take(10).ToArray();
-                try{TrimPreviewCache(ArtworkRoot,choices.Items.Cast<ArtworkImage>().Select(x=>"preview-"+(icon?"icon-":"hero-")+x.id+".png"));}catch(IOException){}catch(UnauthorizedAccessException){}
-                await Task.WhenAll(warm.Select(async image=>{try{if(!dialog.IsVisible)return;string file=await DownloadChosenArtwork(image,icon,true);var bitmap=await Task.Run(()=>LoadArtworkPreview(file));if(dialog.IsVisible)image.PreviewImage=bitmap;}catch{ /* Selection and retry surface individual download errors. */ }}));
+                var record=ReadArtwork(game.Executable);
+                if(record!=null&&record.gameId>0){
+                    query.Text=string.IsNullOrWhiteSpace(record.title)?game.Name:record.title;
+                    matches.Items.Add(new ComboBoxItem{Content=query.Text,Tag=new ArtworkGame{id=record.gameId,name=query.Text}});matches.SelectedIndex=0;chosenGame=null;
+                }else{
+                    string steam=DetectSteamId(game.Executable);
+                    if(steam!=null){matches.Items.Add(new ComboBoxItem{Content=game.Name+" (Steam)",Tag="steam/"+steam});matches.SelectedIndex=0;}
+                    else await searchGames(true);
+                }
             }catch(Exception ex){if(dialog.IsVisible)message.Text=DescribeException(ex);}
         }
         static readonly SemaphoreSlim artworkDownloadSlots=new SemaphoreSlim(4);

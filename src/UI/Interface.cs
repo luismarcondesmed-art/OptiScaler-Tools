@@ -584,9 +584,21 @@ internal static partial class Program
             Check(canvas.RowDefinitions.Count==2&&canvas.ColumnDefinitions.Count==2&&canvas.ColumnDefinitions[0].Width.Value==ExpandedSidebarWidth&&gameHero.Children.Count>0&&heroActions.Count==(SelectedGame().PrimaryAction=="configure"?2:3)&&Convert.ToString(((Button)heroActions[0]).Content)==SelectedGame().PrimaryLabel,"The expanded sidebar and selected-game panel expose the contextual next step and Manage game");
             var sampleGame=SelectedGame();Directory.CreateDirectory(GameProfileDirectory(sampleGame.Executable));
             using(var sample=new System.Drawing.Bitmap(1200,400)){using(var graphics=System.Drawing.Graphics.FromImage(sample)){graphics.Clear(System.Drawing.Color.FromArgb(15,45,85));graphics.FillRectangle(System.Drawing.Brushes.Crimson,0,0,240,400);graphics.FillRectangle(System.Drawing.Brushes.White,1140,0,60,400);}sample.Save(GameArtworkPath(sampleGame),System.Drawing.Imaging.ImageFormat.Png);}heroSignature=null;RenderGameHero(sampleGame);UpdateLayout();
-            Check(VisualChildren<Image>(gameHero).Count()==1&&VisualChildren<Image>(gameHero).First().Stretch==Stretch.Uniform,"Hero fits a complete landscape image without cropping or stretching its aspect ratio");
-            Check(FontFamily.Source.IndexOf("Google Sans",StringComparison.OrdinalIgnoreCase)>=0&&gameHero.Background is SolidColorBrush&&gameHero.RowDefinitions.Count==2,"Hero separates the fitted artwork from an opaque information panel and uses Google Sans");
-            Check(!VisualChildren<Border>(gameHero).Any(x=>x.Background is LinearGradientBrush)&&VisualChildren<Image>(gameHero).All(x=>x.Opacity==1),"Hero artwork has no haze, opacity reduction or gradient overlays");
+            var heroImage=VisualChildren<Image>(gameHero).SingleOrDefault();
+            Check(heroImage!=null&&heroImage.Stretch==Stretch.UniformToFill&&heroImage.Opacity==1&&heroImage.Effect==null&&heroImage.ActualWidth>=gameHero.ActualWidth-2&&heroImage.ActualHeight>=gameHero.ActualHeight-2,"Hero artwork fills the library pane edge to edge without blur or opacity loss");
+            var heroScrims=VisualChildren<Border>(gameHero).Where(x=>x.OpacityMask is LinearGradientBrush).ToList();
+            var heroText=VisualChildren<TextBlock>(gameHero).FirstOrDefault(x=>x.Text==sampleGame.Name);
+            Check(FontFamily.Source.IndexOf("Google Sans",StringComparison.OrdinalIgnoreCase)>=0&&heroScrims.Count==2&&heroScrims.All(x=>x.Background is SolidColorBrush&&((SolidColorBrush)x.Background).Color==Token("Scrim").Color&&Token("Scrim").Color.A>=0xF0&&((LinearGradientBrush)x.OpacityMask).GradientStops.Any(s=>s.Color.A==0))
+                &&heroText!=null&&heroText.TranslatePoint(new Point(),gameHero).X<gameHero.ActualWidth*0.45&&heroText.TranslatePoint(new Point(),gameHero).Y>gameHero.ActualHeight*0.45,
+                "Hero text sits on the faded lower-left of the artwork, with theme-following scrims that leave the art clear elsewhere");
+            Capture(FilePath.Combine(CaptureDir,"interface-library-hero.png"));
+            OpenGameAction(sampleGame,"update");UpdateLayout();
+            var bannerHeader=gameWorkflow.Children.OfType<Grid>().FirstOrDefault();
+            Check(bannerHeader!=null&&gameWorkflow.Children.IndexOf(bannerHeader)==0&&VisualChildren<Image>(bannerHeader).Any(x=>x.Stretch==Stretch.UniformToFill&&x.Source!=null)
+                  &&VisualChildren<TextBlock>(bannerHeader).Any(x=>x.Text==sampleGame.Name&&x.FontSize>=26)&&VisualChildren<Button>(bannerHeader).Any(x=>Convert.ToString(x.ToolTip)=="Back to games"),
+                  "The game page opens under a banner of the game's own artwork with its name and Back");
+            Capture(FilePath.Combine(CaptureDir,"interface-game-banner.png"));
+            ShowGameLibrary();UpdateLayout();
             var selectedGame=SelectedGame();UpdateLayout();
             var cardButtons=VisualChildren<Button>(gameList).Where(x=>x.Tag is string).ToList();
             Func<string,bool> hasButton=label=>VisualChildren<Button>(gameWorkflow).Any(b=>Convert.ToString(b.ToolTip)==label||Convert.ToString(b.Content)==label||VisualChildren<TextBlock>(b).Any(t=>t.Text!=null&&t.Text.Contains(label)));
@@ -614,7 +626,7 @@ internal static partial class Program
             OpenArtworkSettings(selectedGame);UpdateLayout();Check(gameViews.Children[1].Visibility==Visibility.Visible,"Artwork settings can be reopened without losing or reparenting game controls");
             var savedHttp=Http;var savedToken=Environment.GetEnvironmentVariable("STEAMGRIDDB_API_KEY");
             try{
-                Environment.SetEnvironmentVariable("STEAMGRIDDB_API_KEY","ui-test-token");var reveal=gameWorkflow.Children.OfType<CheckBox>().Single();reveal.IsChecked=true;Check(gameWorkflow.Children.OfType<TextBox>().Any(x=>x.IsReadOnly&&x.Text=="ui-test-token"),"API key is revealed only on explicit request");reveal.IsChecked=false;Check(gameWorkflow.Children.OfType<TextBox>().Where(x=>x.IsReadOnly).All(x=>x.Text.Length==0&&x.Visibility==Visibility.Collapsed),"Hiding API key clears the revealed field");Http=new System.Net.Http.HttpClient(new ArtworkFixture());
+                Environment.SetEnvironmentVariable("STEAMGRIDDB_API_KEY","ui-test-token");var reveal=gameWorkflow.Children.OfType<CheckBox>().Single();reveal.IsChecked=true;Check(gameWorkflow.Children.OfType<TextBox>().Any(x=>x.IsReadOnly&&x.Text=="ui-test-token"),"API key is revealed only on explicit request");reveal.IsChecked=false;Check(gameWorkflow.Children.OfType<TextBox>().Where(x=>x.IsReadOnly).All(x=>x.Text.Length==0&&x.Visibility==Visibility.Collapsed),"Hiding API key clears the revealed field");var artworkFixture=new ArtworkFixture();Http=new System.Net.Http.HttpClient(artworkFixture);
                 var findButton=VisualChildren<Button>(gameWorkflow).First(x=>Convert.ToString(x.Content)=="Search");findButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 for(int attempt=0;attempt<100&&!findButton.IsEnabled;attempt++)await Task.Delay(10);
                 UpdateLayout();var results=gameWorkflow.Children.OfType<ComboBox>().Single();
@@ -628,6 +640,21 @@ internal static partial class Program
                 OpenArtworkGallery(selectedGame,false);var backgrounds=Application.Current.Windows.OfType<Window>().First(x=>x.Title=="Choose SteamGridDB background");
                 for(int attempt=0;attempt<100&&!VisualChildren<Button>(backgrounds).Any(x=>Convert.ToString(x.Content)=="Use selected artwork"&&x.IsEnabled);attempt++)await Task.Delay(20);
                 Check(VisualChildren<Image>(backgrounds).Any(x=>x.Source!=null),"Background gallery shows downloaded artwork before applying");VisualChildren<Button>(backgrounds).First(x=>Convert.ToString(x.Content)=="Use selected artwork").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));for(int attempt=0;attempt<100&&backgrounds.IsVisible;attempt++)await Task.Delay(20);Check(File.Exists(GameArtworkPath(selectedGame)),"Chosen background is saved in the game profile");
+                var unmatched=ReadArtwork(selectedGame.Executable)??new ArtworkRecord();unmatched.gameId=0;unmatched.title=null;SaveArtwork(selectedGame.Executable,unmatched);artworkFixture.WrongMatch=true;
+                OpenArtworkGallery(selectedGame,false);var picker=Application.Current.Windows.OfType<Window>().First(x=>x.Title=="Choose SteamGridDB background"&&x.IsVisible);
+                var pickerMatches=VisualChildren<ComboBox>(picker).First(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="SteamGridDB game");
+                for(int attempt=0;attempt<100&&pickerMatches.Items.Count==0;attempt++)await Task.Delay(20);picker.UpdateLayout();
+                Check(pickerMatches.Items.Count==1&&pickerMatches.SelectedItem==null&&VisualChildren<TextBox>(picker).Any(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Search game name"&&x.Text==selectedGame.Name)
+                      &&VisualChildren<TextBlock>(picker).Any(x=>x.Text.StartsWith("Select the matching game"))&&!VisualChildren<Button>(picker).First(x=>Convert.ToString(x.Content)=="Use selected artwork").IsEnabled,
+                      "Without an exact SteamGridDB match the background picker shows the game selector itself instead of sending the user elsewhere");
+                foreach(string theme in new[]{"dark","light"}){string savedTheme=harborPreference;harborPreference=theme;ApplyHarborTheme();picker.UpdateLayout();PumpDispatcher();CaptureVisual((FrameworkElement)picker.Content,FilePath.Combine(CaptureDir,"interface-artwork-picker-"+theme+".png"));harborPreference=savedTheme;ApplyHarborTheme();}
+                pickerMatches.SelectedIndex=0;
+                for(int attempt=0;attempt<100&&!VisualChildren<Button>(picker).Any(x=>Convert.ToString(x.Content)=="Use selected artwork"&&x.IsEnabled);attempt++)await Task.Delay(20);
+                Check(VisualChildren<Image>(picker).Any(x=>x.Source!=null),"Selecting a game in the picker loads its artwork in place");
+                VisualChildren<Button>(picker).First(x=>Convert.ToString(x.Content)=="Use selected artwork").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));for(int attempt=0;attempt<100&&picker.IsVisible;attempt++)await Task.Delay(20);
+                var matched=ReadArtwork(selectedGame.Executable);
+                Check(!picker.IsVisible&&matched!=null&&matched.gameId==5&&matched.title=="Other Game","Applying artwork from the picker also saves the chosen SteamGridDB game");
+                artworkFixture.WrongMatch=false;
                 OpenApplicationSettings();var settingsWindow=Application.Current.Windows.OfType<Window>().First(x=>x.Title=="Application settings");
                 Check(VisualChildren<PasswordBox>(settingsWindow).Any()&&VisualChildren<ComboBox>(settingsWindow).Any()&&VisualChildren<Button>(settingsWindow).Any(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Optimize storage"),"Application settings includes SteamGridDB credentials, appearance and storage controls");
                 string testCacheFile=FilePath.Combine(DownloadsRoot,"optiscaler","ui-cache-test.7z");Directory.CreateDirectory(FilePath.GetDirectoryName(testCacheFile));File.WriteAllBytes(testCacheFile,new byte[4096]);

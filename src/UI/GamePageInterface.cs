@@ -78,9 +78,19 @@ internal static partial class Program
             var heading=new DockPanel{Margin=new Thickness(0,0,0,12)};
             var back=IconCommand("Back to games","",ShowGameLibrary);gameActions.Add(back);heading.Children.Add(back);
             var titles=Column();titles.VerticalAlignment=VerticalAlignment.Center;
-            titles.Children.Add(StrongText(game.Name,18));
+            Grid banner=null;string artwork=GameArtworkFile(game);
+            if(artwork!=null)try{banner=ArtworkBackdrop(artwork,1600,0.7,0.35);}catch{ }
+            titles.Children.Add(StrongText(game.Name,banner!=null?26:18));
             var state=MutedText(game.Status,13);AutomationProperties.SetName(state,"Game status: "+game.Status);titles.Children.Add(state);
-            heading.Children.Add(titles);gameWorkflow.Children.Add(heading);
+            heading.Children.Add(titles);
+            if(banner!=null){
+                // The game's art heads its own page, so every tab stays visibly about this game.
+                var header=new Grid{Height=196,Margin=new Thickness(0,0,0,14),ClipToBounds=true};header.Children.Add(banner);
+                header.SetResourceReference(Grid.BackgroundProperty,"BgPrimary");
+                heading.Margin=new Thickness(20,0,20,18);heading.VerticalAlignment=VerticalAlignment.Bottom;back.VerticalAlignment=VerticalAlignment.Center;
+                header.Children.Add(heading);AutomationProperties.SetName(header,game.Name+" artwork header");
+                gameWorkflow.Children.Add(header);
+            }else gameWorkflow.Children.Add(heading);
 
             var strip=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,14)};
             AutomationProperties.SetName(strip,"Game sections");

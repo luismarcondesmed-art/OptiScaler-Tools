@@ -225,11 +225,15 @@ Version 1.5 replaces the installation table and fixed bottom toolbar with scroll
 
 The dark interface uses a horizontal navigation bar, a compact game library on the left, and a large selected-game panel with red action accents. Hover, keyboard focus or selection reveals quick actions on each game. The selected-game panel provides Update, Edit .ini, Change proxy, Remove and More. Each management action keeps its dedicated review screen. The Library is the initial page.
 
-Use More > Choose artwork to give a game its own background. One local image is stored per executable under source/artwork/, separately from the EXE and excluded from GitHub. An uncropped original is kept; the UI scales it for display with dark gradients for text readability. Without artwork, the panel uses a lightweight gradient and the game icon when available. This is an OptiScaler Tools interface inspired by the supplied references, not an AMD product.
+Use More > Choose artwork to give a game its own background. One local image is stored per executable under source/artwork/, separately from the EXE and excluded from GitHub. An uncropped original is kept; the UI cover-fits it and fades it into the window behind the text. Without artwork, the panel uses a lightweight gradient and the game icon when available. This is an OptiScaler Tools interface inspired by the supplied references, not an AMD product.
 
 ## SteamGridDB backgrounds (1.7)
 
 The selected game automatically downloads a static hero background from SteamGridDB API v2 when an API key is configured. Steam App IDs are detected from steam_appid.txt or the matching Steam appmanifest, including games whose executable is in a nested folder. Other games use an exact normalized title match or one unambiguous full title ending in the executable's normalized name (six characters minimum). Ambiguous results require selection under More > SteamGridDB artwork. That screen provides game search, key configuration and a manual download retry.
+
+The game's background is the centrepiece of its library entry and its page. In **Installed games** it fills the whole area beside the list, cover-fitted, and fades into the window behind the name, status and actions on the lower left. On the game page, the same art heads every tab as a banner with the game's name and Back. Games without artwork keep the plain information panel.
+
+**Choose SteamGridDB background** chooses the game itself too. A **Game** row at the top has a name field, **Search** and a list of SteamGridDB matches. When the game is not matched automatically (no Steam App ID and no single exact title match), pick the right entry there and its artwork loads in place. Applying an image also saves that game match.
 
 The key is stored using Windows DPAPI for the current Windows account in source/.cache/steamgriddb.key. It is excluded from version control and release bundles. STEAMGRIDDB_API_KEY is also supported. No key is embedded in the EXE or sent to the image CDN. When moving to another Windows account, configure its key again through the app.
 
