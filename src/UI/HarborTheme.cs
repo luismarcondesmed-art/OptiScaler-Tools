@@ -37,7 +37,11 @@ internal static partial class Program {
             {"BgPopup",new[]{"#F21E2025","#F7FFFFFF"}},
             {"TextPrimary",new[]{"#FFF5F5F5","#FF141516"}},
             {"TextMuted",new[]{"#FFB0B5BC","#FF52565C"}},
-            {"Transparent",new[]{"#00101114","#00F7F7F5"}}
+            {"Transparent",new[]{"#00101114","#00F7F7F5"}},
+            {"Success",new[]{"#FF5CC98A","#FF1E7A46"}},
+            {"Warning",new[]{"#FFE5B449","#FF8A5A00"}},
+            {"Error",new[]{"#FFF0716B","#FFB3261E"}},
+            {"Info",new[]{"#FF6FB1E8","#FF1F5F99"}}
         };
         static readonly Dictionary<string,string[]> harborSolidPalette=new Dictionary<string,string[]> {
             {"BgSidebar",new[]{"#FF0E0F10","#FFEFEFEC"}},
@@ -48,7 +52,11 @@ internal static partial class Program {
             {"BgPopup",new[]{"#FF1E2024","#FFFFFFFF"}},
             {"TextPrimary",new[]{"#FFF5F5F5","#FF141516"}},
             {"TextMuted",new[]{"#FFA8ADB5","#FF52565C"}},
-            {"Transparent",new[]{"#00101112","#00F7F7F5"}}
+            {"Transparent",new[]{"#00101112","#00F7F7F5"}},
+            {"Success",new[]{"#FF5CC98A","#FF1E7A46"}},
+            {"Warning",new[]{"#FFE5B449","#FF8A5A00"}},
+            {"Error",new[]{"#FFF0716B","#FFB3261E"}},
+            {"Info",new[]{"#FF6FB1E8","#FF1F5F99"}}
         };
         static Color HarborTokenColor(string name) {
             var palette=harborMica?harborMicaPalette:harborSolidPalette;

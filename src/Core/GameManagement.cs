@@ -16,7 +16,9 @@ internal static partial class Program {
         string work=Path.Combine(DataRoot,"patcher-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(work);
         string backup=Path.Combine(BackupRoot,DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-patcher-"+Guid.NewGuid().ToString("N"));
         try {
-            File.Copy(Contained(folder,"OptiScaler.ini"),Path.Combine(work,"OptiScaler.ini"));
+            string ini=Contained(folder,"OptiScaler.ini");
+            if(!File.Exists(ini))throw new AppError("E_INI_PATH",40,"OptiScaler.ini is missing from the game folder. Use Repair / Reinstall before refreshing OptiPatcher.");
+            File.Copy(ini,Path.Combine(work,"OptiScaler.ini"));
             string result=await AddPatcher(executable,work,"auto");string relative="OptiScaler\\plugins\\OptiPatcher.asi",target=Contained(work,relative);
             using(var gameLock=LockGameFolder(folder))
             using(var tx=new FileTransaction(folder,backup)) {

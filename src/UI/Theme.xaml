@@ -4,6 +4,10 @@
   <SolidColorBrush x:Key="TextPrimary" Color="#F5F5F5"/>
   <SolidColorBrush x:Key="BorderSubtle" Color="#26FFFFFF"/>
   <SolidColorBrush x:Key="BgPopup" Color="#F21E2025"/>
+  <SolidColorBrush x:Key="Success" Color="#5CC98A"/>
+  <SolidColorBrush x:Key="Warning" Color="#E5B449"/>
+  <SolidColorBrush x:Key="Error" Color="#F0716B"/>
+  <SolidColorBrush x:Key="Info" Color="#6FB1E8"/>
   <SolidColorBrush x:Key="BgElevated" Color="#BD272A30"/>
   <SolidColorBrush x:Key="BgSidebar" Color="#4A0D0E10"/>
   <SolidColorBrush x:Key="BgSurface" Color="#9E1A1C20"/>

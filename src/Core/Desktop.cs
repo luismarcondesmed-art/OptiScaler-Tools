@@ -99,7 +99,19 @@ internal static partial class Program
     }
     static void RunWindow() {
         var app=new System.Windows.Application {ShutdownMode=System.Windows.ShutdownMode.OnMainWindowClose};
+        // Button handlers are often async void: an exception after their first await bypasses every local
+        // try/catch and would close the app without a log. Record it and keep the window alive instead.
+        app.DispatcherUnhandledException+=(s,e)=>{
+            e.Handled=true;
+            var window=app.MainWindow as MainWindow;
+            if(window!=null)window.ReportUnexpected(e.Exception);else LogUnexpected("E_UI_UNHANDLED",e.Exception);
+        };
+        AppDomain.CurrentDomain.UnhandledException+=(s,e)=>LogUnexpected("E_FATAL",e.ExceptionObject as Exception);
+        System.Threading.Tasks.TaskScheduler.UnobservedTaskException+=(s,e)=>{LogUnexpected("E_TASK_UNOBSERVED",e.Exception);e.SetObserved();};
         app.Run(new MainWindow());
+    }
+    static void LogUnexpected(string code,Exception error) {
+        try{WriteEvent("ERROR",code,error==null?"Unknown failure.":DescribeException(error),new{exception=error==null?null:error.GetType().FullName,stack=error==null?null:error.ToString()});}catch{}
     }
     static string UiCaptureFolder;
     static string CaptureDir {

@@ -137,7 +137,7 @@ internal static partial class Program
 
             Func<string,string,string,Func<string,StorageCleanResult>,Task> runStorageAction=async(actionName,confirmTitle,confirmText,work)=>{
                 if(busy)return;
-                if(!TestMode && confirmText!=null && MessageBox.Show(dialog,confirmText,confirmTitle,MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+                if(!TestMode && confirmText!=null && !ConfirmAction(confirmTitle+"?",confirmText,confirmTitle,actionName=="old"))return;
                 string protectedIni=dirty.Count>0?editedIni:null;
                 busy=true;foreach(var control in actions)control.IsEnabled=false;
                 optimizeButton.IsEnabled=clearCacheButton.IsEnabled=deleteOldButton.IsEnabled=false;

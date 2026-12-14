@@ -218,3 +218,40 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
   - Os testes cobrem: imagem em `Uniform` na largura total da área, sem corte (proporção preservada) e na resolução nativa (1200 px decodificados); faixa com menos de 60% da altura; máscara inferior chegando a 0 e lateral nunca abaixo de 50%; nenhum scrim no hero; nome do jogo dentro da região de dissolução, nas duas telas; o brilho do título assume a cor clara no tema claro; superfície lisa em *Activity logs*.
   - Capturas revisadas em `work/dev/fit-captures/src/` (`interface-library-hero`, `-light` e `interface-game-banner`), com ampliação do título no tema claro para confirmar o brilho claro.
   - Não verificado com arte real, monitores muito largos (onde a arte é ampliada acima da resolução nativa) nem DPI alto. O contraste do título sobre a arte foi avaliado visualmente, não medido.
+
+## 14/12/2026 — revisão de bugs, diálogos temáticos e status semântico
+- **Pedido**: investigar bugs que afetam o uso do app e melhorar o design geral.
+- **Bugs corrigidos**:
+  - **Fechamento silencioso do app**: não havia tratador global de exceções. Os botões chamam lambdas `async void`, então uma exceção depois do primeiro `await` escapava do `try/catch` de `MakeButton` e encerrava o app sem log. Agora `DispatcherUnhandledException` registra `E_UI_UNHANDLED`, mostra o erro e mantém a janela aberta. `AppDomain.UnhandledException` e `TaskScheduler.UnobservedTaskException` também são registrados.
+  - **Pacote com pasta interna**: quando o arquivo da nightly trazia uma pasta de topo, o pacote publicado ficava com `OptiScaler.dll` um nível abaixo e a instalação falhava com `E_PACKAGE`. Agora a pasta que contém o INI é publicada como raiz do pacote. Há um teste novo com fixture aninhada.
+  - **Configuração por jogo perdida ao fechar**: o fechamento da janela só verificava o editor de INI. Agora também pergunta sobre alterações não salvas na aba *Configuration* do jogo.
+  - **Inicialização cada vez mais lenta**: `DiscoverGames` desserializava todas as linhas de todos os logs a cada abertura. Agora só analisa as linhas que contêm `GAME_SUCCESS`.
+  - **Erro mascarado na limpeza**: a remoção de pastas temporárias em `finally` podia trocar o erro real por um `IOException` de arquivo bloqueado. Agora é feita de forma tolerante (`DeleteScratch`, aviso `W_SCRATCH_KEPT`).
+  - **Memória do log ao vivo**: o painel de atividade e a lista de eventos cresciam sem limite em sessões longas. Agora mantêm só o trecho recente; o histórico completo continua em `output/.logs`.
+  - **OptiPatcher sem INI**: atualizar o OptiPatcher com o INI ausente gerava `FileNotFoundException`. Agora mostra `E_INI_PATH` com a ação de reparo.
+- **Design**:
+  - **Diálogos temáticos em todo o app**: os `MessageBox` restantes foram substituídos pelo diálogo Harbor:
+    - alterações não salvas: *Cancel*, *Don't save*, *Save*;
+    - descarte de alterações do editor;
+    - prompts de reparo e bypass;
+    - limpeza de jogos ausentes;
+    - confirmações de armazenamento;
+    - atalhos (F1);
+    - erros, com *Copy details* e *Open logs*.
+
+    O ícone do diálogo indica o tipo pela forma e pela cor semântica e tem nome acessível. Um diálogo aberto a partir de Settings fica acima dele. Ficam nativos só o erro de inicialização, que ocorre antes de existir janela, e o instalador.
+  - **Tokens semânticos**: `Success`, `Warning`, `Error` e `Info` usam os valores do guia (seção 4.2) nos dois temas, em `HarborTheme.cs` e `Theme.xaml`. Isso resolve a pendência registrada no início deste documento. Antes, os verdes e âmbares fixos eram remapeados para texto neutro e perdiam o significado.
+  - **Barra de status com resultado**: o texto continua na cor primária. Um glifo inicial (✓, aviso, erro) na cor semântica indica o resultado, e o nome acessível ganha o prefixo *Success:*, *Warning:* ou *Error:*, de modo que a informação não depende só da cor. Uma atualização comum do status limpa o glifo.
+- **Evidências e limitações**:
+  - Build isolado com `174` verificações `--self-test` e `189` verificações `--ui-test` aprovadas.
+  - Testes novos:
+    - pacote aninhado;
+    - pergunta de três vias, com captura nos dois temas;
+    - fechar a pergunta cancela;
+    - exceção inesperada registrada com a janela aberta;
+    - glifo semântico e nome acessível do status, que somem numa atualização comum;
+    - F1 abre o aviso temático;
+    - contraste mínimo de 4,5:1 dos quatro tokens semânticos sobre `BgPrimary` sólido nos dois temas.
+  - Capturas revisadas: `work/dev/ui-captures/src/interface-choice-{dark,light}` e `interface-confirmation-{dark,light}`.
+  - O contraste foi medido sobre a paleta sólida. Sob Mica, o fundo real depende do material do Windows e não foi medido.
+  - O tratador global não foi exercitado com uma exceção real de `async void`; o teste chama o mesmo caminho (`ReportUnexpected`) diretamente.

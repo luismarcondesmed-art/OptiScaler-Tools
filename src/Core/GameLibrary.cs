@@ -91,6 +91,8 @@ internal static partial class Program
         using(var gate=LibraryLock()){
             var library=ReadLibrary();var candidates=new HashSet<string>(StringComparer.OrdinalIgnoreCase);string configured=Settings.Get("game.executable");if(!string.IsNullOrWhiteSpace(configured))candidates.Add(configured);
             if(Directory.Exists(LogsRoot))foreach(string log in Directory.GetFiles(LogsRoot,"*.jsonl"))foreach(string line in File.ReadLines(log)){
+                // Logs grow with every session; parse only the few lines that can name an installed game.
+                if(line.IndexOf("GAME_SUCCESS",StringComparison.Ordinal)<0)continue;
                 try{var row=Json.Deserialize<Dictionary<string,object>>(line);if(Convert.ToString(row["code"])!="GAME_SUCCESS")continue;var data=(Dictionary<string,object>)row["data"];candidates.Add(Convert.ToString(data["game"]));}catch{}
             }
             bool changed=false;

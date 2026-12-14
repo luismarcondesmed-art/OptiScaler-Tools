@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 
 internal static partial class Program
 {
@@ -281,7 +283,57 @@ internal static partial class Program
             Check(confirm.IsDefault,"Non-destructive confirmations accept Enter");
             confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpDispatcher();
             Check(answer==true&&!dialog.IsVisible,"Confirming closes the dialog and proceeds");
+
+            // Three-way questions and notices use the same themed dialog instead of the system message box.
+            choiceAnswer=title=>2;confirmations.Clear();
+            try{Check(AskChoice("Save configuration changes?","Body","Save","Don't save")==2&&confirmations.SequenceEqual(new[]{"Save configuration changes?"}),"Three-way questions record the request and return the chosen action");}
+            finally{choiceAnswer=null;}
+            int choice=-1;
+            dialog=BuildDialog("Save configuration changes?","You changed settings for this game that are not saved yet.","question",new[]{
+                new DialogButton{Label="Cancel",Result=0,IsCancel=true},new DialogButton{Label="Don't save",Result=2},new DialogButton{Label="Save",Result=1,Style="Primary",IsDefault=true,Focused=true}},result=>choice=result);
+            dialog.WindowStartupLocation=WindowStartupLocation.Manual;dialog.Left=-20000;dialog.Top=-20000;dialog.Show();dialog.UpdateLayout();PumpDispatcher();
+            dialogButtons=VisualChildren<Button>(dialog).ToList();
+            Check(dialogButtons.Count==3&&dialogButtons.Last().IsDefault&&dialogButtons.First().IsCancel&&VisualChildren<TextBlock>(dialog).Any(x=>AutomationProperties.GetName(x)=="Question"),
+                  "Unsaved-change questions offer Cancel, Don't save and a default Save with a named icon");
+            foreach(string theme in new[]{"dark","light"})
+            {
+                string saved=harborPreference;harborPreference=theme;ApplyHarborTheme();dialog.UpdateLayout();PumpDispatcher();
+                CaptureVisual((FrameworkElement)dialog.Content,Path.Combine(CaptureDir,"interface-choice-"+theme+".png"));
+                harborPreference=saved;ApplyHarborTheme();
+            }
+            dialog.Close();PumpDispatcher();
+            Check(choice==0,"Closing a question without answering cancels it");
+
+            notices.Clear();
+            ReportUnexpected(new InvalidOperationException("Fixture failure"));
+            Check(notices.Contains("Something went wrong")&&statusGlyph.Visibility==Visibility.Visible&&statusKind=="error"&&IsVisible,
+                  "An unexpected UI exception is reported and logged while the window stays open");
+            SetStatus("Done. Everything is ready.","success");
+            var successGlyph=statusGlyph.Foreground as SolidColorBrush;
+            Check(statusGlyph.Visibility==Visibility.Visible&&successGlyph!=null&&successGlyph.Color==Token("Success").Color&&((SolidColorBrush)status.Foreground).Color==Token("TextPrimary").Color
+                  &&AutomationProperties.GetName(status)=="Success: Done. Everything is ready.",
+                  "Status outcomes add a semantic glyph and accessible prefix while the text stays primary");
+            status.Text="Working…";
+            Check(statusGlyph.Visibility==Visibility.Collapsed&&statusKind==null,"Plain status updates clear the previous outcome glyph");
+            foreach(string theme in new[]{"dark","light"})
+            {
+                string saved=harborPreference;harborPreference=theme;ApplyHarborTheme();
+                foreach(string token in new[]{"Success","Warning","Error","Info"})
+                    Check(ContrastRatio(HarborSolidColor(token),HarborSolidColor("BgPrimary"))>=4.5,token+" status colour keeps 4.5:1 contrast on the "+theme+" background");
+                harborPreference=saved;ApplyHarborTheme();
+            }
+            notices.Clear();
+            RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(this),0,Key.F1){RoutedEvent=Keyboard.PreviewKeyDownEvent});
+            Check(notices.Contains("Keyboard shortcuts"),"F1 opens the themed keyboard shortcuts notice");
             ShowGameLibrary();
+        }
+
+        // Opaque solid-palette colour for contrast checks (Mica layers are translucent by design).
+        static Color HarborSolidColor(string token){return (Color)ColorConverter.ConvertFromString(harborSolidPalette[token][harborLight?1:0]);}
+        static double ContrastRatio(Color a,Color b){
+            Func<byte,double> channel=v=>{double c=v/255.0;return c<=0.03928?c/12.92:Math.Pow((c+0.055)/1.055,2.4);};
+            Func<Color,double> luminance=c=>0.2126*channel(c.R)+0.7152*channel(c.G)+0.0722*channel(c.B);
+            double l1=luminance(a),l2=luminance(b);return (Math.Max(l1,l2)+0.05)/(Math.Min(l1,l2)+0.05);
         }
     }
 }

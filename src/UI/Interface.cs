@@ -57,12 +57,15 @@ internal static partial class Program
             right.Children.Add(host);
             var footer=new Grid{Margin=new Thickness(34,0,34,18)};footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             progress.Height=3;progress.IsIndeterminate=true;progress.Foreground=Token("TextPrimary");progress.Background=Token("BgElevated");progress.Visibility=Visibility.Collapsed;progress.Margin=new Thickness(0,0,0,10);footer.Children.Add(progress);
-            status.Text="";status.Foreground=Token("TextPrimary");status.FontSize=13.5;Grid.SetRow(status,1);footer.Children.Add(status);Grid.SetRow(footer,1);right.Children.Add(footer);
+            status.Text="";status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");status.FontSize=13.5;status.TextTrimming=TextTrimming.CharacterEllipsis;
+            statusGlyph.FontFamily=SidebarIconFont;statusGlyph.FontSize=14;statusGlyph.Margin=new Thickness(0,1,8,0);statusGlyph.VerticalAlignment=VerticalAlignment.Center;statusGlyph.Visibility=Visibility.Collapsed;
+            var statusLine=new DockPanel();statusLine.Children.Add(statusGlyph);statusLine.Children.Add(status);Grid.SetRow(statusLine,1);footer.Children.Add(statusLine);
+            System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock)).AddValueChanged(status,(s,e)=>{if(!settingStatus)ApplyStatusKind(null);});Grid.SetRow(footer,1);right.Children.Add(footer);
             BuildUpdatePage();BuildInstallPage();BuildEditorPage();BuildLogsPage();BuildLibraryPage();SelectPage(4);
             ConfigureKeyboard();LogReceived=Receive;
             SourceInitialized+=(s,e)=>InitializeHarborTheme();
             Loaded+=async(s,e)=>{try{using(var gate=AcquireLock()){Organize();DiscoverGames();}RefreshState();LoadPackageIni(false);Append("Ready.");if(!TestMode&&Settings.Bool("app.check_updates"))await LoadLatestNotes();else if(!TestMode)notesStatus.Text="Automatic update check is off. Use Refresh to check now.";}catch(Exception ex){ShowError(ex);}};
-            Closing+=(s,e)=>{if(busy){e.Cancel=true;status.Text="Please wait for the current operation to finish.";}else if(!CanDiscard())e.Cancel=true;};
+            Closing+=(s,e)=>{if(busy){e.Cancel=true;status.Text="Please wait for the current operation to finish.";}else if(!CanDiscard()||!ConfirmLeaveGameSettings())e.Cancel=true;};
             Closed+=(s,e)=>LogReceived=null;
             RefreshState();
         }
@@ -237,19 +240,19 @@ internal static partial class Program
                 if(action=="update")await UpdateOneGame(game.Executable,requestedPackage:requestedPackage,forceReinstall:bypass);
                 else if(action=="patcher")using(var gate=AcquireLock())await RefreshGamePatcher(game.Executable);
                 else using(var gate=AcquireLock()){if(action=="proxy")ChangeGameProxy(game.Executable,proxy,bypass);else UninstallGame(game.Executable,bypass);}
-            });EndSession(true,null);status.Text=SessionWarning?"Completed with warnings. See Activity logs.":action=="uninstall"?(folderExists?"OptiScaler removed. Backup retained.":"Removed missing game from Installed games."):"Game installation updated.";
+            });EndSession(true,null);SetStatus(SessionWarning?"Completed with warnings. See Activity logs.":action=="uninstall"?(folderExists?"OptiScaler removed. Backup retained.":"Removed missing game from Installed games."):"Game installation updated.",SessionWarning?"warning":"success");
                 if(action=="uninstall"&&editedIni!=null&&editedIni.Equals(FilePath.Combine(game.Folder,"OptiScaler.ini"),StringComparison.OrdinalIgnoreCase)){ClearIniSelection();}
                 if(action=="uninstall"&&!TestMode&&!bypass&&ReadLibrary().games.Any(x=>SameExecutable(x.Executable,game.Executable)&&x.ErrorCode=="W_UNINSTALL_MODIFIED")){
-                    if(MessageBox.Show(this,"Some managed files in "+game.Name+" were modified externally and were kept (W_UNINSTALL_MODIFIED).\n\nBypass this check and force-remove them now? (Backup copies are saved first.)","Bypass modified-file protection?",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes)retryWithBypass=true;
+                    if(ConfirmAction("Force-remove modified files?","Some managed files in "+game.Name+" were changed outside OptiScaler Tools, so they were kept (W_UNINSTALL_MODIFIED).\n\nForce-remove them now? A backup copy of each file is saved first.","Force remove",true))retryWithBypass=true;
                 }
             }catch(Exception ex){
                 RecordGameResult(game.Executable,"Failed",ErrorCode(ex));EndSession(false,ex);
                 string code=ErrorCode(ex);
                 if(!TestMode&&!bypass&&action=="update"&&(code=="E_GAME_IDENTITY"||code=="E_INI_PATH"||code=="E_PROXY_CONFLICT")){
-                    if(MessageBox.Show(this,DescribeException(ex)+"\n\nBypass this check and repair/reinstall "+game.Name+" using the selected package and saved profile settings?","Repair & bypass "+code+"?",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes)retryWithBypass=true;
+                    if(ConfirmAction("Repair "+game.Name+"?",DescribeException(ex)+"\n\nRepair and reinstall it with the selected package and the saved profile settings? ("+code+")","Repair and reinstall"))retryWithBypass=true;
                     else ShowError(ex);
                 }else if(!TestMode&&!bypass&&action=="proxy"&&code=="E_PROXY_CHANGED"){
-                    if(MessageBox.Show(this,DescribeException(ex)+"\n\nBypass this check and copy a fresh loader from the prepared package?","Repair loader & bypass E_PROXY_CHANGED?",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes)retryWithBypass=true;
+                    if(ConfirmAction("Repair the loader?",DescribeException(ex)+"\n\nCopy a fresh loader from the prepared package and change the load method? (E_PROXY_CHANGED)","Repair loader"))retryWithBypass=true;
                     else ShowError(ex);
                 }else ShowError(ex);
             }
@@ -430,7 +433,7 @@ internal static partial class Program
         void RefreshInstallAction(){if(install!=null)install.IsEnabled=!busy&&SelectedPackage()!=null&&File.Exists(gamePath.Text);}
         void SelectGame(){var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Game executable (*.exe)|*.exe",CheckFileExists=true,Title="Choose the actual game executable"};if(dialog.ShowDialog(this)!=true)return;if(!IsAmd64(dialog.FileName)){ShowError(new AppError("E_GAME_EXE",50,"Choose a Windows x64 executable."));return;}var values=new Dictionary<string,string>{{"game.executable",dialog.FileName}};SaveSettings(values);gamePath.Text=dialog.FileName;FillInstallPackages(null);RefreshState();}
         void OpenGameIni(){if(!File.Exists(gamePath.Text))throw new AppError("E_GAME_EXE",50,"Choose a game first.");string path=FilePath.Combine(FilePath.GetDirectoryName(gamePath.Text),"OptiScaler.ini");if(!File.Exists(path))throw new AppError("E_INI_PATH",40,"This game does not have an OptiScaler.ini yet. Install a package first.");Shell(path);}
-        bool CanDiscard(){return dirty.Count==0||MessageBox.Show(this,"Discard the editor's unsaved changes?","Unsaved changes",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes;}
+        bool CanDiscard(){return dirty.Count==0||ConfirmAction("Discard unsaved changes?","The INI editor has "+dirty.Count+" unsaved change"+(dirty.Count==1?"":"s")+". They are lost if you continue.","Discard changes",true);}
         bool SelectIni(){var dialog=new Microsoft.Win32.OpenFileDialog{Filter="OptiScaler INI (*.ini)|*.ini",CheckFileExists=true,Title="Choose an OptiScaler INI"};return dialog.ShowDialog(this)==true&&LoadIni(dialog.FileName);}
         bool LoadPackageIni(bool confirm=true){if(iniTarget.SelectedIndex!=0||confirm&&!CanDiscard())return false;RefreshIniSubjects();var selected=iniSubject.SelectedItem as Choice;return selected!=null&&LoadIni(selected.Value);}
         bool LoadGameIni(){if(!File.Exists(gamePath.Text)){status.Text="Choose a game on the Install page first.";return false;}return LoadIni(FilePath.Combine(FilePath.GetDirectoryName(gamePath.Text),"OptiScaler.ini"));}
@@ -452,7 +455,7 @@ internal static partial class Program
         void UpdateDirty(){
             bool valid=!editors.ContainsKey("ini.fg_output")||Selected(editors["ini.fg_input"])!="nvngxfg"||new[]{"auto","nofg","fsrfg"}.Contains(Selected(editors["ini.fg_output"]));
             int count=dirty.Count(x=>!x.StartsWith("raw:")||!ProfileFields.Any(f=>IniId(f.Section,f.Key).Equals(x.Substring(4),StringComparison.OrdinalIgnoreCase)));
-            changes.Text=!valid?"NvngxFG input requires FSR FG output.":dirty.Count==0?"No unsaved changes":count+" setting"+(count==1?"":"s")+" changed · not saved yet";changes.Foreground=Brush(valid?"#B4B4B4":"#D0B58B");
+            changes.Text=!valid?"NvngxFG input requires FSR FG output.":dirty.Count==0?"No unsaved changes":count+" setting"+(count==1?"":"s")+" changed · not saved yet";changes.SetResourceReference(TextBlock.ForegroundProperty,valid?"TextMuted":"Warning");
             if(saveIni!=null)saveIni.IsEnabled=!busy&&dirty.Count>0&&File.Exists(editedIni)&&valid;
             bool active=!busy&&File.Exists(editedIni);foreach(var editor in editors.Values)editor.IsEnabled=active;spoof.IsEnabled=active;if(resetIni!=null){resetIni.IsEnabled=active&&FindIniDefaults(editedIni)!=null;resetIni.ToolTip=resetIni.IsEnabled?"Stage the original release defaults for this file. Save changes to apply.":"Select a file with a matching original default template. Prepare its nightly if the template is missing.";}
             RefreshRayRegenerationControls(active);
@@ -492,8 +495,31 @@ internal static partial class Program
         void RenderLogs(){visibleRows.Clear();foreach(var row in logRows){if(levels.SelectedIndex==1&&row.Level=="INFO"||levels.SelectedIndex==2&&row.Level!="ERROR")continue;if(!string.IsNullOrWhiteSpace(search.Text)&&!(row.Time+row.Level+row.Code+row.Message).ToLowerInvariant().Contains(search.Text.ToLowerInvariant()))continue;visibleRows.Add(row);}emptyLog.Text=logRows.Count==0?"No events yet. Run an operation or load a session.":"No events match this filter.";emptyLog.Visibility=visibleRows.Count==0?Visibility.Visible:Visibility.Collapsed;}
         void Receive(string line){if(Dispatcher.HasShutdownStarted)return;Dispatcher.BeginInvoke(new Action(()=>{Append(line);var match=System.Text.RegularExpressions.Regex.Match(line,@"^\[([^\]]+)\] \[([^\]]+)\] (.*)$");if(match.Success){logRows.Add(new UiLogRow{Time=DateTime.Now.ToString("HH:mm:ss"),Level=match.Groups[1].Value,Code=match.Groups[2].Value,Message=match.Groups[3].Value});if(pageIndex==3)RenderLogs();}if(busy)status.Text=ShortStatus(line);}));}
         string ShortStatus(string line){if(line.Contains("Downloading"))return "Downloading files…";if(line.Contains("Extracting"))return "Preparing the package…";if(line.Contains("Checking GitHub"))return "Checking the latest release…";if(line.Contains("GAME_START"))return "Installing the selected package…";if(line.Contains("[WARN]"))return "Continuing with a warning. See Activity logs for details.";return "Working…";}
-        void Append(string line){activity.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+line+Environment.NewLine);activity.ScrollToEnd();}
-        void ShowError(Exception e){if(!busy)try{BeginSession("interface-error");EndSession(false,e);RefreshLogs();}catch{}status.Text=ErrorCode(e)+" · "+DescribeException(e);status.Foreground=Token("TextMuted");Append(status.Text);MessageBox.Show(this,DescribeException(e)+"\n\nCode: "+ErrorCode(e)+"\nLogs: "+LogsRoot,"OptiScaler Tools",MessageBoxButton.OK,MessageBoxImage.Error);}
+        // The live activity view keeps the most recent text only; full history stays in output/.logs.
+        void Append(string line){if(activity.Text.Length>200000){int cut=activity.Text.IndexOf('\n',activity.Text.Length-150000);activity.Text=activity.Text.Substring(cut<0?activity.Text.Length-150000:cut+1);}
+            if(logRows.Count>5000)logRows.RemoveRange(0,logRows.Count-4000);
+            activity.AppendText(DateTime.Now.ToString("HH:mm:ss")+"  "+line+Environment.NewLine);activity.ScrollToEnd();}
+        void ShowError(Exception e){if(!busy)try{BeginSession("interface-error");EndSession(false,e);RefreshLogs();}catch{}SetStatus(ErrorCode(e)+" · "+DescribeException(e),"error");Append(status.Text);ShowNotice("Something went wrong",DescribeException(e),"error","Code: "+ErrorCode(e)+"\nLogs: "+LogsRoot,true);}
+        bool reportingUnexpected;
+        // Last-resort path for exceptions no handler caught: log them, tell the user, keep the app open.
+        internal void ReportUnexpected(Exception error){
+            LogUnexpected("E_UI_UNHANDLED",error);
+            if(reportingUnexpected||Dispatcher.HasShutdownStarted)return;
+            reportingUnexpected=true;
+            try{SetStatus(ErrorCode(error)+" · "+DescribeException(error),"error");Append(status.Text);ShowNotice("Something went wrong",DescribeException(error)+"\n\nThe app is still running. You can retry the last action.","error","Code: "+ErrorCode(error)+"\nLogs: "+LogsRoot,true);}
+            catch{}
+            finally{reportingUnexpected=false;}
+        }
+        readonly TextBlock statusGlyph=new TextBlock();bool settingStatus;string statusKind;
+        // Status text stays primary for readability; the leading glyph shows the outcome in shape and semantic colour.
+        void SetStatus(string text,string kind){settingStatus=true;try{status.Text=text;}finally{settingStatus=false;}ApplyStatusKind(kind);}
+        void ApplyStatusKind(string kind){
+            statusKind=kind;status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
+            if(kind==null){statusGlyph.Visibility=Visibility.Collapsed;status.ClearValue(System.Windows.Automation.AutomationProperties.NameProperty);return;}
+            statusGlyph.Text=kind=="success"?"":kind=="warning"?"":"";
+            statusGlyph.SetResourceReference(TextBlock.ForegroundProperty,kind=="success"?"Success":kind=="warning"?"Warning":"Error");
+            statusGlyph.Visibility=Visibility.Visible;System.Windows.Automation.AutomationProperties.SetName(status,(kind=="success"?"Success: ":kind=="warning"?"Warning: ":"Error: ")+status.Text);
+        }
         void Shell(string path){if(!TestMode)Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}
         void OpenReady(){string latest=LatestBuild();if(latest!=null)Shell(latest);}
         void OpenDlssEnablerFolder(){Directory.CreateDirectory(DlssEnablerFolder);Shell(DlssEnablerFolder);}
@@ -519,7 +545,7 @@ internal static partial class Program
                 status.Text=updated.SyncedLatestPackage
                     ? "DLSS Enabler updated and synced to "+updated.LatestPackageName+"."
                     : "DLSS Enabler updated. It will be included when preparing or updating OptiScaler.";
-                status.Foreground=Brush("#9ABDB1");
+                SetStatus(status.Text,"success");
             }catch(Exception e){
                 try{EndSession(false,e);}catch{}
                 if(TestMode)throw;
@@ -532,12 +558,12 @@ internal static partial class Program
         }
         async Task Execute(string action){
             if(busy)return;string game=gamePath.Text,package=SelectedPackage(),proxy=Selected(proxies),patch=patcher.IsChecked==true?"auto":"off";bool shouldOpen=openAfter.IsChecked==true;
-            if((action=="game"||action=="all")&&dirty.Count>0){if(!CanDiscard())return;LoadIni(editedIni);}busy=true;foreach(var control in actions)control.IsEnabled=false;progress.Visibility=Visibility.Visible;status.Foreground=Token("TextPrimary");status.Text="Starting…";Force=force.IsChecked==true;NoOpen=true;NoPause=true;
+            if((action=="game"||action=="all")&&dirty.Count>0){if(!CanDiscard())return;LoadIni(editedIni);}busy=true;foreach(var control in actions)control.IsEnabled=false;progress.Visibility=Visibility.Visible;status.Text="Starting…";Force=force.IsChecked==true;NoOpen=true;NoPause=true;
             bool repairBatchMissing=false;
             try{
                 logRows.Clear();RenderLogs();BeginSession(action);
                 if(action=="ini")SaveEditor();else await Task.Run(()=>{if(action=="all"){UpdateAllGames(true,true,false,false).GetAwaiter().GetResult();}else if(action=="all-repair"){UpdateAllGames(false,true,true,true).GetAwaiter().GetResult();}else if(action=="game"){EnsureGameClosed(game);if(package==AutomaticPackage)package=PrepareLatestForInstall();var metadata=ReadPreparedPackage(package);bool preserve=metadata!=null&&metadata.IsPathTracing&&File.Exists(FilePath.Combine(FilePath.GetDirectoryName(game),"OptiScaler.ini"));RunSetupProcess(game,package,proxy,patch,preserve);var installed=ReadGameManifest(FilePath.GetDirectoryName(game));if(installed!=null){SessionOpti=installed.optiscaler;SessionStream=installed.streamline;}}else using(var gate=AcquireLock()){Organize();if(action=="prepare")Install().GetAwaiter().GetResult();else if(action=="notes")RefreshReleaseNotes().GetAwaiter().GetResult();else if(action=="streamline")Streamline().GetAwaiter().GetResult();else ClearStreamline();}});
-                EndSession(true,null);status.Text=SessionWarning?"Completed with warnings. See Activity logs.":action=="ini"?"Changes saved. A backup of the previous INI was created.":"Done. Everything is ready.";status.Foreground=Brush(SessionWarning?"#D0B58B":"#9ABDB1");
+                EndSession(true,null);status.Text=SessionWarning?"Completed with warnings. See Activity logs.":action=="ini"?"Changes saved. A backup of the previous INI was created.":"Done. Everything is ready.";SetStatus(status.Text,SessionWarning?"warning":"success");
                 if(action=="prepare"&&dirty.Count==0){RefreshState();string latest=LatestBuild();if(latest!=null)FillInstallPackages(SelectedPackage());if(iniTarget.SelectedIndex==0&&latest!=null){RefreshIniSubjects(FilePath.Combine(latest,"OptiScaler.ini"));LoadPackageIni(false);}}if(shouldOpen&&action=="prepare")OpenReady();else if(shouldOpen&&action=="game")Shell(FilePath.GetDirectoryName(game));
             }catch(Exception e){
                 try{EndSession(false,e);}catch{}
@@ -546,12 +572,11 @@ internal static partial class Program
                     var failedList=ReadLibrary().games.Where(x=>x.LastResult=="Failed").ToList();
                     if(failedList.Count==0&&missingList.Count>0){
                         string names=string.Join(", ",missingList.Take(4).Select(x=>x.Name));
-                        var answer=MessageBox.Show(this,DescribeException(e)+"\n\nMissing entries: "+names+"\n\nClean up uninstalled game entries and repair any game whose executable is still present?","Handle missing games?",MessageBoxButton.YesNo,MessageBoxImage.Warning);
-                        if(answer==MessageBoxResult.Yes){
+                        if(ConfirmAction("Handle missing games?",DescribeException(e)+"\n\nMissing entries: "+names+"\n\nRemove entries for uninstalled games and repair any game whose executable is still present?","Clean up and repair")){
                             RemoveMissingGames();
                             if(ReadLibrary().games.Any(x=>File.Exists(x.Executable)&&ReadGameManifest(x.Folder)==null))repairBatchMissing=true;
-                            else{status.Text="Updated games and cleaned up missing entries.";status.Foreground=Brush("#9ABDB1");}
-                        }else{status.Text=DescribeException(e);status.Foreground=Brush("#D0B58B");}
+                            else SetStatus("Updated games and cleaned up missing entries.","success");
+                        }else SetStatus(DescribeException(e),"warning");
                     }else ShowError(e);
                 }else ShowError(e);
             }finally{busy=false;progress.Visibility=Visibility.Collapsed;foreach(var control in actions)control.IsEnabled=true;RefreshState();if(SessionId!=null&&logFiles.Items.Contains(SessionId+".jsonl"))logFiles.SelectedItem=SessionId+".jsonl";}

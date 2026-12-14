@@ -243,6 +243,11 @@ internal static partial class Program
         foreach(string f in Directory.GetFiles(from)) File.Copy(f,Path.Combine(to,Path.GetFileName(f)),true);
         foreach(string d in Directory.GetDirectories(from)) CopyTree(d,Path.Combine(to,Path.GetFileName(d)));
     }
+    // Scratch cleanup runs in finally blocks: a locked temp file must not replace the real error with an IOException.
+    static void DeleteScratch(string dir) {
+        try { if(Directory.Exists(dir)) Directory.Delete(dir,true); }
+        catch(Exception e) { try { WriteEvent("WARN","W_SCRATCH_KEPT","A temporary folder could not be removed and will be cleaned later: "+dir,new{error=DescribeException(e)}); } catch { } }
+    }
     static bool Dlls(string dir) { return Directory.Exists(dir) && Directory.GetFiles(dir,"*.dll").Length>0; }
     static void ClearStreamline() {
         foreach(string path in new[]{StreamlineRoot,Path.Combine(DownloadsRoot,"streamline")}) {
@@ -310,6 +315,7 @@ internal static partial class Program
             Extract(archive,work);
             string ini=Directory.GetFiles(work,"OptiScaler.ini",SearchOption.AllDirectories).OrderBy(x=>x.Split(Path.DirectorySeparatorChar).Length).FirstOrDefault();
             if(ini==null) throw new AppError("E_INI_MISSING",40,"OptiScaler.ini was not found in the package.");
+            // Some archives wrap the release in a top-level folder; the package root is the folder holding the INI.
             string build=Path.GetDirectoryName(ini), plugins=Path.Combine(build,"optiscaler"); Directory.CreateDirectory(plugins);
             string dll=ResolveDlssEnablerSource(), dst=Path.Combine(plugins,"dlss-enabler-headless.dll");
             if(!string.IsNullOrEmpty(dll) && File.Exists(dll)) CopyOrLinkReadOnly(dll,dst);
@@ -337,14 +343,14 @@ internal static partial class Program
             SaveReleaseNotes(r,build);
             string streamVersion=ReadStreamlineTag();
             SessionStream=streamVersion;
-            File.WriteAllText(Path.Combine(work,"instalacao.json"),Json.Serialize(new { optiscaler=r.tag_name,asset=a.id,streamline=streamVersion,streamlineFallback=fallback,versionSha256=Hash(dst),completed=DateTime.UtcNow.ToString("o") }));
+            File.WriteAllText(Path.Combine(build,"instalacao.json"),Json.Serialize(new { optiscaler=r.tag_name,asset=a.id,streamline=streamVersion,streamlineFallback=fallback,versionSha256=Hash(dst),completed=DateTime.UtcNow.ToString("o") }));
             WriteEvent(fallback?"WARN":"INFO","PACKAGE_READY","OptiScaler "+r.tag_name+"; Streamline "+streamVersion,new {optiscaler=r.tag_name,streamline=streamVersion,fallback=fallback});
-            Publish(work,destination);
+            Publish(build,destination);
             PruneDownloads(Path.Combine(DownloadsRoot,"optiscaler"),a.name);
             File.WriteAllText(Path.Combine(DataRoot,"ultima_versao_baixada.txt"),r.tag_name+Environment.NewLine);
             Log(fallback?"PACKAGE READY WITH WARNING: Using local Streamline; an update is pending.":"PACKAGE READY: OptiScaler, INI, Streamline, and DLSS Enabler verified.");
             Log(destination); Open(destination);
-        } finally { if(Directory.Exists(work)) Directory.Delete(work,true); }
+        } finally { DeleteScratch(work); }
     }
     static void SelfTest() {
         string savedRoot=Root;
@@ -453,7 +459,11 @@ internal static partial class Program
             Check(File.ReadAllText(Path.Combine(build,"instalacao.json")).Contains("\"streamlineFallback\":true"),"Reports the local fallback when the upstream request fails");
             byte[] savedOpti=fixture.Opti; fixture.Opti=FixtureZip(new Dictionary<string,string>{{"OptiScaler.ini","[Changed]\nUnknown=value\n"}});
             bool rejected=false; try { Install().GetAwaiter().GetResult(); } catch { rejected=true; }
-            Check(rejected && File.ReadAllText(Path.Combine(build,"OptiScaler.ini")).Contains("FGOutput=fsrfg"),"Installation failure preserves the previous package"); fixture.Opti=savedOpti;
+            Check(rejected && File.ReadAllText(Path.Combine(build,"OptiScaler.ini")).Contains("FGOutput=fsrfg"),"Installation failure preserves the previous package");
+            fixture.Opti=FixtureZip(new Dictionary<string,string>{{"OptiScaler_nightly/OptiScaler.ini","[FrameGen]\nFGInput=auto\nFGOutput=auto\nFGNvngxReplacement=auto\n"},{"OptiScaler_nightly/OptiScaler.dll","fixture-nested"}});
+            Install().GetAwaiter().GetResult();
+            Check(File.ReadAllText(Path.Combine(build,"OptiScaler.dll"))=="fixture-nested" && File.Exists(Path.Combine(build,"instalacao.json")) && !Directory.Exists(Path.Combine(build,"OptiScaler_nightly")),"An archive with a top-level folder publishes that folder as the package root");
+            fixture.Opti=savedOpti; Install().GetAwaiter().GetResult();
             var a=new Asset {name="large.zip",size=fixture.Large.Length,browser_download_url="https://fixture/large"};
             string large=Download(a,Root).GetAwaiter().GetResult(); Check(new FileInfo(large).Length==a.size,"Downloads in eight HTTP ranges");
             File.Delete(large); fixture.IgnoreRange=true; large=Download(a,Root).GetAwaiter().GetResult(); Check(new FileInfo(large).Length==a.size,"Falls back to one connection when the server ignores Range");

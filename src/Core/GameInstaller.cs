@@ -229,7 +229,7 @@ internal static partial class Program
             WriteEvent("INFO","GAME_SUCCESS","Installation completed and files verified. Proxy: "+name+"; OptiPatcher: "+patcher,new{game=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,backup=backup});
             try{RegisterGame(manifest);}catch(Exception e){WriteEvent("WARN","W_GAME_LIBRARY","Installation succeeded, but the installed-games list could not be saved. Use Import installed to retry.",new{code=ErrorCode(e),error=DescribeException(e)});}
             Log("The game was not launched; runtime compatibility has not been verified.");
-        } finally {if(Directory.Exists(work))Directory.Delete(work,true);}
+        } finally {DeleteScratch(work);}
     }
     static string QuoteArgument(string value) {
         if(value==null)value="";var text=new StringBuilder("\"");int slash=0;

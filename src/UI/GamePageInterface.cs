@@ -52,9 +52,9 @@ internal static partial class Program
             if(gameDirty.Count>0&&!TestMode)
             {
                 var game=gameList.SelectedItem as InstalledGame;
-                var answer=MessageBox.Show(this,"Save the configuration changes for "+(game==null?"this game":game.Name)+" before leaving?","Unsaved configuration",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);
-                if(answer==MessageBoxResult.Cancel)return false;
-                if(answer==MessageBoxResult.Yes){try{SaveGameSettings();}catch(Exception ex){ShowError(ex);return false;}}
+                int answer=AskChoice("Save configuration changes?","You changed settings for "+(game==null?"this game":game.Name)+" that are not saved yet.","Save","Don't save");
+                if(answer==0)return false;
+                if(answer==1){try{SaveGameSettings();}catch(Exception ex){ShowError(ex);return false;}}
             }
             gameDirty.Clear();gameSave=null;gameRevert=null;gameSettingsStatus=null;
             return true;
