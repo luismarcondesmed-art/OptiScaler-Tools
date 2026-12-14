@@ -19,41 +19,81 @@ internal static partial class Program {
             return File.Exists(GameArtworkPath(game))?GameArtworkPath(game):CachedArtwork(game.Executable);
         }
 
-        // Full-bleed game art (Harbor 7.1): cover-fit, unfaded on the right, dissolving into BgPrimary on the text side and
-        // at the base. The scrims are the opaque Scrim token (Harbor --scrim-from) with an alpha mask, so they follow theme changes without re-rendering.
-        Grid ArtworkBackdrop(string file,int decodeWidth,double horizontalFade,double verticalFadeStart){
-            var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.DecodePixelWidth=decodeWidth;bitmap.UriSource=new Uri(file);bitmap.EndInit();bitmap.Freeze();
-            var backdrop=new Grid{ClipToBounds=true,IsHitTestVisible=false};
-            var image=new Image{Source=bitmap,Stretch=Stretch.UniformToFill,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Top};
-            RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);System.Windows.Automation.AutomationProperties.SetName(image,"Game artwork");backdrop.Children.Add(image);
-            var side=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,0)};
-            side.GradientStops.Add(new GradientStop(Color.FromArgb(235,0,0,0),0));side.GradientStops.Add(new GradientStop(Color.FromArgb(175,0,0,0),horizontalFade*0.6));side.GradientStops.Add(new GradientStop(Color.FromArgb(0,0,0,0),horizontalFade));
-            var sideScrim=new Border{OpacityMask=side,Background=Token("Scrim")};backdrop.Children.Add(sideScrim);
-            var bottom=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(0,1)};
-            bottom.GradientStops.Add(new GradientStop(Color.FromArgb(0,0,0,0),verticalFadeStart));bottom.GradientStops.Add(new GradientStop(Color.FromArgb(255,0,0,0),1));
-            var bottomScrim=new Border{OpacityMask=bottom,Background=Token("Scrim")};backdrop.Children.Add(bottomScrim);
-            return backdrop;
+        // One band of game art behind the top of the content area (library and game page), like a Steam library hero.
+        // SteamGridDB heroes are wide (about 3:1), so the art is fitted to the width at its own aspect ratio: it is never
+        // cropped into a tall area or enlarged past its resolution, and keeps its full colours. Only its lower edge
+        // dissolves (the image itself turns transparent), so it melts into the window material in every theme.
+        readonly Grid contentBackdrop=new Grid{IsHitTestVisible=false,ClipToBounds=true,Visibility=Visibility.Collapsed};
+        string backdropSignature;double backdropAspect;
+        StackPanel heroSummary;FrameworkElement gameHeading;
+        static LinearGradientBrush FadeMask(bool horizontal,params double[] stops){
+            var mask=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=horizontal?new Point(1,0):new Point(0,1)};
+            for(int i=0;i+1<stops.Length;i+=2)mask.GradientStops.Add(new GradientStop(Color.FromArgb((byte)Math.Round(stops[i+1]*255),0,0,0),stops[i]));
+            mask.Freeze();return mask;
         }
-
+        static BitmapImage LoadBackdropBitmap(string file,int decodeWidth){
+            var bitmap=new BitmapImage();bitmap.BeginInit();bitmap.CacheOption=BitmapCacheOption.OnLoad;bitmap.CreateOptions=BitmapCreateOptions.IgnoreColorProfile;
+            if(decodeWidth>0)bitmap.DecodePixelWidth=decodeWidth;bitmap.UriSource=new Uri(file);bitmap.EndInit();bitmap.Freeze();return bitmap;
+        }
+        // Height of the art band as currently laid out (0 when there is no art).
+        double BackdropHeight(){return contentBackdrop.Visibility==Visibility.Visible&&backdropAspect>0?contentBackdrop.ActualWidth/backdropAspect:0;}
+        void UpdateContentBackdrop(){
+            var game=pageIndex==4?gameList.SelectedItem as InstalledGame:null;
+            string file=GameArtworkFile(game);bool library=libraryHome==null||libraryHome.Visibility==Visibility.Visible;
+            string signature=file==null?null:file+"|"+File.GetLastWriteTimeUtc(file).Ticks+"|"+(library?"library":"page");
+            if(signature!=backdropSignature){
+                backdropSignature=signature;contentBackdrop.Children.Clear();backdropAspect=0;
+                if(signature==null)contentBackdrop.Visibility=Visibility.Collapsed;
+                else try{
+                    // Native resolution keeps the art sharp; only very large files are decoded down to 3840 px.
+                    var bitmap=LoadBackdropBitmap(file,0);if(bitmap.PixelWidth>3840)bitmap=LoadBackdropBitmap(file,3840);
+                    backdropAspect=bitmap.PixelWidth/(double)Math.Max(1,bitmap.PixelHeight);
+                    var image=new Image{Source=bitmap,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Top,
+                        OpacityMask=FadeMask(false,0,1,library?0.6:0.55,1,1,0)};
+                    RenderOptions.SetBitmapScalingMode(image,BitmapScalingMode.HighQuality);System.Windows.Automation.AutomationProperties.SetName(image,"Game artwork");
+                    // In the library only the strip under the game list is softened; the rest keeps the art's own colours.
+                    var art=new Grid{VerticalAlignment=VerticalAlignment.Top,OpacityMask=library?FadeMask(true,0,0.55,0.3,1,1,1):null};
+                    art.Children.Add(image);contentBackdrop.Children.Add(art);contentBackdrop.Visibility=Visibility.Visible;
+                }catch{contentBackdrop.Visibility=Visibility.Collapsed;backdropSignature=null;backdropAspect=0;}
+            }
+            Dispatcher.BeginInvoke(new Action(PlaceOverArtwork),System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+        // Puts the game's name where the art fades, so the title and the art read as one composition at any window size.
+        void PlaceOverArtwork(){
+            double band=BackdropHeight();
+            if(heroSummary!=null&&heroSummary.IsVisible){
+                double offset=gameHero.TranslatePoint(new Point(),contentBackdrop).Y;
+                heroSummary.Margin=new Thickness(36,band>0?Math.Max(16,band*0.8-offset-58):22,36,24);
+            }
+            if(gameHeading!=null&&gameHeading.IsVisible&&gameHeading.Parent is Panel){
+                double offset=((UIElement)gameHeading.Parent).TranslatePoint(new Point(),contentBackdrop).Y;
+                var margin=gameHeading.Margin;gameHeading.Margin=new Thickness(margin.Left,band>0?Math.Max(24,band*0.86-offset-58):0,margin.Right,band>0?22:12);
+            }
+        }
+        void ShadowOverArt(TextBlock text){
+            // The glow takes the opaque popup colour (dark in dark mode, white in light mode) and follows theme changes.
+            var glow=new System.Windows.Media.Effects.DropShadowEffect{ShadowDepth=0,BlurRadius=16,Opacity=0.75};
+            System.Windows.Data.BindingOperations.SetBinding(glow,System.Windows.Media.Effects.DropShadowEffect.ColorProperty,new System.Windows.Data.Binding("Color"){Source=Token("BgPopup")});
+            text.Effect=glow;
+        }
         string heroSignature;
         void RenderGameHero(InstalledGame game){
             string signature=game==null?"empty":game.Executable+game.Name+game.UpdatedUtc+game.Proxy+game.Status;
             if(signature==heroSignature)return;heroSignature=signature;
             foreach(var button in heroActions)actions.Remove(button);heroActions.Clear();gameHero.Children.Clear();gameHero.RowDefinitions.Clear();
-            gameHero.Background=Token("BgPrimary");gameHero.ClipToBounds=true;
-            string artwork=GameArtworkFile(game);
-            Grid backdrop=null;if(artwork!=null)try{backdrop=ArtworkBackdrop(artwork,1920,0.62,0.42);}catch{ }
-            var panel=Column();
-            if(backdrop!=null){
-                // The art is the page: it fills the pane and the summary sits on its faded lower-left corner.
-                gameHero.Children.Add(backdrop);
-                panel.Margin=new Thickness(36,24,36,32);panel.MaxWidth=560;panel.HorizontalAlignment=HorizontalAlignment.Left;panel.VerticalAlignment=VerticalAlignment.Bottom;
+            gameHero.ClipToBounds=true;
+            bool withArt=GameArtworkFile(game)!=null;
+            var panel=Column();heroSummary=withArt?panel:null;
+            if(withArt){
+                // The art lives in the window backdrop; the summary floats on its faded lower-left without a panel of its own.
+                gameHero.Background=Token("Transparent");
+                panel.Margin=new Thickness(36,22,36,24);panel.MaxWidth=560;panel.HorizontalAlignment=HorizontalAlignment.Left;panel.VerticalAlignment=VerticalAlignment.Top;
                 gameHero.Children.Add(panel);
             }else{
-                var surface=new Border{Background=Token("BgSurface"),BorderBrush=Token("BorderSubtle"),BorderThickness=new Thickness(0,1,0,0),Child=panel,VerticalAlignment=VerticalAlignment.Top};
-                panel.Margin=new Thickness(30,22,30,22);gameHero.Children.Add(surface);
+                var surface=new Border{Background=Token("BgSurface"),BorderBrush=Token("BorderSubtle"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Margin=new Thickness(16,0,0,0),Child=panel,VerticalAlignment=VerticalAlignment.Top};
+                panel.Margin=new Thickness(28,22,28,22);gameHero.Children.Add(surface);
             }
-            var title=Text(game==null?"No games installed":game.Name,backdrop!=null?32:26);title.TextWrapping=TextWrapping.Wrap;title.FontWeight=FontWeights.Medium;title.Margin=new Thickness(0,0,0,10);panel.Children.Add(title);
+            var title=Text(game==null?"No games installed":game.Name,withArt?34:26);title.TextWrapping=TextWrapping.Wrap;if(withArt)ShadowOverArt(title);title.FontWeight=FontWeights.Medium;title.Margin=new Thickness(0,0,0,10);panel.Children.Add(title);
             if(game==null)panel.Children.Add(Text("Install OptiScaler into a game to manage its settings and updates.",14,"#CBCDD4"));
             else{
                 var versions=new TextBlock{Text="OptiScaler "+game.OptiScaler+"  ·  Streamline "+game.Streamline,FontSize=13.5,Foreground=Token("TextPrimary"),TextWrapping=TextWrapping.Wrap,ToolTip=game.TechnicalInfo};System.Windows.Documents.Typography.SetNumeralAlignment(versions,FontNumeralAlignment.Tabular);panel.Children.Add(versions);
@@ -72,7 +112,7 @@ internal static partial class Program {
                 if(next!="configure")add("Configuration",()=>OpenGameAction(game,"configure"),false);
                 add("Manage game",()=>OpenGameAction(game,"update"),false);
             }
-            var record=game==null?null:ReadArtwork(game.Executable);var caption=Text(record!=null&&record.imageId>0?"Artwork: SteamGridDB"+(string.IsNullOrEmpty(record.author)?"":" / "+record.author):"",11,"#9B9DA7");artworkCaption=caption;caption.Margin=new Thickness(0,5,0,0);if(game!=null)panel.Children.Add(caption);
+            var record=game==null?null:ReadArtwork(game.Executable);var caption=Text(record!=null&&record.imageId>0?"Artwork: SteamGridDB"+(string.IsNullOrEmpty(record.author)?"":" / "+record.author):"",11,"#9B9DA7");artworkCaption=caption;caption.Margin=new Thickness(0,5,0,0);if(game!=null)panel.Children.Add(caption);UpdateContentBackdrop();
         }
     }
 }

@@ -35,7 +35,6 @@ internal static partial class Program {
             {"BgElevated",new[]{"#BD272A30","#D4E5E5E0"}},
             {"BorderSubtle",new[]{"#26FFFFFF","#1E000000"}},
             {"BgPopup",new[]{"#F21E2025","#F7FFFFFF"}},
-            {"Scrim",new[]{"#F2121316","#F2F3F3F1"}},
             {"TextPrimary",new[]{"#FFF5F5F5","#FF141516"}},
             {"TextMuted",new[]{"#FFB0B5BC","#FF52565C"}},
             {"Transparent",new[]{"#00101114","#00F7F7F5"}}
@@ -47,7 +46,6 @@ internal static partial class Program {
             {"BgElevated",new[]{"#FF242628","#FFE6E6E2"}},
             {"BorderSubtle",new[]{"#FF2A2D31","#FFD8D8D4"}},
             {"BgPopup",new[]{"#FF1E2024","#FFFFFFFF"}},
-            {"Scrim",new[]{"#FF101112","#FFF7F7F5"}},
             {"TextPrimary",new[]{"#FFF5F5F5","#FF141516"}},
             {"TextMuted",new[]{"#FFA8ADB5","#FF52565C"}},
             {"Transparent",new[]{"#00101112","#00F7F7F5"}}

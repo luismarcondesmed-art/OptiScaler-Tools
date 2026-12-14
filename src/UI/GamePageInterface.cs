@@ -43,7 +43,7 @@ internal static partial class Program
         void ShowGameLibrary()
         {
             if(busy||!ConfirmLeaveGameSettings())return;
-            gameAction=null;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);
+            gameAction=null;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);UpdateContentBackdrop();
         }
 
         // Unsaved per-game settings are offered for saving before leaving the Configuration tab.
@@ -78,19 +78,16 @@ internal static partial class Program
             var heading=new DockPanel{Margin=new Thickness(0,0,0,12)};
             var back=IconCommand("Back to games","",ShowGameLibrary);gameActions.Add(back);heading.Children.Add(back);
             var titles=Column();titles.VerticalAlignment=VerticalAlignment.Center;
-            Grid banner=null;string artwork=GameArtworkFile(game);
-            if(artwork!=null)try{banner=ArtworkBackdrop(artwork,1600,0.7,0.35);}catch{ }
-            titles.Children.Add(StrongText(game.Name,banner!=null?26:18));
+            bool withArt=GameArtworkFile(game)!=null;
+            titles.Children.Add(StrongText(game.Name,withArt?30:18));
             var state=MutedText(game.Status,13);AutomationProperties.SetName(state,"Game status: "+game.Status);titles.Children.Add(state);
             heading.Children.Add(titles);
-            if(banner!=null){
-                // The game's art heads its own page, so every tab stays visibly about this game.
-                var header=new Grid{Height=196,Margin=new Thickness(0,0,0,14),ClipToBounds=true};header.Children.Add(banner);
-                header.SetResourceReference(Grid.BackgroundProperty,"BgPrimary");
-                heading.Margin=new Thickness(20,0,20,18);heading.VerticalAlignment=VerticalAlignment.Bottom;back.VerticalAlignment=VerticalAlignment.Center;
-                header.Children.Add(heading);AutomationProperties.SetName(header,game.Name+" artwork header");
-                gameWorkflow.Children.Add(header);
-            }else gameWorkflow.Children.Add(heading);
+            if(withArt){
+                // No framed banner: the page header leaves room for the window backdrop's art, and the name sits where it fades.
+                heading.Margin=new Thickness(4,150,0,22);back.VerticalAlignment=VerticalAlignment.Center;foreach(var label in titles.Children.OfType<TextBlock>())ShadowOverArt(label);
+                AutomationProperties.SetName(heading,game.Name+" header");
+            }
+            gameHeading=withArt?heading:null;gameWorkflow.Children.Add(heading);
 
             var strip=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,14)};
             AutomationProperties.SetName(strip,"Game sections");
@@ -109,7 +106,7 @@ internal static partial class Program
                 };
                 gameActions.Add(radio);strip.Children.Add(radio);
             }
-            gameWorkflow.Children.Add(strip);
+            gameWorkflow.Children.Add(strip);UpdateContentBackdrop();
 
             if(tab=="overview")BuildGameOverview(game);
             else if(tab=="configuration")gameWorkflow.Children.Add(GameSettingsCard(game));
