@@ -94,6 +94,10 @@ internal static partial class Program
                         .Select(name=>buttons.FirstOrDefault(x=>AutomationProperties.GetName(x)==name)).ToList();
                     Check(advanced.All(x=>x!=null&&x.IsVisible&&VisualChildren<TextBlock>(x).Any(t=>t.Text.Length>1&&t.ActualWidth>0)),
                           "Advanced settings actions show visible text labels");
+                    confirmAnswer=title=>false;confirmations.Clear();
+                    try{advanced[1].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));PumpDispatcher();}finally{confirmAnswer=null;}
+                    Check(confirmations.SequenceEqual(new[]{"Clear Streamline cache?"})&&dialog.IsVisible&&!busy,
+                          "Clearing the Streamline cache asks first, and Cancel keeps Settings open without clearing");
                     foreach(string theme in new[]{"dark","light"})
                     {
                         string saved=harborPreference;

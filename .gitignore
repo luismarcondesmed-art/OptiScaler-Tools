@@ -4,6 +4,8 @@ OptiScaler-Tools.toml
 *.tmp
 output/
 source/.cache/
+# Downloaded Streamline SDK and its integrity manifest (rewritten on every update)
+source/streamline/
 .self-test-*/
 .ui-test-*/
 

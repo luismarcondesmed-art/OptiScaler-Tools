@@ -103,7 +103,10 @@ internal static partial class Program
             var advanced=Column();advanced.Children.Add(SectionHeading("Advanced","\uE713"));
             var tools=new WrapPanel{Margin=new Thickness(0,8,0,0)};
             var openToml=LabelledCommand("Settings file","Open settings file","\uE8A5",()=>{string toml=Path.Combine(AppRoot,"OptiScaler-Tools.toml");if(!File.Exists(toml)){Settings.FilePath=toml;Settings.Save();}Shell(toml);});
-            var clear=LabelledCommand("Clear Streamline","Clear Streamline cache","\uE74D",async()=>{if(busy)return;dialog.Close();SelectPage(3);await Execute("clear");});
+            var clear=LabelledCommand("Clear Streamline","Clear Streamline cache","\uE74D",async()=>{if(busy)return;
+                // Unlike the storage actions above, this removed downloaded files without asking.
+                if(!ConfirmAction("Clear Streamline cache?","The downloaded Streamline SDK files are deleted. Prepared packages and game installations are kept, and the next Prepare or Update downloads Streamline again.","Clear Streamline",true))return;
+                dialog.Close();SelectPage(3);await Execute("clear");});
             var logsLink=LabelledCommand("Activity logs","View activity logs","\uE9D9",()=>{dialog.Close();SelectPage(3);});
             tools.Children.Add(openToml);tools.Children.Add(clear);tools.Children.Add(logsLink);advanced.Children.Add(tools);
             var advancedCard=Card(advanced,new Thickness(12));advancedCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(advancedCard);
