@@ -37,10 +37,14 @@ internal static partial class Program
         return File.Exists(Path.Combine(folder, "OptiScaler.dll")) && File.Exists(Path.Combine(folder, "OptiScaler.ini"));
     }
 
+    static string[] PathTracingRoots()
+    {
+        return new[] { Path.Combine(Root, "cp2077_rrfork", "output"), Path.Combine(BuildsRoot, "path-tracing") };
+    }
+
     static IEnumerable<PreparedPackage> PathTracingPackages(string executable)
     {
-        var roots = new[] { Path.Combine(Root, "cp2077_rrfork", "output"), Path.Combine(BuildsRoot, "path-tracing") };
-        return roots.Where(Directory.Exists).SelectMany(Directory.GetDirectories)
+        return PathTracingRoots().Where(Directory.Exists).SelectMany(Directory.GetDirectories)
             .Where(IsInstallablePackage).Select(ReadPreparedPackage)
             .Where(x => x != null && x.IsPathTracing && x.Supports(executable))
             .OrderByDescending(x => x.linkedUtc, StringComparer.Ordinal).ThenByDescending(x => x.optiscaler, StringComparer.Ordinal);

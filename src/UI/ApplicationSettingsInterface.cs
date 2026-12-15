@@ -134,7 +134,7 @@ internal static partial class Program
             Action refreshStorage=()=>{
                 string protectedIni=dirty.Count>0?editedIni:null;
                 var stats=MeasureStorage(protectedIni);
-                storageInfo.Text="Total: "+FormatBytes(stats.TotalBytes)+"  ·  Cache: "+FormatBytes(stats.CacheBytes)+"  ·  Old files: "+FormatBytes(stats.OldFilesBytes)+"  ·  Reclaimable: "+FormatBytes(stats.ReclaimableBytes);
+                storageInfo.Text="Total: "+FormatBytes(stats.TotalBytes)+"  ·  Cache: "+FormatBytes(stats.CacheBytes)+"  ·  Old files: "+FormatBytes(stats.OldFilesBytes)+(stats.PathTracingPackages>0?"  ·  Unused Path Tracing: "+FormatBytes(stats.PathTracingBytes):"")+"  ·  Reclaimable: "+FormatBytes(stats.ReclaimableBytes);
             };
             refreshStorage();
 
@@ -186,7 +186,7 @@ internal static partial class Program
                 "Delete older prepared nightlies (keeping the latest) and old activity logs?\n\nYour game installations, INI files, profiles and rollback backups are kept.",
                 protectedIni=>RemoveOldFiles(5,protectedIni));
             optimizeButton.Click+=async(s,e)=>await runStorageAction("optimize","Optimize storage",
-                "Remove all non-essential files (cache, old nightlies, old logs, unreferenced artwork/backup objects) and deduplicate identical package DLLs?\n\nThe latest package, Path Tracing builds, game profiles, credentials and active rollback backups are kept.",
+                "Remove all non-essential files (cache, old nightlies, old logs, unreferenced artwork/backup objects, Path Tracing packages no game uses) and deduplicate identical package DLLs?\n\nThe latest package, the newest Path Tracing package and any installed in a game, game profiles, credentials and active rollback backups are kept.",
                 protectedIni=>OptimizeStorage(protectedIni));
 
             clear.IsEnabled=!busy;

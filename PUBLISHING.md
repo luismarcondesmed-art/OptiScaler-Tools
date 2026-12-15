@@ -21,7 +21,8 @@ The app is a separate OptiScaler helper. Third-party runtime DLLs are not includ
 ## Storage
 
 - `source/`: locally supplied DLLs and download state; excluded from the source archive except explicitly allowed source assets/fixtures.
-- `output/`: prepared nightly packages and local logs; excluded from Git. Old prepared packages remain available and are not automatically removed.
+- `output/`: prepared nightly packages and local logs; excluded from Git. Old prepared packages remain available and are not automatically removed; Settings → Delete old files / Optimize storage remove superseded nightlies on request.
+- Path Tracing packages (`cp2077_rrfork/output/`, `output/path-tracing/`): *Optimize storage* removes those no registered game uses, keeping the newest package for each set of supported games. If the installed-games list cannot be read, every package is kept. Build folders of the port (for example `cp2077_rrfork/.build/`) are never touched by the app.
 - `work/`, captures, test profiles and `dist/`: local development artifacts, excluded from Git.
 - User profile: installed-game data, chosen artwork and rollback data are retained.
 - Disposable `preview-*.png` thumbnails: files older than 30 days or beyond a 128 MiB cache target are removed when opening a gallery, preserving current gallery candidates. Originals, selected game artwork, credentials and backups are never part of this cleanup. Protected candidates may temporarily exceed the target.

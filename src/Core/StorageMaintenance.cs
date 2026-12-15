@@ -39,7 +39,9 @@ internal static partial class Program
         public int OrphanFiles;
         public long DeduplicableBytes;
         public int DeduplicableFiles;
-        public long ReclaimableBytes { get { return CacheBytes + OldFilesBytes + OrphanBytes + DeduplicableBytes; } }
+        public long PathTracingBytes;
+        public int PathTracingPackages;
+        public long ReclaimableBytes { get { return CacheBytes + OldFilesBytes + OrphanBytes + DeduplicableBytes + PathTracingBytes; } }
     }
 
     internal sealed class StorageCleanResult
@@ -250,6 +252,84 @@ internal static partial class Program
         return result;
     }
 
+    // Path Tracing packages are experimental builds that pile up (about 600 MB each). Keep every package a
+    // registered game uses and the newest one for each set of supported games; the rest can be removed.
+    // If the installed-games list cannot be read, nothing is considered unused.
+    static List<string> FindUnusedPathTracingPackages(string protectedPath = null)
+    {
+        var result = new List<string>();
+        var inUse = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var game in ReadLibrary().games)
+            {
+                var manifest = ReadGameManifest(game.Folder) ?? ReadProfileManifest(game.Executable);
+                if (manifest == null || !UsesPathTracingPackage(manifest)) continue;
+                if (!string.IsNullOrEmpty(manifest.optiscaler)) inUse.Add(manifest.optiscaler);
+                var installed = InstalledPathTracingPackage(manifest);
+                if (installed != null) inUse.Add(Path.GetFileName(installed.Folder));
+            }
+        }
+        catch { return result; }
+        var packages = new List<PreparedPackage>();
+        foreach (string root in PathTracingRoots())
+        {
+            if (!Directory.Exists(root) || IsReparse(root)) continue;
+            foreach (string dir in Directory.GetDirectories(root))
+            {
+                if (IsReparse(dir) || !IsInstallablePackage(dir)) continue;
+                var package = ReadPreparedPackage(dir);
+                if (package != null && package.IsPathTracing) packages.Add(package);
+            }
+        }
+        foreach (var group in packages.GroupBy(x => string.Join("|", x.pathTracingExecutables.Select(e => e.ToLowerInvariant()).OrderBy(e => e, StringComparer.Ordinal))))
+        {
+            var newest = group.OrderByDescending(x => x.linkedUtc ?? "", StringComparer.Ordinal).ThenByDescending(x => x.optiscaler, StringComparer.Ordinal).First();
+            foreach (var package in group)
+            {
+                if (package == newest || inUse.Contains(package.optiscaler) || inUse.Contains(Path.GetFileName(package.Folder))) continue;
+                if (!string.IsNullOrEmpty(protectedPath) && UnderDirectory(protectedPath, package.Folder)) continue;
+                result.Add(package.Folder);
+            }
+        }
+        return result;
+    }
+
+    // Bytes that deleting the folders would really free: files hard-linked from kept folders are not counted.
+    static long UniqueBytes(IEnumerable<string> folders, IEnumerable<string> keptRoots, out int fileCount)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var removed = new HashSet<string>(folders, StringComparer.OrdinalIgnoreCase);
+        int ignored;
+        foreach (string kept in keptRoots.Where(Directory.Exists))
+            foreach (string file in SafeEnumerateFiles(kept))
+            {
+                if (removed.Any(folder => UnderDirectory(file, folder))) continue;
+                uint vol; ulong idx; if (TryFileId(file, out vol, out idx)) seen.Add(vol + ":" + idx);
+            }
+        long total = 0; fileCount = 0;
+        foreach (string folder in removed) { total += SafeDirectoryBytes(folder, out ignored, seen); fileCount += ignored; }
+        return total;
+    }
+
+    static StorageCleanResult RemoveUnusedPathTracingPackages(string protectedPath = null)
+    {
+        var result = new StorageCleanResult();
+        var unused = FindUnusedPathTracingPackages(protectedPath);
+        if (unused.Count == 0) return result;
+        int files;
+        long unique = UniqueBytes(unused, new[] { SourceRoot, BuildsRoot }.Concat(PathTracingRoots()), out files);
+        foreach (string package in unused)
+        {
+            var scratch = new StorageCleanResult();
+            if (SafeDeleteDirectory(package, Path.GetDirectoryName(package), scratch)) { result.DirectoriesRemoved++; result.FilesRemoved += scratch.FilesRemoved; }
+        }
+        result.BytesFreed = result.DirectoriesRemoved == unused.Count ? unique : 0;
+        WriteEvent("INFO", "STORAGE_PATH_TRACING_REMOVED", "Removed " + result.DirectoriesRemoved + " unused Path Tracing package" + (result.DirectoriesRemoved == 1 ? "" : "s") + ".",
+            new { packages = unused.Select(Path.GetFileName).ToArray(), bytes = result.BytesFreed });
+        return result;
+    }
+
     static List<string> FindOldLogFiles(int keepSessions)
     {
         var oldFiles = new List<string>();
@@ -435,6 +515,8 @@ internal static partial class Program
         var seen = new HashSet<string>(StringComparer.Ordinal);
         s.TotalBytes += SafeDirectoryBytes(SourceRoot, out ignored, seen);
         s.TotalBytes += SafeDirectoryBytes(BuildsRoot, out ignored, seen);
+        foreach (string root in PathTracingRoots())
+            if (!UnderDirectory(root, BuildsRoot)) s.TotalBytes += SafeDirectoryBytes(root, out ignored, seen);
         if (!UnderDirectory(UserProfileRoot, SourceRoot) && !UnderDirectory(UserProfileRoot, BuildsRoot))
             s.TotalBytes += SafeDirectoryBytes(UserProfileRoot, out ignored, seen);
 
@@ -486,6 +568,13 @@ internal static partial class Program
         foreach (string file in FindOrphanArtworkFiles().Concat(FindOrphanBackupObjects()).Concat(FindLegacyMigratedDuplicates()))
         {
             try { s.OrphanBytes += new FileInfo(file).Length; s.OrphanFiles++; } catch { }
+        }
+
+        var unusedPathTracing = FindUnusedPathTracingPackages(protectedPath);
+        if (unusedPathTracing.Count > 0)
+        {
+            int n; s.PathTracingBytes = UniqueBytes(unusedPathTracing, new[] { SourceRoot, BuildsRoot }.Concat(PathTracingRoots()), out n);
+            s.PathTracingPackages = unusedPathTracing.Count;
         }
 
         // Deduplicable DLL copies in the retained latest nightly
@@ -578,6 +667,7 @@ internal static partial class Program
             SafeDeleteFile(gz, BackupObjectRoot, result);
         foreach (string dup in FindLegacyMigratedDuplicates())
             SafeDeleteFile(dup, DataRoot, result);
+        result.Add(RemoveUnusedPathTracingPackages(protectedPath));
         string latest = LatestBuild();
         foreach (var pair in DeduplicablePackagePairs(latest))
         {

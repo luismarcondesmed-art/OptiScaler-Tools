@@ -134,6 +134,28 @@ internal static partial class Program
             ClearStreamline();
             string linkedTarget=Path.Combine(newPkg,"optiscaler","streamline","sl.interposer.dll");
             Check(!Directory.Exists(StreamlineRoot)&&File.Exists(linkedTarget)&&new FileInfo(linkedTarget).Length==dllPayload.Length,"Prepared package DLLs remain intact after ClearStreamline even when hard-linked");
+
+            // 7. Unused Path Tracing packages are removed; the newest per game set and those a game uses stay
+            string ptRoot=Path.Combine(ws,"cp2077_rrfork","output");
+            Func<string,string,string,string> seedPt=(name,linked,exe)=>{
+                string p=Path.Combine(ptRoot,name);Directory.CreateDirectory(p);
+                File.WriteAllText(Path.Combine(p,"OptiScaler.dll"),"dll-"+name);File.WriteAllText(Path.Combine(p,"OptiScaler.ini"),"[FrameGen]\n");File.WriteAllBytes(Path.Combine(p,"payload.bin"),new byte[65536]);
+                File.WriteAllText(Path.Combine(p,"instalacao.json"),"{\"optiscaler\":\""+name+"\",\"linkedUtc\":\""+linked+"\",\"pathTracingExecutables\":[\""+exe+"\"]}");return p;};
+            string ptOld=seedPt("pt-old","2026-11-01T00:00:00+00:00","Cyberpunk2077.exe");
+            string ptInstalled=seedPt("pt-installed","2026-11-02T00:00:00+00:00","Cyberpunk2077.exe");
+            string ptNewest=seedPt("pt-newest","2026-11-03T00:00:00+00:00","Cyberpunk2077.exe");
+            string ptOther=seedPt("pt-other","2026-10-01T00:00:00+00:00","Other.exe");
+            string cpExe=Path.Combine(ws,"Cyberpunk","Cyberpunk2077.exe");Directory.CreateDirectory(Path.GetDirectoryName(cpExe));File.WriteAllBytes(cpExe,PeFixture());
+            File.WriteAllText(Path.Combine(Path.GetDirectoryName(cpExe),"OptiScaler-Tools.install.json"),Json.Serialize(new GameManifest{executable=cpExe,optiscaler="pt-installed",pathTracing=true,files=new Dictionary<string,string>()}));
+            var withCyberpunk=ReadLibrary();withCyberpunk.games.Add(new InstalledGame{Name="Cyberpunk 2077",Executable=cpExe});SaveLibrary(withCyberpunk);
+            var ptMeasure=MeasureStorage();
+            Check(ptMeasure.PathTracingPackages==2&&ptMeasure.PathTracingBytes>=65536&&ptMeasure.ReclaimableBytes>=ptMeasure.PathTracingBytes,"Storage measurement reports unused Path Tracing packages as reclaimable");
+            File.Copy(LibraryPath,LibraryPath+".keep",true);File.WriteAllText(LibraryPath,"{broken");
+            Check(FindUnusedPathTracingPackages().Count==0,"An unreadable installed-games list keeps every Path Tracing package");
+            File.Copy(LibraryPath+".keep",LibraryPath,true);
+            var ptOpt=OptimizeStorage();
+            Check(!Directory.Exists(ptOld)&&!Directory.Exists(ptPkg)&&Directory.Exists(ptInstalled)&&Directory.Exists(ptNewest)&&Directory.Exists(ptOther)&&ptOpt.BytesFreed>=65536&&MeasureStorage().PathTracingPackages==0,
+                  "Optimize storage removes unused Path Tracing packages and keeps the newest per game and any a game uses");
         }finally{Root=savedRoot;ProfileRootOverride=savedProfile;}
     }
 }

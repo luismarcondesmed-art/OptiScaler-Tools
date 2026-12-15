@@ -255,3 +255,27 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
   - Capturas revisadas: `work/dev/ui-captures/src/interface-choice-{dark,light}` e `interface-confirmation-{dark,light}`.
   - O contraste foi medido sobre a paleta sólida. Sob Mica, o fundo real depende do material do Windows e não foi medido.
   - O tratador global não foi exercitado com uma exceção real de `async void`; o teste chama o mesmo caminho (`ReportUnexpected`) diretamente.
+
+## 14/12/2026 — armazenamento: pacotes Path Tracing sem uso
+- **Pedido**: a pasta do projeto ocupava muito espaço mesmo com a limpeza de cache e de arquivos antigos ligada.
+- **Diagnóstico** (medido com `du`):
+  - O app em si usa cerca de 0,8 GB. A pasta `source` tem 192 MB de DLLs fornecidas pelo usuário. A `output` tem uma nightly de 588 MB e um zip antigo da v1.3.0 (172 MB) em `output/.releases`.
+  - O Explorer mostra `output` com 759 MB porque conta duas vezes as DLLs ligadas por hard link a `source`. O espaço real é cerca de 186 MB menor.
+  - Os 15,4 GB vinham do port FSR-RR:
+    - `cp2077_rrfork/.build` (9,3 GB) guardava intermediários de compilação, toolchain e sete cópias de jogo de teste. Foi apagada a pedido do usuário.
+    - `cp2077_rrfork/output` (4,6 GB) tem oito pacotes de cerca de 585 MB.
+  - Nenhum dos dez jogos registrados usa um pacote Path Tracing.
+- **Mudança**:
+  - *Optimize storage* remove agora os pacotes Path Tracing que nenhum jogo registrado usa. Mantém o mais novo (`linkedUtc`) para cada conjunto de executáveis suportados e todo pacote referenciado por um manifesto de jogo.
+  - Se a lista de jogos não puder ser lida, nada é considerado sem uso.
+  - O espaço liberado conta só bytes únicos: arquivos ligados por hard link a pastas mantidas não entram na soma.
+  - O resumo de armazenamento mostra *Unused Path Tracing* quando houver, e o texto de confirmação descreve o que é mantido.
+  - O total medido passou a incluir as pastas de pacotes Path Tracing.
+- **Evidências e limitações**:
+  - Build isolado com `177` verificações `--self-test` e `190` verificações `--ui-test` aprovadas.
+  - Testes novos:
+    - medição dos pacotes sem uso;
+    - lista de jogos ilegível mantém tudo;
+    - remoção que preserva o mais novo, o instalado e o de outro jogo.
+  - O pacote `nightly-20261105-cp2077-rr` não declara `pathTracingExecutables`. O app não o lista e a limpeza não o toca.
+  - A limpeza não foi executada contra a pasta real do usuário. No estado atual, *Optimize storage* removeria seis pacotes (cerca de 3,5 GB), mantendo `nightly-20261105-172559-cp2077-emissive`.
