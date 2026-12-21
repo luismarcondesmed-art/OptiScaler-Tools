@@ -108,9 +108,11 @@ internal static partial class Program
         };
         AppDomain.CurrentDomain.UnhandledException+=(s,e)=>LogUnexpected("E_FATAL",e.ExceptionObject as Exception);
         System.Threading.Tasks.TaskScheduler.UnobservedTaskException+=(s,e)=>{LogUnexpected("E_TASK_UNOBSERVED",e.Exception);e.SetObserved();};
-        app.Run(new MainWindow());
+        var build=System.Diagnostics.Stopwatch.StartNew();var mainWindow=new MainWindow();Usage("startup","window-build",build.Elapsed.TotalMilliseconds);
+        app.Run(mainWindow);
     }
     static void LogUnexpected(string code,Exception error) {
+        Usage("error",code,null,new{type=error==null?null:error.GetType().FullName,message=error==null?null:Shorten(DescribeException(error),240),frame=FirstFrame(error),page=UsagePage,lastAction=UsageLastAction});
         try{WriteEvent("ERROR",code,error==null?"Unknown failure.":DescribeException(error),new{exception=error==null?null:error.GetType().FullName,stack=error==null?null:error.ToString()});}catch{}
     }
     static string UiCaptureFolder;
@@ -165,12 +167,12 @@ internal static partial class Program
         string original=Root;var originalHttp=Http;bool originalTest=TestMode;
         string testDir=Path.Combine(Root,".ui-test-"+Guid.NewGuid().ToString("N"));Exception failure=null;
         try {
-            Root=testDir;TestMode=true;Directory.CreateDirectory(Root);Http=new System.Net.Http.HttpClient(new FixtureHandler());
+            Root=testDir;TestMode=true;Directory.CreateDirectory(Root);var fixture=new FixtureHandler();Http=new System.Net.Http.HttpClient(fixture);
             Directory.CreateDirectory(Path.Combine(SourceRoot,"dlssenabler"));File.WriteAllText(Path.Combine(SourceRoot,"dlssenabler","version.dll"),"fixture-enabler");
             var window=new MainWindow();window.WindowStartupLocation=System.Windows.WindowStartupLocation.Manual;window.Left=-20000;window.Top=-20000;
             var frame=new System.Windows.Threading.DispatcherFrame();
             window.ContentRendered+=async(s,e)=> {
-                try {await window.TestUpdate();Check(File.Exists(Path.Combine(LatestBuild(),"optiscaler","streamline","sl.test.dll"))&&window.ReadyAfterTest,"Update completes through the WPF interface without blocking the window");await window.TestDlssEnablerUi();window.TestIniEditor();await window.TestGameLibrary();await window.TestEditorWorkflow();await window.TestPathTracingPackages();await window.TestAutomation();}
+                try {await window.TestUpdate();Check(File.Exists(Path.Combine(LatestBuild(),"optiscaler","streamline","sl.test.dll"))&&window.ReadyAfterTest,"Update completes through the WPF interface without blocking the window");await window.TestDlssEnablerUi();window.TestIniEditor();await window.TestGameLibrary();await window.TestEditorWorkflow();await window.TestPathTracingPackages();await window.TestAutomation();await window.TestAppUpdateUi(fixture);window.TestBusyGameList();}
                 catch(Exception ex){failure=ex;}
                 finally{window.Close();frame.Continue=false;}
             };

@@ -279,3 +279,44 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
     - remoção que preserva o mais novo, o instalado e o de outro jogo.
   - O pacote `nightly-20261105-cp2077-rr` não declara `pathTracingExecutables`. O app não o lista e a limpeza não o toca.
   - A limpeza não foi executada contra a pasta real do usuário. No estado atual, *Optimize storage* removeria seis pacotes (cerca de 3,5 GB), mantendo `nightly-20261105-172559-cp2077-emissive`.
+
+## 21/12/2026 — diário de uso local para planejar otimizações
+- **Pedido**: o app está em uso diário sem problemas; criar logs detalhados que, nas próximas semanas, permitam planejar otimizações e melhorias.
+- **Mudança**:
+  - Novo diário JSONL em `output/.logs/usage/` (schema v1, um arquivo por mês, retenção de cerca de 180 dias). Ele registra:
+    - fases da inicialização;
+    - toda operação (a partir de `BeginSession`/`EndSession`), com resultado e código;
+    - eventos WARN/ERROR;
+    - exceções inesperadas, com a página e a última ação;
+    - travamentos da thread de UI ≥ 250 ms;
+    - cliques, atalhos e tempo por página;
+    - latência de rede e velocidade de download;
+    - memória;
+    - um retrato diário do armazenamento e da biblioteca.
+  - O relatório Markdown (`usage-report.md`) agrega tudo e sugere otimizações. Ele é gerado em *Activity logs → Open usage report* ou com `--usage-report [--days N]`. Formato e leitura estão em `docs/USAGE-LOGS.md`.
+  - O diário é ligado por padrão e desligado com `app.usage_log = false`. A gravação é em lote, fora da UI, e não lança exceções. Não grava em `--self-test` nem em `--ui-test`.
+  - A rede registra apenas host e primeiro segmento do caminho.
+- **Decisão de layout**: a caixa de seleção nas Configurações foi testada em dois lugares e as duas versões quebraram o teste "Application settings fit without scrolling". O liga/desliga ficou no TOML, e o relatório virou um ícone na barra da página Activity logs, sem altura extra.
+- **Evidências**:
+  - Build isolado com `190` verificações `--self-test`, entre elas 13 novas do diário: desligado não grava, contagens, falhas, travamentos, rede, avisos, janela de período, retenção e linhas inválidas. Também `190` verificações `--ui-test`.
+  - Teste de fumaça do `--usage-report` em pasta temporária: registra início e saída, conta só execuções anteriores como "sem saída limpa" e lê a versão real do Windows pelo registro.
+- **Limitações**:
+  - A interface com o diário ligado não foi exercitada contra o perfil real, para não tocar `%APPDATA%`. Os eventos de janela (`ready`, `stall`, `click`, `page`) só serão vistos no uso real.
+  - O detector de travamentos mede o atraso de um timer de 100 ms, o que é uma aproximação.
+  - Cliques medem só a parte síncrona até a UI ficar ociosa. Operações assíncronas são medidas pelas sessões.
+
+## 21/12/2026 — atualização pelo GitHub, instalador e lista de jogos no Update all
+- **Pedido**: ler os logs do dia, atualizar o app pelo GitHub, ter um instalador e corrigir a área que fica branca ao clicar em *Update all*.
+- **Logs do dia (4 execuções, v2.0.0)**: ~2,5 s até a janela ficar pronta (construção da janela 650–950 ms, leitura da biblioteca 364 ms na thread de UI); 3 instalações e 1 *Update all* (100 s) sem falhas; `measure-storage` levou 1,25 s na UI ao abrir Configurações; 5,22 GB recuperáveis. Os travamentos atribuídos a *Update all* ocorreram ~1 h depois do clique e eram retorno de suspensão; o relatório passou a separar travamentos ociosos (> 30 s após a última ação).
+- **Atualização do app**:
+  - Verifica o release `latest` na abertura (se `app.check_updates`), por *Settings → Check for updates* e por `--app-update`. Falha silenciosa na verificação automática; com versão nova, aparece *Update to X* no rodapé da barra lateral.
+  - Instalação: confirmação, download para `source/.cache/app-update`, exigência do digest SHA-256 do GitHub, checagem de título e versão do binário, troca para `.old` com reversão em caso de erro e reinício. Na abertura seguinte o `.old` é apagado e a versão do registro do instalador é atualizada.
+  - O link de verificação nas Configurações é texto na linha do título, para não exigir rolagem.
+- **Instalador**: versão lida do `OptiScaler-Tools.exe` embutido (sem número fixo no código), nome `OptiScaler-Tools-<versão>-Setup.exe`, pasta padrão = instalação anterior, texto "Updates the installed version X to Y", troca do exe em uso por renomeação, modo `--silent [--dir] [--no-shortcuts]` e remoção do `.old` na desinstalação.
+- **Update all em branco**: a lista de jogos é desativada durante operações e o modelo padrão do Windows pinta um fundo branco sólido em `ListBox` desativada. Um estilo de `ListBox` no tema mantém o fundo transparente e apenas esmaece o conteúdo.
+- **Antivírus**: o Kaspersky classificou um build de teste como `HEUR:Trojan.Win32.Generic` porque o teste copiava o próprio executável em execução. Os testes passaram a usar um assembly falso gerado na hora (mesmo título e versão); o build seguinte rodou as duas suítes sem alerta.
+- **Evidências**: build isolado com `200` verificações `--self-test` (9 da atualização) e `197` `--ui-test`, entre elas o fluxo pela barra lateral (verificação silenciosa, botão, recusa, binário de versão errada, instalação válida) e "The game list dims instead of turning white". `Build-Setup.ps1` gerou o instalador 2.1.0 e o autoteste do instalador passou, incluindo a checagem da versão embutida.
+- **Limitações**:
+  - Não houve download real do GitHub nem substituição do exe em uso; o fluxo foi testado com respostas simuladas. O release v2.1.0 ainda não existe.
+  - O modo `--silent` e a troca de exe em execução pelo instalador não foram executados, para não gravar no registro real.
+  - Antivírus heurísticos podem estranhar um programa que substitui o próprio executável; isso só será visto no primeiro update real.

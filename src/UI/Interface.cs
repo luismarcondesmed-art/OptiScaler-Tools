@@ -64,9 +64,10 @@ internal static partial class Program
             BuildUpdatePage();BuildInstallPage();BuildEditorPage();BuildLogsPage();BuildLibraryPage();SelectPage(4);
             ConfigureKeyboard();LogReceived=Receive;
             SourceInitialized+=(s,e)=>InitializeHarborTheme();
-            Loaded+=async(s,e)=>{try{using(var gate=AcquireLock()){Organize();DiscoverGames();}RefreshState();LoadPackageIni(false);Append("Ready.");if(!TestMode&&Settings.Bool("app.check_updates"))await LoadLatestNotes();else if(!TestMode)notesStatus.Text="Automatic update check is off. Use Refresh to check now.";}catch(Exception ex){ShowError(ex);}};
+            StartUsageMonitor();
+            Loaded+=async(s,e)=>{try{using(UsageTimer("startup","library-scan"))using(var gate=AcquireLock()){Organize();DiscoverGames();}using(UsageTimer("startup","refresh-state"))RefreshState();using(UsageTimer("startup","ini-load"))LoadPackageIni(false);Append("Ready.");if(!TestMode&&Settings.Bool("app.check_updates")){await LoadLatestNotes();await CheckForAppUpdate(false);}else if(!TestMode)notesStatus.Text="Automatic update check is off. Use Refresh to check now.";}catch(Exception ex){ShowError(ex);}};
             Closing+=(s,e)=>{if(busy){e.Cancel=true;status.Text="Please wait for the current operation to finish.";}else if(!CanDiscard()||!ConfirmLeaveGameSettings())e.Cancel=true;};
-            Closed+=(s,e)=>LogReceived=null;
+            Closed+=(s,e)=>{LogReceived=null;StopUsageMonitor();};
             RefreshState();
         }
         static SolidColorBrush Brush(string color){return HarborBrush(color);}
@@ -88,7 +89,7 @@ internal static partial class Program
         }
         void AddBody(Grid page,UIElement body){Grid.SetRow(body,1);page.Children.Add(body);}
         ScrollViewer Scroll(UIElement body){return new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,0)};}
-        void SelectPage(int index){if(index>=pages.Count)return;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==4&&gameAction!=null)ShowGameLibrary();UpdateContentBackdrop();}
+        void SelectPage(int index){if(index>=pages.Count)return;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==4&&gameAction!=null)ShowGameLibrary();UpdateContentBackdrop();TrackPage();}
         void BuildUpdatePage(){
             var page=Page("Components","OptiScaler nightly, Streamline and DLSS Enabler. Install and Update prepare the newest nightly automatically; use this page to prepare, refresh or replace components manually.");
             var layout=new Grid();
@@ -262,7 +263,8 @@ internal static partial class Program
         void ImportInstalled(){var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Game executable (*.exe)|*.exe",CheckFileExists=true,Title="Import a game previously installed with OptiScaler Tools"};if(dialog.ShowDialog(this)!=true)return;ImportGame(dialog.FileName);RefreshGames();status.Text="Installed game imported.";}
         void RefreshGames(){
             if(updateAll==null)return;string selected=(gameList.SelectedItem as InstalledGame)==null?null:((InstalledGame)gameList.SelectedItem).Executable;
-            try{var allGames=ReadLibrary().games;var games=allGames.Where(x=>string.IsNullOrWhiteSpace(gameSearch.Text)||(x.Name+" "+x.Executable+" "+x.OptiScaler).IndexOf(gameSearch.Text,StringComparison.OrdinalIgnoreCase)>=0).OrderBy(x=>x.Name,StringComparer.OrdinalIgnoreCase).ToList();gameList.ItemsSource=games;int updates=games.Count(x=>x.UpdateAvailable);gameCount.Text=games.Count==0?"No games found":games.Count+(games.Count==1?" game":" games")+(updates==0?"":"  ·  "+updates+(updates==1?" update available":" updates available"));gameList.SelectedItem=games.FirstOrDefault(x=>x.Executable==selected)??games.FirstOrDefault();RefreshGameSelection();updateAll.IsEnabled=!busy&&games.Count>0;if(removeMissing!=null)removeMissing.IsEnabled=!busy&&allGames.Any(x=>!File.Exists(x.Executable));foreach(var game in games)AutoGameTitle(game);}
+            var refreshWatch=Stopwatch.StartNew();
+            try{var allGames=ReadLibrary().games;var games=allGames.Where(x=>string.IsNullOrWhiteSpace(gameSearch.Text)||(x.Name+" "+x.Executable+" "+x.OptiScaler).IndexOf(gameSearch.Text,StringComparison.OrdinalIgnoreCase)>=0).OrderBy(x=>x.Name,StringComparer.OrdinalIgnoreCase).ToList();gameList.ItemsSource=games;int updates=games.Count(x=>x.UpdateAvailable);gameCount.Text=games.Count==0?"No games found":games.Count+(games.Count==1?" game":" games")+(updates==0?"":"  ·  "+updates+(updates==1?" update available":" updates available"));gameList.SelectedItem=games.FirstOrDefault(x=>x.Executable==selected)??games.FirstOrDefault();RefreshGameSelection();updateAll.IsEnabled=!busy&&games.Count>0;if(removeMissing!=null)removeMissing.IsEnabled=!busy&&allGames.Any(x=>!File.Exists(x.Executable));foreach(var game in games)AutoGameTitle(game);Usage("perf","refresh-games",refreshWatch.Elapsed.TotalMilliseconds,new{items=games.Count});}
             catch(Exception e){gameCount.Text=ErrorCode(e)+": "+DescribeException(e);updateAll.IsEnabled=false;if(removeMissing!=null)removeMissing.IsEnabled=false;}
         }
         ComboBox Field(ProfileField field){
@@ -353,6 +355,10 @@ internal static partial class Program
             var links=Row();
             links.Children.Add(IconCommand("Open logs folder","\uE8B7",()=>{Directory.CreateDirectory(LogsRoot);Shell(LogsRoot);}));
             links.Children.Add(IconCommand("Open last result","\uE9D9",()=>{string p=FilePath.Combine(LogsRoot,"latest-run.json");if(File.Exists(p))Shell(p);else status.Text="No completed session summary is available yet.";}));
+            // Summary of the local usage journal (output/.logs/usage) for planning optimisations.
+            var usageReport=IconCommand("Open usage report","\uE9D2",()=>{try{string report=WriteUsageReport(30);SetStatus("Usage report saved: "+FilePath.GetFileName(report),"success");if(!TestMode)Shell(report);}catch(Exception ex){SetStatus(DescribeException(ex),"error");}});
+            usageReport.ToolTip=UsageEnabled||TestMode?"Open usage report (last 30 days)":"Usage diagnostics are off (app.usage_log = false in OptiScaler-Tools.toml)";
+            links.Children.Add(usageReport);
             Grid.SetColumn(links,4);filters.Children.Add(links);body.Children.Add(filters);
             levels.SelectionChanged+=(s,e)=>RenderLogs();search.TextChanged+=(s,e)=>RenderLogs();
             logs.IsReadOnly=true;logs.CanUserAddRows=false;logs.CanUserDeleteRows=false;logs.AutoGenerateColumns=false;logs.SelectionMode=DataGridSelectionMode.Single;logs.ItemsSource=visibleRows;

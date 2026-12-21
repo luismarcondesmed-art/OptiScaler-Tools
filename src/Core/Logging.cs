@@ -28,11 +28,12 @@ internal static partial class Program
     static string SessionOperation;
     static bool SessionWarning;
     static string SessionOpti,SessionStream;
+    static System.Diagnostics.Stopwatch SessionWatch;
     static int ExitCode(Exception e) {return e is AppError?((AppError)e).Exit:e is UnauthorizedAccessException?52:e is HttpRequestException?20:1;}
     static string ErrorCode(Exception e) {return e is AppError?((AppError)e).Code:e is UnauthorizedAccessException?"E_PERMISSION":e is HttpRequestException?"E_NETWORK":e is IOException?"E_IO":"E_UNEXPECTED";}
     static string Argument(string[] args,string name,string fallback) {int i=Array.IndexOf(args,name);if(i<0)return fallback;if(i+1>=args.Length)throw new AppError("E_ARGS",10,"Missing value for "+name);return args[i+1];}
     static void BeginSession(string operation) {
-        SessionId=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,6);SessionStarted=DateTime.UtcNow;SessionOperation=operation;SessionWarning=false;SessionOpti=null;SessionStream=null;
+        SessionId=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N").Substring(0,6);SessionStarted=DateTime.UtcNow;SessionOperation=operation;SessionWarning=false;SessionOpti=null;SessionStream=null;SessionWatch=System.Diagnostics.Stopwatch.StartNew();
         WriteEvent("INFO","SESSION_START","Starting "+operation,new{root=Root,operation=operation});
     }
     static void WriteEvent(string level,string code,string message,object data) {
@@ -43,10 +44,12 @@ internal static partial class Program
             File.AppendAllText(System.IO.Path.ChangeExtension(LogPath,".jsonl"),Json.Serialize(new{timestamp=DateTimeOffset.Now.ToString("o"),session=SessionId,level=level,code=code,message=message,data=data})+Environment.NewLine);
         }
         Console.WriteLine(line);var listener=LogReceived;if(listener!=null)listener("["+level+"] ["+code+"] "+message);
+        if((level=="WARN"||level=="ERROR")&&code!="FAILED")Usage("event",code,null,new{level=level,message=Shorten(message,240),op=SessionOperation});
     }
     static void EndSession(bool success,Exception error) {
         if(error!=null) WriteEvent("ERROR",ErrorCode(error),DescribeException(error),new {exception=error.GetType().FullName,detail=DescribeException(error),stack=error.StackTrace,inner=error.InnerException==null?null:DescribeException(error.InnerException),hresult="0x"+error.HResult.ToString("X8"),exitCode=ExitCode(error)});
         WriteEvent(success?(SessionWarning?"WARN":"INFO"):"ERROR",success?"SUCCESS":"FAILED",success?"Operation completed"+(SessionWarning?" with warnings.":" successfully."):"Operation failed.",new{optiscaler=SessionOpti,streamline=SessionStream});
+        if(SessionOperation!=null&&SessionOperation!="interface-error")Usage("op",SessionOperation,SessionWatch==null?(double?)null:SessionWatch.Elapsed.TotalMilliseconds,new{success=success,warning=SessionWarning,code=error==null?"OK":ErrorCode(error)});
         if(SessionId!=null) File.WriteAllText(System.IO.Path.Combine(LogsRoot,"latest-run.json"),Json.Serialize(new{session=SessionId,operation=SessionOperation,started=SessionStarted.ToString("o"),finished=DateTime.UtcNow.ToString("o"),success=success,warning=SessionWarning,code=error==null?"OK":ErrorCode(error),exitCode=error==null?0:ExitCode(error),optiscaler=SessionOpti,streamline=SessionStream,log=LogPath}));
     }
     static string ReadStreamlineTag() {try{return Json.Deserialize<Manifest>(File.ReadAllText(System.IO.Path.Combine(StreamlineRoot,".manifest.json"))).tag;}catch{return "Local version unknown";} }

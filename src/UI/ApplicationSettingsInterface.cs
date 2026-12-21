@@ -25,9 +25,22 @@ internal static partial class Program
             settingsDialog=dialog;
             var layout=new DockPanel{Background=Token("Transparent")};
             var frame=new Border{Padding=new Thickness(20),Background=Token("BgPrimary"),Child=layout};
-            var title=SectionHeading("Settings","\uE713",22);title.Margin=new Thickness(0,0,0,12);
-            DockPanel.SetDock(title,Dock.Top);layout.Children.Add(title);
+            var title=SectionHeading("Settings","\uE713",22);
             var result=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(0,6,0,0)};
+            // App version and a manual GitHub check share the title row, so the dialog does not grow.
+            var titleRow=new DockPanel{Margin=new Thickness(0,0,0,12),LastChildFill=true};
+            // A text link keeps the title row at the heading's height (the dialog must fit without scrolling).
+            var checkApp=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("Check for updates")){ToolTip="Check GitHub for a newer OptiScaler Tools release"};
+            checkApp.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty,"TextPrimary");
+            AutomationProperties.SetName(checkApp,"Check for OptiScaler Tools updates");
+            bool checkingApp=false;
+            checkApp.Click+=async(s,e)=>{if(checkingApp)return;checkingApp=true;result.Text="Checking GitHub…";try{result.Text=await CheckForAppUpdate(true);}catch(Exception ex){result.Text=DescribeException(ex);}finally{checkingApp=false;}};
+            var appVersion=new TextBlock{FontSize=12.5,VerticalAlignment=VerticalAlignment.Center};
+            appVersion.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");
+            appVersion.Inlines.Add(new System.Windows.Documents.Run("Version "+Normalize(CurrentAppVersion)+"  ·  "));appVersion.Inlines.Add(checkApp);
+            DockPanel.SetDock(appVersion,Dock.Right);
+            titleRow.Children.Add(appVersion);titleRow.Children.Add(title);
+            DockPanel.SetDock(titleRow,Dock.Top);layout.Children.Add(titleRow);
             DockPanel.SetDock(result,Dock.Bottom);layout.Children.Add(result);
             var body=Column();
             var columns=new Grid();
@@ -133,7 +146,7 @@ internal static partial class Program
 
             Action refreshStorage=()=>{
                 string protectedIni=dirty.Count>0?editedIni:null;
-                var stats=MeasureStorage(protectedIni);
+                var stats=MeasureStorageTracked(protectedIni,"settings");
                 storageInfo.Text="Total: "+FormatBytes(stats.TotalBytes)+"  ·  Cache: "+FormatBytes(stats.CacheBytes)+"  ·  Old files: "+FormatBytes(stats.OldFilesBytes)+(stats.PathTracingPackages>0?"  ·  Unused Path Tracing: "+FormatBytes(stats.PathTracingBytes):"")+"  ·  Reclaimable: "+FormatBytes(stats.ReclaimableBytes);
             };
             refreshStorage();

@@ -43,7 +43,7 @@ internal static partial class Program
         void ShowGameLibrary()
         {
             if(busy||!ConfirmLeaveGameSettings())return;
-            gameAction=null;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);UpdateContentBackdrop();
+            gameAction=null;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);UpdateContentBackdrop();TrackPage();
         }
 
         // Unsaved per-game settings are offered for saving before leaving the Configuration tab.
@@ -72,7 +72,7 @@ internal static partial class Program
             if(managedProxy.Parent is Panel)((Panel)managedProxy.Parent).Children.Remove(managedProxy);
             if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;
             gameWorkflow.Children.Clear();
-            SelectPage(4);gameAction=action;libraryHome.Visibility=Visibility.Collapsed;gameViews.Children[1].Visibility=Visibility.Visible;
+            SelectPage(4);gameAction=action;libraryHome.Visibility=Visibility.Collapsed;gameViews.Children[1].Visibility=Visibility.Visible;TrackPage();
             string tab=GameTabFor(action);
 
             var heading=new DockPanel{Margin=new Thickness(0,0,0,12)};

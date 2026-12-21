@@ -46,7 +46,9 @@ internal static partial class Program {
                 if(signature==null)contentBackdrop.Visibility=Visibility.Collapsed;
                 else try{
                     // Native resolution keeps the art sharp; only very large files are decoded down to 3840 px.
+                    var decode=System.Diagnostics.Stopwatch.StartNew();
                     var bitmap=LoadBackdropBitmap(file,0);if(bitmap.PixelWidth>3840)bitmap=LoadBackdropBitmap(file,3840);
+                    Usage("perf","artwork-decode",decode.Elapsed.TotalMilliseconds,new{items=bitmap.PixelWidth});
                     backdropAspect=bitmap.PixelWidth/(double)Math.Max(1,bitmap.PixelHeight);
                     var image=new Image{Source=bitmap,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Top,
                         OpacityMask=FadeMask(false,0,1,library?0.6:0.55,1,1,0)};

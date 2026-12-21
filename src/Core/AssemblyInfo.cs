@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 [assembly: AssemblyTitle("OptiScaler Tools")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyFileVersion("2.1.0.0")]

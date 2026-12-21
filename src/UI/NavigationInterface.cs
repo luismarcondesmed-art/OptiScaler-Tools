@@ -98,6 +98,7 @@ internal static partial class Program
             harborFooter.Children.Add(themeLabel);
             harborFooter.Margin = new Thickness(0, 0, 0, 8);
             footer.Children.Add(harborFooter);
+            footer.Children.Add(BuildAppUpdateButton());
             var settings = MakeButton("Settings", OpenApplicationSettings, "SidebarAction");
             settings.Content = SidebarItemContent("\uE713", "Settings", out sidebarSettingsLabel);
             settings.Margin = new Thickness(0);
@@ -194,6 +195,7 @@ internal static partial class Program
             sidebarBrand.Visibility = harborFooter.Visibility = sidebarSettingsLabel.Visibility = visibility;
             foreach (var heading in sidebarHeadings) heading.Visibility = visibility;
             foreach (var label in sidebarLabels) label.Visibility = visibility;
+            if (sidebarAppUpdateLabel != null) sidebarAppUpdateLabel.Visibility = visibility;
             string action = sidebarCollapsed ? "Expand navigation" : "Collapse navigation";
             harborCollapse.ToolTip = action + "  (Ctrl+B)";
             AutomationProperties.SetName(harborCollapse, action);

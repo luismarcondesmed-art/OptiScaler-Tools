@@ -38,12 +38,13 @@ internal static partial class Program
         // .NET Framework does not automatically honor proxy environment variables.
         string proxyValue=Environment.GetEnvironmentVariable("HTTPS_PROXY")??Environment.GetEnvironmentVariable("HTTP_PROXY");Uri proxyUri;
         if(Uri.TryCreate(proxyValue,UriKind.Absolute,out proxyUri)&&(proxyUri.Scheme=="http"||proxyUri.Scheme=="https")){h.Proxy=new WebProxy(proxyUri);h.UseProxy=true;}
-        var c = new HttpClient(h) { Timeout = TimeSpan.FromMinutes(15) };
+        var c = new HttpClient(new UsageHttpHandler { InnerHandler = h }) { Timeout = TimeSpan.FromMinutes(15) };
         c.DefaultRequestHeaders.UserAgent.ParseAdd("OptiScaler-Tools/1.0");
         return c;
     }
     [STAThread]
     static int Main(string[] args) {
+        double processToMain=MillisecondsSinceProcessStart();
         UseEnglishCulture();
         if(args.Contains("--setup-worker")){AttachCli();return SetupMain(args);}
         NoPause = args.Contains("--no-pause") || Console.IsInputRedirected;
@@ -61,7 +62,24 @@ internal static partial class Program
                 Root=Path.GetFullPath(args[i]);
                 ExplicitDest=true;
             }
-            if(args.Contains("--help")) { Console.WriteLine("OptiScaler-Tools [--gui|--install|--streamline|--clear-streamline|--update-dlss-enabler PATH|--clear-cache|--clean-old|--optimize-storage|--prune-missing|--update-all|--games|--artwork|--menu|--self-test|--organize] [--game GAME.exe] [--proxy auto|dxgi|asi|winmm] [--skip-missing] [--repair-missing] [--dest PATH] [--force] [--no-open] [--no-pause]\nWithout arguments, follows app.gui in OptiScaler-Tools.toml. --install prepares the latest nightly in CLI mode.\n--update-dlss-enabler replaces source/dlssenabler/version.dll from a downloaded version.dll or dlss-enabler-headless.dll and syncs the latest prepared package.\n--game installs the local package beside the selected executable. --games lists registered installations. --update-all prepares the latest nightly and updates every registered game, preserving game INI settings (--skip-missing ignores uninstalled games; --repair-missing repairs wiped manifests). --clear-cache, --clean-old, --optimize-storage and --prune-missing maintain disk space and library entries safely. Logs: output/.logs."); return 0; }
+            if(!TestMode) {
+                StartUsageLog(Settings.Bool("app.usage_log"));
+                Usage("startup","process-to-main",processToMain);
+                Usage("app","start",null,new{mode=gui?"gui":"cli",flags=args.Where(x=>x.StartsWith("--")).ToArray(),os=WindowsBuild(),cores=Environment.ProcessorCount});
+                Task.Run(()=>FinishAppUpdate());
+            }
+            if(args.Contains("--app-update")) {
+                BeginSession("app-update");
+                var info=CheckAppUpdate().GetAwaiter().GetResult();
+                if(info.Newer) { ApplyAppUpdate(info,CurrentExecutable).GetAwaiter().GetResult(); Log("Updated to "+info.Version+". Start OptiScaler Tools again to use it."); }
+                else Log("OptiScaler Tools "+Normalize(CurrentAppVersion)+" is up to date"+(info.Tag==null?".":" (latest release: "+info.Tag+")."));
+                EndSession(true,null); Pause(); return 0;
+            }
+            if(args.Contains("--usage-report")) {
+                int days; if(!int.TryParse(Argument(args,"--days","30"),out days) || days<1) throw new AppError("E_ARGS",10,"--days requires a positive number.");
+                string report=WriteUsageReport(days); Console.WriteLine(File.ReadAllText(report)); Console.WriteLine("Saved: "+report); Pause(); return 0;
+            }
+            if(args.Contains("--help")) { Console.WriteLine("OptiScaler-Tools [--gui|--install|--streamline|--clear-streamline|--update-dlss-enabler PATH|--clear-cache|--clean-old|--optimize-storage|--prune-missing|--update-all|--games|--artwork|--menu|--usage-report [--days N]|--app-update|--self-test|--organize] [--game GAME.exe] [--proxy auto|dxgi|asi|winmm] [--skip-missing] [--repair-missing] [--dest PATH] [--force] [--no-open] [--no-pause]\nWithout arguments, follows app.gui in OptiScaler-Tools.toml. --install prepares the latest nightly in CLI mode.\n--update-dlss-enabler replaces source/dlssenabler/version.dll from a downloaded version.dll or dlss-enabler-headless.dll and syncs the latest prepared package.\n--game installs the local package beside the selected executable. --games lists registered installations. --update-all prepares the latest nightly and updates every registered game, preserving game INI settings (--skip-missing ignores uninstalled games; --repair-missing repairs wiped manifests). --clear-cache, --clean-old, --optimize-storage and --prune-missing maintain disk space and library entries safely. --app-update installs the newest OptiScaler Tools release from GitHub after verifying its SHA-256. --usage-report summarizes the local usage journal (output/.logs/usage, last 30 days by default) into usage-report.md. Logs: output/.logs."); return 0; }
             if(args.Contains("--self-test")) { SelfTest(); return 0; }
             if(args.Contains("--ui-test")) { UiTest(); return 0; }
             if(gui) { RunWindow(); return 0; }
@@ -98,7 +116,7 @@ internal static partial class Program
             try { EndSession(false,e); } catch { }
             if(gui) System.Windows.MessageBox.Show(DescribeException(e),"OptiScaler Tools",System.Windows.MessageBoxButton.OK,System.Windows.MessageBoxImage.Error);
             Pause(); return ExitCode(e);
-        }
+        } finally { RecordUsageExit(); }
     }
     static void Pause() { if(!NoPause) { Console.WriteLine("Press ENTER to close…"); Console.ReadLine(); } }
     static void Log(string s) { WriteEvent(s.StartsWith("ERROR")?"ERROR":s.StartsWith("WARNING")?"WARN":"INFO","EVENT",s,null); }
@@ -156,14 +174,16 @@ internal static partial class Program
     }
     static async Task<string> Download(Asset a,string dir) {
         Directory.CreateDirectory(dir); string path=Child(dir,a.name);
-        if(!Force && Valid(path,a)) { Log("Verified download already available: "+a.name); return path; }
+        if(!Force && Valid(path,a)) { Log("Verified download already available: "+a.name); Usage("net","download",0,new{success=true,cached=true,bytes=0,asset=a.name}); return path; }
+        var downloadWatch=Stopwatch.StartNew(); bool usedSegments=false;
+        try {
         await Retry(async delegate {
             string tmp=path+".partial";
             try {
                 Log("Downloading "+a.name+" ("+(a.size/1048576.0).ToString("F1")+" MB)...");
                 bool segmented=false;
                 if(a.size>=8*1024*1024) {
-                    try { await Segments(a,tmp); segmented=true; }
+                    try { await Segments(a,tmp); segmented=true; usedSegments=true; }
                     catch(Exception e) { Log("Parallel download unavailable; falling back to one connection: "+DescribeException(e)); }
                 }
                 if(!segmented) {
@@ -175,6 +195,8 @@ internal static partial class Program
                 if(File.Exists(path)) File.Delete(path); File.Move(tmp,path); return true;
             } finally { if(File.Exists(tmp)) File.Delete(tmp); }
         });
+        } catch(Exception e) { Usage("net","download",downloadWatch.Elapsed.TotalMilliseconds,new{success=false,bytes=0,asset=a.name,code=ErrorCode(e)}); throw; }
+        Usage("net","download",downloadWatch.Elapsed.TotalMilliseconds,new{success=true,bytes=a.size,segmented=usedSegments,asset=a.name});
         return path;
     }
     static async Task Segments(Asset a,string tmp) {
@@ -400,6 +422,8 @@ internal static partial class Program
             UserProfileTests(Path.Combine(dir,"user-profile"));
             GameTitleTests(Path.Combine(dir,"game-titles"));
             StorageTests(Path.Combine(dir,"storage"));
+            UsageLogTests(Path.Combine(dir,"usage"));
+            AppUpdateTests(Path.Combine(dir,"app-update"));
             AutomationTests(Path.Combine(dir,"automation"));
             DlssEnablerTests(Path.Combine(dir,"dlss-enabler"));
             Console.WriteLine("All tests passed.");
@@ -417,8 +441,14 @@ internal static partial class Program
         public byte[] Stream=FixtureZip(new Dictionary<string,string>{{"sdk/bin/x64/sl.test.dll","fixture-stream"},{"sdk/bin/x64/development/skip.dll","skip"},{"sdk/bin/x64/skip.pdb","skip"}});
         public byte[] Large=new byte[8*1024*1024+19];
         public bool IgnoreRange, StreamUnavailable;
+        public Release AppRelease; public byte[] AppExe;
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q,CancellationToken ct) {
             string url=q.RequestUri.AbsoluteUri; var r=new HttpResponseMessage(HttpStatusCode.OK);
+            if(url.Contains(AppRepository)) {
+                if(AppRelease==null) { r.StatusCode=HttpStatusCode.NotFound; r.Content=new StringContent("{}"); }
+                else r.Content=new StringContent(Json.Serialize(AppRelease));
+                return Task.FromResult(r);
+            }
             if(url.Contains("api.github.com")) {
                 bool opti=url.Contains("OptiScaler-nightly"); byte[] data=opti?Opti:Stream;
                 var correct=new Asset {id=opti?1:2,name=opti?"opti.zip":"stream.zip",size=data.Length,browser_download_url=opti?"https://fixture/opti":"https://fixture/stream"};
@@ -427,7 +457,7 @@ internal static partial class Program
                 r.Content=new StringContent(!opti&&StreamUnavailable?"[]":url.Contains("/releases/tags/")?Json.Serialize(release):Json.Serialize(new[]{release}));
             } else {
                 if(url.EndsWith("wrong-architecture")) throw new Exception("Test: attempted to download a forbidden ARM package.");
-                byte[] data=url.EndsWith("opti")?Opti:url.EndsWith("stream")?Stream:Large;
+                byte[] data=url.EndsWith("opti")?Opti:url.EndsWith("stream")?Stream:url.EndsWith("app-exe")?AppExe:Large;
                 if(url.EndsWith("stream")) Interlocked.Increment(ref StreamlineDownloads);
                 var range=q.Headers.Range;
                 if(range!=null && !IgnoreRange) {

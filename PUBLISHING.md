@@ -23,8 +23,25 @@ The app is a separate OptiScaler helper. Third-party runtime DLLs are not includ
 - `source/`: locally supplied DLLs and download state; excluded from the source archive except explicitly allowed source assets/fixtures.
 - `output/`: prepared nightly packages and local logs; excluded from Git. Old prepared packages remain available and are not automatically removed; Settings → Delete old files / Optimize storage remove superseded nightlies on request.
 - Path Tracing packages (`cp2077_rrfork/output/`, `output/path-tracing/`): *Optimize storage* removes those no registered game uses, keeping the newest package for each set of supported games. If the installed-games list cannot be read, every package is kept. Build folders of the port (for example `cp2077_rrfork/.build/`) are never touched by the app.
+- `output/.logs/usage/`: local usage journal (monthly JSONL, about 180 days) and `usage-report.md`; never uploaded. Disable with `app.usage_log = false`. See `docs/USAGE-LOGS.md`.
 - `work/`, captures, test profiles and `dist/`: local development artifacts, excluded from Git.
 - User profile: installed-game data, chosen artwork and rollback data are retained.
 - Disposable `preview-*.png` thumbnails: files older than 30 days or beyond a 128 MiB cache target are removed when opening a gallery, preserving current gallery candidates. Originals, selected game artwork, credentials and backups are never part of this cleanup. Protected candidates may temporarily exceed the target.
 
 The source ZIP is intended for publishing source, not as a complete OptiScaler runtime payload or a backup of personal installations. Publishing/uploading the repository is a separate action.
+
+## Releases and in-app updates
+
+The app updates itself from the **latest** GitHub release of `luismarcondesmed-art/OptiScaler-Tools` (sidebar *Update app*, Settings → *Check for updates*, or `OptiScaler-Tools.exe --app-update`). A release is offered only when:
+
+- its tag is a version such as `v2.1.0` (date tags like `v2026.10.22` are ignored);
+- it has an asset named exactly `OptiScaler-Tools.exe` with a SHA-256 digest (GitHub computes it for uploaded assets);
+- the downloaded file's AssemblyTitle is `OptiScaler Tools` and its version equals the tag.
+
+Release checklist:
+
+1. Bump `src/Core/AssemblyInfo.cs`, run `src/Build.ps1` (self-tests) and the `--ui-test` suite.
+2. Build the installer: `powershell -NoProfile -File src/Build-Setup.ps1` → `dist/OptiScaler-Tools-<version>-Setup.exe` (version read from the app).
+3. Create the release with tag `v<version>` and upload `OptiScaler-Tools.exe`, the setup, the portable ZIP and `SHA256SUMS.txt`.
+
+The installer installs per user to `%LOCALAPPDATA%\OptiScaler Tools` (or the folder of a previous installation), keeps `OptiScaler-Tools.toml`, `source/` and `output/`, and supports `--silent [--dir PATH] [--no-shortcuts]`. An installed copy has its own `source/` and `output/` folders, separate from a portable copy.
