@@ -65,7 +65,11 @@ internal static partial class Program
             ConfigureKeyboard();LogReceived=Receive;
             SourceInitialized+=(s,e)=>InitializeHarborTheme();
             StartUsageMonitor();
-            Loaded+=async(s,e)=>{try{using(UsageTimer("startup","library-scan"))using(var gate=AcquireLock()){Organize();DiscoverGames();}using(UsageTimer("startup","refresh-state"))RefreshState();using(UsageTimer("startup","ini-load"))LoadPackageIni(false);Append("Ready.");if(!TestMode&&Settings.Bool("app.check_updates")){await LoadLatestNotes();await CheckForAppUpdate(false);}else if(!TestMode)notesStatus.Text="Automatic update check is off. Use Refresh to check now.";}catch(Exception ex){ShowError(ex);}};
+            Loaded+=async(s,e)=>{try{
+                // The constructor already showed the saved library; scanning for new games runs off the UI thread so the
+                // window renders first, then the lists refresh with what the scan found.
+                using(UsageTimer("startup","library-scan"))await Task.Run(()=>{using(var gate=AcquireLock()){Organize();DiscoverGames();}});
+                if(Dispatcher.HasShutdownStarted)return;using(UsageTimer("startup","refresh-state"))RefreshState();using(UsageTimer("startup","ini-load"))LoadPackageIni(false);Append("Ready.");if(!TestMode&&Settings.Bool("app.check_updates")){await LoadLatestNotes();await CheckForAppUpdate(false);}else if(!TestMode)notesStatus.Text="Automatic update check is off. Use Refresh to check now.";}catch(Exception ex){ShowError(ex);}};
             Closing+=(s,e)=>{if(busy){e.Cancel=true;status.Text="Please wait for the current operation to finish.";}else if(!CanDiscard()||!ConfirmLeaveGameSettings())e.Cancel=true;};
             Closed+=(s,e)=>{LogReceived=null;StopUsageMonitor();};
             RefreshState();

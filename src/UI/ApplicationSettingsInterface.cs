@@ -144,10 +144,24 @@ internal static partial class Program
             var storageCard=Card(storage,new Thickness(12));storageCard.Margin=new Thickness(0);
             body.Children.Add(storageCard);
 
+            // Measuring walks every package and backup (about 1 s on a real profile), so it runs off the UI thread.
+            // Only the newest measurement is shown, and nothing is written once the dialog has closed.
+            int storageMeasure=0;bool settingsOpen=true;
+            // The result is handed back through the dialog's Dispatcher: the dialog can be opened where no WPF
+            // synchronization context exists (tests, startup), and an await would then resume on a pool thread.
             Action refreshStorage=()=>{
+                int ticket=++storageMeasure;
                 string protectedIni=dirty.Count>0?editedIni:null;
-                var stats=MeasureStorageTracked(protectedIni,"settings");
-                storageInfo.Text="Total: "+FormatBytes(stats.TotalBytes)+"  ·  Cache: "+FormatBytes(stats.CacheBytes)+"  ·  Old files: "+FormatBytes(stats.OldFilesBytes)+(stats.PathTracingPackages>0?"  ·  Unused Path Tracing: "+FormatBytes(stats.PathTracingBytes):"")+"  ·  Reclaimable: "+FormatBytes(stats.ReclaimableBytes);
+                storageInfo.Text="Measuring storage…";
+                Task.Run(()=>{
+                    string text;
+                    try{
+                        var stats=MeasureStorageTracked(protectedIni,"settings");
+                        text="Total: "+FormatBytes(stats.TotalBytes)+"  ·  Cache: "+FormatBytes(stats.CacheBytes)+"  ·  Old files: "+FormatBytes(stats.OldFilesBytes)+(stats.PathTracingPackages>0?"  ·  Unused Path Tracing: "+FormatBytes(stats.PathTracingBytes):"")+"  ·  Reclaimable: "+FormatBytes(stats.ReclaimableBytes);
+                    }catch(Exception ex){text="Storage could not be measured: "+DescribeException(ex);}
+                    if(storageInfo.Dispatcher.HasShutdownStarted)return;
+                    storageInfo.Dispatcher.BeginInvoke(new Action(()=>{if(settingsOpen&&ticket==storageMeasure)storageInfo.Text=text;}));
+                });
             };
             refreshStorage();
 
@@ -207,6 +221,7 @@ internal static partial class Program
             actions.Add(optimizeButton);actions.Add(clearCacheButton);actions.Add(deleteOldButton);
             dialog.Closing+=(s,e)=>persistKey();
             dialog.Closed+=(s,e)=>{
+                settingsOpen=false;
                 if(harborThemePicker!=null)harborThemePicker.SelectionChanged-=syncFromSidebar;
                 plain.Clear();secret.Clear();settingsDialog=null;
                 foreach(var action in new[]{openToml,clear,logsLink,optimizeButton,clearCacheButton,deleteOldButton})actions.Remove(action);

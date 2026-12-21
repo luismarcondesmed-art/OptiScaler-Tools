@@ -320,3 +320,15 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
   - Não houve download real do GitHub nem substituição do exe em uso; o fluxo foi testado com respostas simuladas. O release v2.1.0 ainda não existe.
   - O modo `--silent` e a troca de exe em execução pelo instalador não foram executados, para não gravar no registro real.
   - Antivírus heurísticos podem estranhar um programa que substitui o próprio executável; isso só será visto no primeiro update real.
+
+## 21/12/2026 — abertura e Configurações sem congelar a janela
+- **Pedido**: otimizar os congelamentos que o diário de uso mostrou.
+- **Dados (2.1.0, uso real)**:
+  - Travamento de 2,07 s antes de a janela ficar pronta; a busca de jogos (`library-scan`, 440 ms) rodava na thread de UI dentro do `Loaded`.
+  - Abrir Configurações travava cerca de 1 s (`measure-storage` 968 ms) medindo pacotes e backups na thread de UI.
+- **Mudança**:
+  - `Loaded` executa `Organize()` + `DiscoverGames()` em `Task.Run`. O construtor já mostra a biblioteca salva; depois da busca, `RefreshState()` atualiza as listas.
+  - A medição de armazenamento das Configurações roda em segundo plano. O texto mostra "Measuring storage…", e o resultado volta pelo `Dispatcher` do diálogo. Só a medição mais recente é exibida, e nada é escrito depois que o diálogo fecha.
+- **Achado no teste**: a primeira versão usava `await`. Nos testes, o diálogo é aberto sem contexto de sincronização do WPF, então a continuação rodou numa thread do pool e lançou "The calling thread cannot access this object". O resultado passou a ser entregue com `Dispatcher.BeginInvoke`.
+- **Evidências**: build isolado com `200` `--self-test` e `197` `--ui-test`, incluindo "Application settings fit without scrolling".
+- **Limitações**: o ganho real não foi medido aqui, para não abrir o app contra o perfil real. As próximas execuções registram `ui/stall`, `startup/library-scan` e `perf/measure-storage` no diário, e o relatório mostra o antes e o depois. A construção da janela (cerca de 900 ms) continua síncrona.
