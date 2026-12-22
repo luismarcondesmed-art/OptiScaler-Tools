@@ -333,6 +333,21 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
 - **Evidências**: build isolado com `200` `--self-test` e `197` `--ui-test`, incluindo "Application settings fit without scrolling".
 - **Limitações**: o ganho real não foi medido aqui, para não abrir o app contra o perfil real. As próximas execuções registram `ui/stall`, `startup/library-scan` e `perf/measure-storage` no diário, e o relatório mostra o antes e o depois. A construção da janela (cerca de 900 ms) continua síncrona.
 
+## 21/12/2026 — suporte ao larp-more-better (LMB)
+- **Pedido**: usar o OptiScaler com o LMB; a conversão DLSS → FSR gerava artefatos fortes.
+- **Diagnóstico (logs reais e código do LMB v0.8.1)**:
+  - Com `Dxgi=auto` numa RX 9070 XT, o LMB registrou `adapter=NVIDIA GeForce RTX 4090 vendor=0x10de`. Ele usa o fabricante para gerar shaders (`set_host_nvidia`/`set_host_amd`), barreiras e ray tracing, então rodava os caminhos NVIDIA numa placa AMD.
+  - No caminho DLSS, o LMB não envia por padrão as máscaras *reactive*/*transparency*. No caminho FSR, envia, e o OptiScaler intercepta esse caminho (`EnableFfxInputs`).
+  - Sem spoofing, o LMB bloqueia DLSS em AMD/Intel; a entrada correta é FSR.
+  - O LMB só desliga a otimização `W6-MESH-F16-INTRINSIC-SRAM` quando detecta AMD; o próprio código diz que isso corrige normais zeradas e veículos pretos em RDNA2/3/4, e a issue 167 do LMB relata o mesmo numa RX 9070 XT. O spoofing impedia essa correção e outros contornos de travamento só para AMD.
+  - A consulta de versão que o LMB faz no contexto FSR é respondida pelo OptiScaler sem usar o contexto simulado.
+- **Mudança**: `LarpMoreBetter.cs` reconhece `larp.exe`/`larp-znver5.exe` pela estrutura de pastas, desliga spoofing e fakenvapi e oferece o DLSS Enabler como DLSS FG (`nvngxfg`/`auto`/`Arturs`). Atualizações só trocam valores automáticos. `lmb.toml` é apenas lido.
+- **Evidências**: build isolado com `211` verificações `--self-test` (10 do LMB) e `197` `--ui-test`.
+- **Confirmação do usuário**: imagem com artefatos em DLSS com spoofing (OptiScaler) e normal em FSR nativo sem OptiScaler, na mesma RX 9070 XT.
+- **DLSS FG sem spoofing**: o caminho NGX nativo do LMB não checa o fabricante, mas o filtro de configuração recusa `dlss_ngx` em AMD. Os overrides `LARP_FG_BACKEND=fsr` + `LARP_FRAME_GENERATOR=dlss` passam por ele (visto no código).
+- **Análise da sessão de 88 min (18:21–19:49, FSR FG)**: o FG da FSR ficou ativo em 3578 de 5183 registros, com pausas sem entradas do jogo, e não houve queda de GPU. O menu do OptiScaler regravou o INI e trocou `SpoofHAGS`, `Registry` e `User32` de `false` para `auto`; `SpoofHAGS=auto` liga com `FGInput=nvngxfg`. O update do app já restaura `false`, agora com teste. Essa sessão terminou antes de o DLSS FG ser configurado, então não o valida.
+- **Limitações**: o usuário confirmou imagem normal com o OptiScaler no perfil sem spoofing e FSR FG; o FG do DLSS Enabler ainda não foi testado no jogo. A interceptação do FSR do LMB pelo OptiScaler foi verificada só no código. GPUs NVIDIA não foram testadas. O LMB também derruba a GPU (`0x887A0006`) em FSR nativo sem OptiScaler, problema aberto do LMB em placas AMD que este perfil não corrige.
+
 ## 22/12/2026 — modernização global da interface
 - **Pedido**: a interface ficou para trás conforme novas funções entraram; corrigir globalmente segundo o Harbor, usar interfaces modernas como a do AMDNR de base, adicionar animações e interações e melhorar o uso de tela.
 - **Referência**: AMDNR (Adaptive Motion & Depth Neural Renderer, `github.com/3zwr1/AMD-NR---OptiScaler`) e seu launcher, vistos em imagens reais. Aproveitado: seções em colunas, cartões de opção, estado detectado antes de agir e barra de ação. Não copiado, por conflito com o Harbor: acento vermelho, gradientes, glow e barra colorida de seleção.

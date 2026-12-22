@@ -209,6 +209,7 @@ internal static partial class Program
             if (!pathTracing) StageLocalSources(staging);
             if(proxy=="asi")File.Copy(Path.Combine(SourceRoot,"asi_loader","asiloader.dll"),Path.Combine(staging,"version.dll"));
             if(preserveIni)PreserveGameSettings(game,staging,executable);
+            bool larp=IsLarpMoreBetter(executable);if(larp)ApplyLarpMoreBetterProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni);
             string patcher=await AddPatcher(executable,staging,patcherMode);
             var manifest=new GameManifest {executable=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,patcherMode=patcherMode,pathTracing=pathTracing,updatedUtc=DateTime.UtcNow.ToString("o"),backup=backup,files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)};
             foreach(string file in SafeFiles(staging))manifest.files[file.Substring(staging.Length+1)]=Hash(file);
@@ -228,6 +229,7 @@ internal static partial class Program
             }
             WriteEvent("INFO","GAME_SUCCESS","Installation completed and files verified. Proxy: "+name+"; OptiPatcher: "+patcher,new{game=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,backup=backup});
             try{RegisterGame(manifest);}catch(Exception e){WriteEvent("WARN","W_GAME_LIBRARY","Installation succeeded, but the installed-games list could not be saved. Use Import installed to retry.",new{code=ErrorCode(e),error=DescribeException(e)});}
+            if(larp)WarnLarpMoreBetterSettings(executable);
             Log("The game was not launched; runtime compatibility has not been verified.");
         } finally {DeleteScratch(work);}
     }

@@ -24,6 +24,7 @@ description: >-
   3. `winmm` (`winmm.dll`)
   - `Owned()` verifica se uma DLL existente pertence a uma instalação anterior gerenciada (hash no `OptiScaler-Tools.install.json` ou `OriginalFilename == "OptiScaler.dll"`). Arquivos de outros mods nunca são sobrescritos; se nenhum modo estiver livre, aborta com `E_PROXY_CONFLICT` (exit `51`).
 - **OptiPatcher**: Em modo `auto`, lê as regras positivas (`CHECK_UE(...)` e `exeName == ...`, ignorando comentários/macros) do `dllmain.cpp` oficial para executáveis na pasta do jogo. Quando suportado, instala `OptiScaler/plugins/OptiPatcher.asi` e define `[Plugins] LoadAsiPlugins=true`. Se offline, mantém patcher local válido com aviso.
+- **larp-more-better (`LarpMoreBetter.cs`)**: reconhecido por `larp.exe`/`larp-znver5.exe` + `larp-launcher.exe` ou `lmb.toml` na pasta acima. Spoofing e fakenvapi ficam `false` (o LMB gera shaders pelo fabricante da GPU) e a entrada é FSR. Com `dlss-enabler-headless.dll` no pacote, o FG fica `nvngxfg`/`auto`/`Arturs`. Em updates, só valores automáticos mudam; `lmb.toml` nunca é gravado. O menu do OptiScaler salva `SpoofHAGS=false` como `auto`, que liga com `nvngxfg`; o update restaura `false`.
 - **Backups deduplicados e Rollback**:
   - Arquivos cujo SHA-256 já coincide com o destino não são regravados nem duplicados no backup.
   - Originais `< 64 KiB` ficam diretamente na pasta da transação; originais `>= 64 KiB` são comprimidos com gzip uma única vez em `%APPDATA%/optiscaler_tool/.backups/.objects/<sha256>.gz` e referenciados em `compressedOriginals` no `transaction.json`.

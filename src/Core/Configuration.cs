@@ -148,7 +148,7 @@ internal static partial class Program
         }
     }
     static void ApplySpoofing(IniDocument ini,string mode) {
-        foreach(string key in new[]{"StreamlineSpoofing","Dxgi","Vulkan","VulkanExtensionSpoofing","Registry","User32","SpoofHAGS"})
+        foreach(string key in SpoofingKeys)
             ini.Set("Spoofing",key,mode=="auto"?"auto":mode=="full"?"true":mode=="streamline" && key=="StreamlineSpoofing"?"true":mode=="streamline" && key=="SpoofHAGS"?"auto":"false");
         ini.Set("fakenvapi","UseFakenvapi",mode=="full"?"true":mode=="off"?"false":"auto");
     }

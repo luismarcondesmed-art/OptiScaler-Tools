@@ -130,6 +130,25 @@ The helper does not start the game. On the Install page the default package is *
 
 Install, Update, Change proxy, OptiPatcher refresh, and Uninstall check whether any program is running from the game folder before touching files. If one is, the operation stops with `E_GAME_RUNNING` / exit code 50 and nothing is changed; close the game and try again.
 
+### larp-more-better
+
+Select `bin\larp.exe` in the larp-more-better folder; the installation also covers `larp-znver5.exe`. The app recognizes this layout and applies its own profile:
+
+- GPU spoofing and fakenvapi are turned off. larp-more-better generates shaders for the GPU vendor it detects, so automatic spoofing on AMD or Intel makes it run its NVIDIA paths on the wrong GPU.
+- DLSS Enabler is offered as the DLSS frame-generation provider (`FGInput=nvngxfg`, `FGNvngxReplacement=Arturs`) when its DLL is in the package. It is used only if larp-more-better asks for DLSS frame generation.
+
+On AMD or Intel, close the game and select **FSR** as the upscaler and as the frame-generation backend in `larp-launcher.exe` or the F10 menu. DLSS is unavailable there without spoofing. The app never edits `lmb.toml`; it logs `W_LMB_DLSS` while DLSS is still selected. Updates correct automatic values from older installations and keep explicit choices, with `W_LMB_SPOOFING` when DXGI spoofing was enabled by hand.
+
+To use DLSS Enabler frame generation on AMD or Intel, keep FSR selected and add these lines to `lmb.toml` with the game and launcher closed. Selecting DLSS in the launcher does not work, because it accepts only NVIDIA RTX GPUs. This setup is experimental.
+
+```toml
+[overrides]
+LARP_FG_BACKEND = "fsr"
+LARP_FRAME_GENERATOR = "dlss"
+```
+
+Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiScaler turns on for this frame-generation input. Update the installation, or set `SpoofHAGS=false`, to turn it off again.
+
 ## Installed games and Update all
 
 **Installed games** in the sidebar maintains a persistent list of installations managed by this app. Successful installs are added automatically, with the executable path, OptiScaler and Streamline versions, loader, OptiPatcher preference, last update time, and per-game result code. Installations from earlier versions are recovered from successful session logs and the configured game when their installation manifests are still available. **Import installed** adds another existing installation by selecting its game executable and verifying its OptiScaler Tools manifest.
