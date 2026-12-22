@@ -41,8 +41,6 @@ internal static partial class Program
         [System.Web.Script.Serialization.ScriptIgnore]
         public string PrimaryLabel {get{string action=PrimaryAction;return action=="locate"?"Locate":action=="repair"?"Repair":action=="update"?"Update":"Configure";}}
         [System.Web.Script.Serialization.ScriptIgnore]
-        public string PrimaryGlyph {get{string action=PrimaryAction;return action=="locate"?"":action=="repair"?"":action=="update"?"":"";}}
-        [System.Web.Script.Serialization.ScriptIgnore]
         public bool NeedsAttention {get{return GameIssueKind(this)!=null;}}
     }
 

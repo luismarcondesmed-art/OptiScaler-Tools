@@ -57,7 +57,7 @@ internal static partial class Program {
             if(!ConfirmAction("Update OptiScaler Tools to "+info.Version+"?",
                 "OptiScaler-Tools.exe is downloaded from GitHub release "+info.Tag+", checked against its SHA-256 and version, and the app restarts. Settings, games, packages and backups are kept. The current version stays as OptiScaler-Tools.exe.old until the next start."+(notes==null?"":"\n\n"+notes),
                 "Update and restart"))return;
-            busy=true;foreach(var control in actions)control.IsEnabled=false;progress.Visibility=Visibility.Visible;
+            busy=true;foreach(var control in actions)control.IsEnabled=false;ShowProgress(true);
             string installed=null;Exception failure=null;
             try{
                 SetStatus("Downloading OptiScaler Tools "+info.Version+"…",null);
@@ -67,7 +67,7 @@ internal static partial class Program {
                 installed=await Task.Run(()=>ApplyAppUpdate(info,target));
                 EndSession(true,null);
             }catch(Exception e){failure=e;try{EndSession(false,e);}catch{}}
-            finally{busy=false;progress.Visibility=Visibility.Collapsed;foreach(var control in actions)control.IsEnabled=true;}
+            finally{busy=false;ShowProgress(false);foreach(var control in actions)control.IsEnabled=true;}
             if(failure!=null){
                 SetStatus(ErrorCode(failure)+" · "+DescribeException(failure),"error");
                 ShowNotice("The update was not installed",DescribeException(failure)+"\n\nThe current version was kept.","error","Code: "+ErrorCode(failure)+"\nLogs: "+LogsRoot,true);

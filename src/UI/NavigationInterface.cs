@@ -185,6 +185,7 @@ internal static partial class Program
         {
             sidebarOverride = !sidebarCollapsed;
             ApplySidebarMode();
+            if (!sidebarCollapsed) foreach (var label in sidebarLabels.Concat(sidebarHeadings).Concat(new[] { sidebarBrand, sidebarSettingsLabel })) Motion.Fade(label, Motion.Normal);
         }
 
         void ApplySidebarMode()
@@ -288,7 +289,7 @@ internal static partial class Program
                 Check(FitsClient(update)&&FitsClient(releaseNotes)&&FitsClient(activity),
                       "Package actions, notes and activity fit together at the minimum window size");
                 SelectPage(1);UpdateLayout();PumpDispatcher();
-                Check(FitsClient(packages)&&FitsClient(proxies)&&FitsClient(install),
+                Check(FitsClient(packages)&&FitsClient(proxyOptions)&&FitsClient(install),
                       "The installer presents package, proxy and primary action without page scrolling");
                 SelectPage(2);quickView.IsChecked=true;UpdateLayout();PumpDispatcher();
                 Check(quickPane.ScrollableHeight<1&&FitsClient(saveIni)&&FitsClient(iniSubject),
@@ -312,7 +313,7 @@ internal static partial class Program
                 {
                     harborPreference = theme;
                     ApplyHarborTheme();
-                    foreach (var size in new[] { new Size(1920,1080), new Size(1440,900), new Size(1024,768) })
+                    foreach (var size in new[] { new Size(3440,1440), new Size(1920,1080), new Size(1440,900), new Size(1024,768) })
                     {
                         Width = size.Width;Height = size.Height;
                         foreach (int page in new[] { 4, 0, 1, 2, 3 })

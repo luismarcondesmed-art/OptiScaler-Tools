@@ -6,8 +6,8 @@ using System.Windows.Input;
 internal static partial class Program {
     sealed partial class MainWindow {
         void ConfigureKeyboard(){
-            PreviewKeyDown+=HandleKeyboard;
-            status.ToolTip="Tab / Shift+Tab: move focus · Enter / Space: activate · Ctrl+F: search · Ctrl+S: save INI · Alt+1–5: pages · Ctrl+B: navigation pane · Esc: back · F1: shortcuts";
+            PreviewKeyDown+=HandleKeyboard;PreviewTextInput+=(s,e)=>{if(e.Text=="/"&&!busy&&!(Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase)&&!(Keyboard.FocusedElement is PasswordBox)&&FocusPageSearch())e.Handled=true;};
+            status.ToolTip="Tab / Shift+Tab: move focus · Enter / Space: activate · / or Ctrl+F: search · Ctrl+S: save INI · Alt+1–5: pages · Ctrl+B: navigation pane · Esc: back · F1: shortcuts";
             gameList.KeyDown+=(s,e)=>{
                 if(e.Key==Key.Enter&&!busy&&e.OriginalSource is ListBoxItem&&gameList.SelectedItem!=null){
                     e.Handled=true;OpenGameAction(SelectedGame(),"update");
@@ -19,7 +19,7 @@ internal static partial class Program {
             ModifierKeys modifiers=Keyboard.Modifiers;
             if(key==Key.F1){
                 e.Handled=true;
-                ShowNotice("Keyboard shortcuts","Tab / Shift+Tab — Move between controls\nArrow keys — Select games and options\nEnter / Space — Activate the focused button\nEnter in SteamGridDB search — Search games\nCtrl+F — Focus the current page's search\nCtrl+S — Save INI changes in the editor\nAlt+1 — Library\nAlt+2 — Components (packages)\nAlt+3 — Install\nAlt+4 — Configuration\nAlt+5 — Activity logs\nEsc — Return from a game action\nCtrl+B — Expand or collapse navigation\nAlt+F4 — Close the application");return;
+                ShowNotice("Keyboard shortcuts","Tab / Shift+Tab — Move between controls\nArrow keys — Select games and options\nEnter / Space — Activate the focused button\nEnter in SteamGridDB search — Search games\n/ or Ctrl+F — Focus the current page's search\nEsc in a search — Clear it\nCtrl+S — Save INI changes in the editor\nAlt+1 — Library\nAlt+2 — Components (packages)\nAlt+3 — Install\nAlt+4 — Configuration\nAlt+5 — Activity logs\nEsc — Return from a game action\nCtrl+B — Expand or collapse navigation\nAlt+F4 — Close the application");return;
             }
             if(modifiers==ModifierKeys.Control&&key==Key.B){
                 e.Handled=true;ToggleSidebar();return;
@@ -32,17 +32,26 @@ internal static partial class Program {
                 e.Handled=true;if(saveIni.IsEnabled)saveIni.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));return;
             }
             if(modifiers==ModifierKeys.Control&&key==Key.F){
-                TextBox target=null;
-                if(pageIndex==4&&gameAction==null)target=gameSearch;
-                else if(pageIndex==2){fullView.IsChecked=true;target=iniSearch;}
-                else if(pageIndex==3)target=search;
-                if(target!=null){e.Handled=true;target.Focus();target.SelectAll();}return;
+                if(FocusPageSearch())e.Handled=true;return;
+            }
+            if(key==Key.Escape&&modifiers==ModifierKeys.None){
+                var box=Keyboard.FocusedElement as TextBox;
+                if(box!=null&&(box==gameSearch||box==iniSearch||box==search)&&box.Text.Length>0){e.Handled=true;box.Clear();return;}
             }
             if(key==Key.Escape&&modifiers==ModifierKeys.None&&pageIndex==4&&gameAction!=null){
                 var combo=Keyboard.FocusedElement as ComboBox;
                 if(combo!=null&&combo.IsDropDownOpen)return;
                 e.Handled=true;ShowGameLibrary();gameList.Focus();
             }
+        }
+        // The one search field of the current page, shared by "/" and Ctrl+F.
+        bool FocusPageSearch(){
+            TextBox target=null;
+            if(pageIndex==4&&gameAction==null)target=gameSearch;
+            else if(pageIndex==2){fullView.IsChecked=true;target=iniSearch;}
+            else if(pageIndex==3)target=search;
+            if(target==null)return false;
+            UpdateLayout();target.Focus();target.SelectAll();return true;
         }
     }
 }

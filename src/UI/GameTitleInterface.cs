@@ -13,7 +13,7 @@ internal static partial class Program {
             await titleLookupGate.WaitAsync();try{await Task.Run(()=>ResolveGameTitleOnline(game));if(!Dispatcher.HasShutdownStarted&&!busy)RefreshGames();}catch(Exception e){if(!Dispatcher.HasShutdownStarted)Append("Game identification: "+DescribeException(e));}finally{titleLookupGate.Release();}
         }
         void OpenGameIdentity(InstalledGame game){
-            if(busy)return;OpenGameAction(game,"more");foreach(var control in gameActions)actions.Remove(control);gameActions.Clear();if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;gameWorkflow.Children.Clear();gameAction="identity";
+            if(busy)return;OpenGameAction(game,"more");foreach(var control in gameActions)actions.Remove(control);gameActions.Clear();if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;gameWorkflow.Children.Clear();gameAction="identity";gameWorkflow.Width=FormWidth;gameWorkflow.HorizontalAlignment=HorizontalAlignment.Left;UpdateContentBackdrop();
             var back=WorkflowButton("Back to games",ShowGameLibrary,"Quiet");back.HorizontalAlignment=HorizontalAlignment.Left;gameWorkflow.Children.Add(back);
             gameWorkflow.Children.Add(Text("Game name and identification",25));gameWorkflow.Children.Add(Text("Steam installation data and SteamGridDB identify the title. An explicit name always takes priority.",13,"#B4B4B4"));
             var name=new TextBox{Text=game.Name,Margin=new Thickness(0,18,0,12)};System.Windows.Automation.AutomationProperties.SetName(name,"Game title");gameWorkflow.Children.Add(name);

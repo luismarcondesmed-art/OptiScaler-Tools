@@ -26,7 +26,7 @@ internal static partial class Program {
             }finally{artworkLoading.Remove(game.Executable);}
         }
         void OpenArtworkSettings(InstalledGame game){
-            if(busy)return;OpenGameAction(game,"more");foreach(var control in gameActions)actions.Remove(control);gameActions.Clear();if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;gameWorkflow.Children.Clear();gameAction="artwork";
+            if(busy)return;OpenGameAction(game,"more");foreach(var control in gameActions)actions.Remove(control);gameActions.Clear();if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;gameWorkflow.Children.Clear();gameAction="artwork";gameWorkflow.Width=FormWidth;gameWorkflow.HorizontalAlignment=HorizontalAlignment.Left;UpdateContentBackdrop();
             var back=WorkflowButton("Back to games",ShowGameLibrary,"Quiet");back.HorizontalAlignment=HorizontalAlignment.Left;gameWorkflow.Children.Add(back);
             var title=Text("SteamGridDB artwork",25);title.Margin=new Thickness(0,14,0,12);gameWorkflow.Children.Add(title);gameWorkflow.Children.Add(Text(game.Name,18));
             var help=Text("The background is downloaded once and reused offline. Steam installations are matched by App ID; for other games, search and select the correct title.",13,"#B4B4B4");help.Margin=new Thickness(0,14,0,20);gameWorkflow.Children.Add(help);

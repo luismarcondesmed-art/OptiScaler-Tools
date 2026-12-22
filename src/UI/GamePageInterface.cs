@@ -26,8 +26,9 @@ internal static partial class Program
 
         void GameCardAction(object sender,RoutedEventArgs e)
         {
+            // Raised by the buttons inside the list's cards; scroll bar buttons are not Button.
+            var button=e.OriginalSource as Button;var game=button==null?null:button.DataContext as InstalledGame;if(game==null)return;
             e.Handled=true;if(busy)return;
-            var button=sender as Button;var game=button==null?null:button.DataContext as InstalledGame;if(game==null)return;
             string action=Convert.ToString(button.Tag);
             if(action=="locate"){gameList.SelectedItem=game;LocateMissingGame(game);return;}
             if(action=="update"){gameList.SelectedItem=game;RunCardUpdate();return;}
@@ -43,7 +44,7 @@ internal static partial class Program
         void ShowGameLibrary()
         {
             if(busy||!ConfirmLeaveGameSettings())return;
-            gameAction=null;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);UpdateContentBackdrop();TrackPage();
+            gameAction=null;libraryHeading.Visibility=Visibility.Visible;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);UpdateContentBackdrop();TrackPage();
         }
 
         // Unsaved per-game settings are offered for saving before leaving the Configuration tab.
@@ -71,16 +72,18 @@ internal static partial class Program
             if(managedPackage.Parent is Panel)((Panel)managedPackage.Parent).Children.Remove(managedPackage);
             if(managedProxy.Parent is Panel)((Panel)managedProxy.Parent).Children.Remove(managedProxy);
             if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;
-            gameWorkflow.Children.Clear();
-            SelectPage(4);gameAction=action;libraryHome.Visibility=Visibility.Collapsed;gameViews.Children[1].Visibility=Visibility.Visible;TrackPage();
+            gameWorkflow.Children.Clear();gameWorkflow.Width=double.NaN;gameWorkflow.HorizontalAlignment=HorizontalAlignment.Stretch;
+            bool opening=gameAction==null;SelectPage(4);gameAction=action;
+            // The game's own header with Back replaces the page title.
+            libraryHeading.Visibility=Visibility.Collapsed;libraryHome.Visibility=Visibility.Collapsed;gameViews.Children[1].Visibility=Visibility.Visible;TrackPage();
             string tab=GameTabFor(action);
 
             var heading=new DockPanel{Margin=new Thickness(0,0,0,12)};
             var back=IconCommand("Back to games","",ShowGameLibrary);gameActions.Add(back);heading.Children.Add(back);
             var titles=Column();titles.VerticalAlignment=VerticalAlignment.Center;
             bool withArt=GameArtworkFile(game)!=null;
-            titles.Children.Add(StrongText(game.Name,withArt?30:18));
-            var state=MutedText(game.Status,13);AutomationProperties.SetName(state,"Game status: "+game.Status);titles.Children.Add(state);
+            titles.Children.Add(StrongText(game.Name,withArt?30:24));
+            titles.Children.Add(StatusLine(game,"",withArt));
             heading.Children.Add(titles);
             if(withArt){
                 // No framed banner: the page header leaves room for the window backdrop's art, and the name sits where it fades.
@@ -113,6 +116,10 @@ internal static partial class Program
             else if(tab=="installation")BuildGameInstallation(game,action);
             else BuildGameMore(game);
             RefreshGameSelection();
+            // Place the header now; waiting for the queued pass would show it jumping when tabs change.
+            UpdateLayout();PlaceOverArtwork();
+            if(opening){Motion.Fade(heading,Motion.Normal);Motion.Fade(strip,Motion.Normal);}
+            Motion.EnterAll(gameWorkflow.Children.OfType<UIElement>().Skip(2).SelectMany(x=>x is HarborColumns?((Panel)x).Children.OfType<UIElement>():new[]{x}));
         }
 
         async Task RunGameOperation(InstalledGame game,string action,bool bypass)
@@ -132,7 +139,7 @@ internal static partial class Program
             body=Column();
             var heading=SectionHeading(title,glyph);heading.Margin=new Thickness(0,0,0,4);body.Children.Add(heading);
             if(description!=null){var text=MutedText(description);text.Margin=new Thickness(0,0,0,10);body.Children.Add(text);}
-            var card=Card(body,new Thickness(14));card.Margin=new Thickness(0,0,0,12);
+            var card=Card(body,new Thickness(16));card.Margin=new Thickness(0,0,0,12);
             return card;
         }
 
@@ -140,7 +147,7 @@ internal static partial class Program
         {
             string issue=GameIssueKind(game);
             if(issue!=null)gameWorkflow.Children.Add(GameIssueBanner(game,issue));
-            gameWorkflow.Children.Add(GameSetupSummary(game));
+            var columns=Columns(440,2,GameSetupSummary(game));gameWorkflow.Children.Add(columns);
             if(issue=="missing-exe")return;
             StackPanel body;
             var section=GameSection("Update OptiScaler","",game.UpdateAvailable?"A newer official nightly is available: "+LatestKnownNightly()+". Updating keeps this game's INI, loader and OptiPatcher preference.":"Install the selected package. This game's INI, loader and OptiPatcher preference are kept.",out body);
@@ -152,7 +159,7 @@ internal static partial class Program
             run.HorizontalAlignment=HorizontalAlignment.Left;run.Margin=new Thickness(0,10,0,0);
             run.ToolTip="Install the selected package and keep this game's INI, loader and OptiPatcher preference.";
             body.Children.Add(run);
-            gameWorkflow.Children.Add(section);
+            section.Margin=new Thickness(0);columns.Children.Add(section);
         }
 
         // A detected problem with its fix, so recovery does not depend on knowing which checkbox to tick.
@@ -200,8 +207,8 @@ internal static partial class Program
             var heading=SectionHeading(title,"");heading.Margin=new Thickness(0,0,0,4);body.Children.Add(heading);
             body.Children.Add(MutedText(detail));
             body.Children.Add(tools);
-            var card=Card(body,new Thickness(14));card.Margin=new Thickness(0,0,0,12);
-            card.SetResourceReference(Border.BorderBrushProperty,"TextPrimary");
+            var card=Card(body,new Thickness(16));card.Margin=new Thickness(0,0,0,12);
+            card.SetResourceReference(Border.BorderBrushProperty,"Warning");
             AutomationProperties.SetName(card,"Suggested fix: "+title);
             return card;
         }
@@ -213,29 +220,29 @@ internal static partial class Program
 
             StackPanel body;
             var load=GameSection("Load method","","Currently "+ProxyLabel(manifest==null?game.Proxy:manifest.proxy)+". Only files that still match the previous managed installation are removed when it changes.",out body);
-            managedProxy.Width=280;managedProxy.HorizontalAlignment=HorizontalAlignment.Left;managedProxy.Margin=new Thickness(0,0,0,8);
+            managedProxy.MinWidth=280;managedProxy.HorizontalAlignment=HorizontalAlignment.Left;managedProxy.Margin=new Thickness(0,0,0,8);
             UseCompactCombo(managedProxy,"Load method");
             body.Children.Add(managedProxy);gameActions.Add(managedProxy);Watch(managedProxy);
             var repairLoader=new CheckBox{Content="Repair loader from package if modified or missing",Margin=new Thickness(0,0,0,8),ToolTip="Bypass E_PROXY_CHANGED by sourcing the loader from the prepared package."};
             AutomationProperties.SetName(repairLoader,"Repair loader bypass");body.Children.Add(repairLoader);gameActions.Add(repairLoader);Watch(repairLoader);
             body.Children.Add(WorkflowButton("Apply load method",async()=>{string from=ProxyLabel(manifest==null?game.Proxy:manifest.proxy),to=ProxyLabel(Selected(managedProxy));if(!ConfirmAction("Change load method?",game.Name+" will load OptiScaler through "+to+" instead of "+from+". Files that still match the managed installation are replaced and the originals are backed up. Close the game first.","Change load method"))return;await RunGameOperation(game,"proxy",repairLoader.IsChecked==true);}));
-            gameWorkflow.Children.Add(load);
+            
 
             var patcher=GameSection("OptiPatcher","","Status: "+(manifest==null||string.IsNullOrWhiteSpace(manifest.patcher)?"Not recorded":manifest.patcher)+". Checks the official supported-games list for this executable and installs or updates the plugin when supported.",out body);
             body.Children.Add(WorkflowButton("Check and update",async()=>await RunGameOperation(game,"patcher",false)));
-            gameWorkflow.Children.Add(patcher);
+            
 
             var reinstall=GameSection("Reinstall OptiScaler","","Copies the package files again and restores missing ones. This game's INI values, loader and OptiPatcher preference are kept.",out body);
             body.Children.Add(WorkflowButton("Reinstall",async()=>{if(!ConfirmAction("Reinstall OptiScaler?","The package files are copied into "+game.Name+" again and missing ones are restored. The INI values, loader and OptiPatcher preference are kept, and replaced files are backed up. Close the game first.","Reinstall"))return;await RunGameOperation(game,"update",true);}));
-            gameWorkflow.Children.Add(reinstall);
+            
 
             var remove=GameSection("Remove OptiScaler","","Restores pre-install originals when available. Modified DLLs and unrelated mods are kept, and the INI is backed up.",out body);
             var force=new CheckBox{Content="Force remove modified managed files (backed up first)",Margin=new Thickness(0,0,0,8),ToolTip="Bypass W_UNINSTALL_MODIFIED by backing up and removing modified managed files."};
             AutomationProperties.SetName(force,"Force remove modified files bypass");body.Children.Add(force);gameActions.Add(force);Watch(force);
             body.Children.Add(WorkflowButton("Remove OptiScaler",async()=>await RunGameOperation(game,"uninstall",force.IsChecked==true)));
-            gameWorkflow.Children.Add(remove);
-            foreach(var card in gameWorkflow.Children.OfType<Border>())
-                if(card.Child is StackPanel)foreach(var button in ((StackPanel)card.Child).Children.OfType<Button>())button.HorizontalAlignment=HorizontalAlignment.Left;
+            foreach(var card in new[]{load,patcher,reinstall,remove})
+                foreach(var button in ((StackPanel)card.Child).Children.OfType<Button>()){button.HorizontalAlignment=HorizontalAlignment.Left;button.Margin=new Thickness(0);}
+            gameWorkflow.Children.Add(Columns(420,4,load,patcher,reinstall,remove));
         }
 
         void ForgetGameEntry(InstalledGame game,bool confirmed)
@@ -251,7 +258,7 @@ internal static partial class Program
 
         void BuildGameMore(InstalledGame game)
         {
-            var groups=new UniformGrid{Columns=2};
+            var groups=new UniformGrid{Columns=2,HorizontalAlignment=HorizontalAlignment.Left,MinWidth=760};
             groups.Children.Add(ManagementGroup("Appearance","",
                 WorkflowButton("Background",()=>OpenArtworkGallery(game,false),"Quiet"),
                 WorkflowButton("Game icon",()=>OpenArtworkGallery(game,true),"Quiet"),

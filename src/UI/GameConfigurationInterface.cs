@@ -66,30 +66,52 @@ internal static partial class Program
             var manifest=ReadGameManifest(game.Folder);
             var column=Column();
             var heading=SectionHeading("Current setup","");heading.Margin=new Thickness(0,0,0,10);column.Children.Add(heading);
-            var facts=new UniformGrid{Columns=3};
-            Action<string,string> fact=(label,value)=>{
-                var cell=Column();cell.Margin=new Thickness(0,0,16,10);
-                cell.Children.Add(MutedText(label,12.5));
-                var shown=StrongText(value);AutomationProperties.SetName(shown,label+": "+value);cell.Children.Add(shown);
-                facts.Children.Add(cell);
-            };
-            fact("Status",game.Status);
-            fact("OptiScaler",manifest==null?game.OptiScaler??"Unknown":manifest.optiscaler??"Unknown");
-            fact("Streamline",manifest==null||string.IsNullOrWhiteSpace(manifest.streamline)?"Not recorded":manifest.streamline);
-            fact("Load method",ProxyLabel(manifest==null?game.Proxy:manifest.proxy));
-            fact("OptiPatcher",manifest==null||string.IsNullOrWhiteSpace(manifest.patcher)?"Not recorded":manifest.patcher);
-            DateTime updated;
-            fact("Updated",string.IsNullOrWhiteSpace(game.UpdatedUtc)?"Not recorded":
-                DateTime.TryParse(game.UpdatedUtc,System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.RoundtripKind,out updated)?updated.ToLocalTime().ToString("yyyy-MM-dd HH:mm",System.Globalization.CultureInfo.InvariantCulture):game.UpdatedUtc);
-            column.Children.Add(facts);
-            var path=MutedText(game.Executable,12.5);path.TextTrimming=TextTrimming.CharacterEllipsis;path.TextWrapping=TextWrapping.NoWrap;path.ToolTip=game.Executable;column.Children.Add(path);
-            var links=new WrapPanel{Margin=new Thickness(0,10,0,0)};
+            column.Children.Add(Facts(170,GameFacts(game,manifest)));
+            var path=MutedText(game.Executable,12.5);path.Margin=new Thickness(0,14,0,0);path.TextTrimming=TextTrimming.CharacterEllipsis;path.TextWrapping=TextWrapping.NoWrap;path.ToolTip=game.Executable;column.Children.Add(path);
+            var links=new WrapPanel{Margin=new Thickness(-8,10,0,-4)};
             links.Children.Add(WorkflowButton("Change load method",()=>OpenGameAction(game,"proxy"),"Quiet"));
             links.Children.Add(WorkflowButton("Check OptiPatcher",()=>OpenGameAction(game,"patcher"),"Quiet"));
             links.Children.Add(WorkflowButton("Open folder",()=>Shell(game.Folder),"Quiet"));
+            foreach(Button link in links.Children){link.Padding=new Thickness(8,6,8,6);link.Margin=new Thickness(0,0,8,4);}
             column.Children.Add(links);
-            var card=Card(column,new Thickness(14));card.Margin=new Thickness(0,0,0,12);
-            return card;
+            return Card(column,new Thickness(16));
+        }
+
+        static List<KeyValuePair<string,string>> GameFacts(InstalledGame game,GameManifest manifest)
+        {
+            DateTime updated;var invariant=System.Globalization.CultureInfo.InvariantCulture;
+            string when=string.IsNullOrWhiteSpace(game.UpdatedUtc)?"Not recorded":
+                DateTime.TryParse(game.UpdatedUtc,invariant,System.Globalization.DateTimeStyles.RoundtripKind,out updated)?updated.ToLocalTime().ToString("yyyy-MM-dd HH:mm",invariant):game.UpdatedUtc;
+            return new List<KeyValuePair<string,string>>{
+                new KeyValuePair<string,string>("Status",game.Status),
+                new KeyValuePair<string,string>("OptiScaler",manifest==null?game.OptiScaler??"Unknown":manifest.optiscaler??"Unknown"),
+                new KeyValuePair<string,string>("Streamline",manifest==null||string.IsNullOrWhiteSpace(manifest.streamline)?"Not recorded":manifest.streamline),
+                new KeyValuePair<string,string>("Load method",ProxyLabel(manifest==null?game.Proxy:manifest.proxy)),
+                new KeyValuePair<string,string>("OptiPatcher",manifest==null||string.IsNullOrWhiteSpace(manifest.patcher)?"Not recorded":manifest.patcher),
+                new KeyValuePair<string,string>("Updated",when)};
+        }
+
+        // The settings people check most, read from the game's own INI. Null when there is no readable file.
+        static List<KeyValuePair<string,string>> GameConfigurationFacts(InstalledGame game)
+        {
+            string path=Path.Combine(game.Folder,"OptiScaler.ini");
+            if(!File.Exists(path))return null;
+            try
+            {
+                var doc=new IniDocument(path);
+                var facts=new[]{new[]{"DirectX 12 upscaler","ini.dx12_upscaler"},new[]{"Frame generation","ini.fg_enabled"},new[]{"Frame generation output","ini.fg_output"},new[]{"DLSS preset","ini.dlss_preset"}}.Select(x=>{
+                    var field=ProfileFields.First(y=>y.ConfigKey==x[1]);string value=doc.Get(field.Section,field.Key);
+                    var option=field.Options.FirstOrDefault(y=>y.Value.Equals(value,StringComparison.OrdinalIgnoreCase));
+                    return new KeyValuePair<string,string>(x[0],option==null?value:option.Label);}).ToList();
+                facts.Add(new KeyValuePair<string,string>("GPU spoofing",SpoofingChoices().First(x=>x.Value==DetectSpoofing(doc)).Label));
+                return facts;
+            }
+            catch(IOException){return null;}catch(UnauthorizedAccessException){return null;}catch(AppError){return null;}
+        }
+
+        static Choice[] SpoofingChoices()
+        {
+            return new[]{new Choice("auto","Automatic"),new Choice("off","Disabled"),new Choice("streamline","Streamline only"),new Choice("full","Full spoofing"),new Choice("custom","Custom settings")};
         }
 
         // The game's own OptiScaler.ini, edited in place. Saving keeps comments and writes OptiScaler.ini.bak.
@@ -101,25 +123,34 @@ internal static partial class Program
             column.Children.Add(MutedText("Read from this game's OptiScaler.ini. Updates keep these values; saving keeps a backup as OptiScaler.ini.bak."));
             if(!File.Exists(gameIniPath))
             {
-                var missing=StrongText("OptiScaler.ini is missing in this game folder. Select Repair / reinstall above and update to restore it.");
+                var missing=StrongText("OptiScaler.ini is missing in this game folder. Open Overview and select Repair to restore it.");
                 missing.Margin=new Thickness(0,12,0,0);column.Children.Add(missing);
                 gameSave=null;gameRevert=null;gameSettingsStatus=null;gameSpoof=null;
-                var empty=Card(column,new Thickness(14));empty.Margin=new Thickness(0,12,0,0);return empty;
+                return Card(column,new Thickness(16));
             }
-            var groups=new UniformGrid{Columns=2,Margin=new Thickness(0,12,0,0)};
+            // Heading, state and actions stay together on top; each group below is one card.
+            gameSettingsStatus=MutedText("",13);gameSettingsStatus.VerticalAlignment=VerticalAlignment.Center;AutomationProperties.SetName(gameSettingsStatus,"Configuration status");
+            var tools=new WrapPanel{Margin=new Thickness(0,12,0,0)};
+            gameSave=MakeButton("Save configuration",()=>{if(busy)return;SaveGameSettings();},"Primary");gameSave.Margin=new Thickness(0,0,8,0);
+            gameRevert=MakeButton("Revert",()=>{if(busy)return;LoadGameSettings();gameSettingsStatus.Text="Changes discarded.";});gameRevert.Margin=new Thickness(0,0,8,0);
+            gameActions.Add(gameSave);gameActions.Add(gameRevert);
+            var all=WorkflowButton("All settings…",()=>OpenGameAction(game,"edit"),"Quiet");all.Margin=new Thickness(0,0,8,0);
+            tools.Children.Add(gameSave);tools.Children.Add(gameRevert);tools.Children.Add(all);tools.Children.Add(gameSettingsStatus);
+            column.Children.Add(tools);
+            var cards=Columns(380,4);
             foreach(var group in GameSettingGroups)
             {
-                var section=Column();section.Margin=new Thickness(0,0,20,12);
-                var title=StrongText(group[0],14);title.Margin=new Thickness(0,0,0,6);section.Children.Add(title);
+                var section=Column();
+                section.Children.Add(SectionHeading(group[0],group[0]=="Frame generation"?"\uE7F4":group[0]=="Upscalers"?"\uE740":"\uE950"));
+                var fields=new HarborColumns{MinColumn=170,MaxColumns=2,Margin=new Thickness(0,10,0,0)};section.Children.Add(fields);
                 foreach(string key in group.Skip(1))
                 {
-                    var row=new DockPanel{Margin=new Thickness(0,0,0,6)};
-                    var combo=new ComboBox();
+                    var combo=new ComboBox{Margin=new Thickness(0,4,0,0)};
                     string label;
                     if(key=="spoofing")
                     {
                         label="GPU spoofing";
-                        foreach(var option in new[]{new Choice("auto","Automatic"),new Choice("off","Disabled"),new Choice("streamline","Streamline only"),new Choice("full","Full spoofing"),new Choice("custom","Custom settings")})combo.Items.Add(option);
+                        foreach(var option in SpoofingChoices())combo.Items.Add(option);
                         gameSpoof=combo;
                     }
                     else
@@ -128,27 +159,17 @@ internal static partial class Program
                         foreach(var option in field.Options)combo.Items.Add(new Choice(option.Value,option.Label));
                         gameEditors[key]=combo;
                     }
-                    var caption=MutedText(label,13.5);caption.Width=170;caption.VerticalAlignment=VerticalAlignment.Center;caption.TextWrapping=TextWrapping.NoWrap;caption.TextTrimming=TextTrimming.CharacterEllipsis;caption.ToolTip=label;
-                    row.Children.Add(caption);
-                    UseCompactCombo(combo,label);combo.MinWidth=180;
+                    var cell=Column();var caption=StrongText(label,13);cell.Children.Add(caption);
+                    UseCompactCombo(combo,label);
                     string tracked=key;
                     combo.SelectionChanged+=(s,e)=>{if(gameSettingsLoading)return;gameDirty.Add(tracked);UpdateGameSettingsState();};
-                    gameActions.Add(combo);row.Children.Add(combo);section.Children.Add(row);
+                    gameActions.Add(combo);cell.Children.Add(combo);fields.Children.Add(cell);
                 }
-                groups.Children.Add(section);
+                var card=Card(section,new Thickness(16));card.Margin=new Thickness(0);cards.Children.Add(card);
             }
-            column.Children.Add(groups);
-            var tools=new WrapPanel{Margin=new Thickness(0,4,0,0)};
-            gameSave=MakeButton("Save configuration",()=>{if(busy)return;SaveGameSettings();});gameSave.Margin=new Thickness(0,0,8,8);
-            gameRevert=MakeButton("Revert",()=>{if(busy)return;LoadGameSettings();gameSettingsStatus.Text="Changes discarded.";},"Quiet");gameRevert.Margin=new Thickness(0,0,8,8);
-            gameActions.Add(gameSave);gameActions.Add(gameRevert);
-            tools.Children.Add(gameSave);tools.Children.Add(gameRevert);
-            tools.Children.Add(WorkflowButton("All settings…",()=>OpenGameAction(game,"edit"),"Quiet"));
-            column.Children.Add(tools);
-            gameSettingsStatus=MutedText("",13);AutomationProperties.SetName(gameSettingsStatus,"Configuration status");column.Children.Add(gameSettingsStatus);
             LoadGameSettings();
-            var card=Card(column,new Thickness(14));card.Margin=new Thickness(0,12,0,0);
-            return card;
+            var layout=Column();layout.Children.Add(Card(column,new Thickness(16)));layout.Children.Add(cards);
+            return layout;
         }
 
         void LoadGameSettings()

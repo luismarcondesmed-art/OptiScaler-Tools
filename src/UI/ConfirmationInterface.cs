@@ -107,7 +107,7 @@ internal static partial class Program
             body.Children.Add(row);
             var frame=new Border{Padding=new Thickness(24,20,24,20),Child=body};
             frame.SetResourceReference(Border.BackgroundProperty,"BgPrimary");
-            dialog.Content=frame;
+            dialog.Content=frame;AnimateDialog(dialog,body);
             return dialog;
         }
     }

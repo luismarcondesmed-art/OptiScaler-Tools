@@ -38,7 +38,7 @@ internal static partial class Program
         readonly Dictionary<string,string> rawValues=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string,TextBox> rawEditors=new Dictionary<string,TextBox>(StringComparer.OrdinalIgnoreCase);
         readonly TextBox iniSearch=new TextBox();readonly ComboBox iniSection=new ComboBox();readonly TextBlock iniCount=new TextBlock();
-        readonly StackPanel allRows=new StackPanel();readonly Grid quickSettings=new Grid();readonly DockPanel allSettings=new DockPanel();
+        readonly HarborColumns allRows=new HarborColumns{MinColumn=520,MaxColumn=900,MaxColumns=4};readonly HarborColumns quickSettings=new HarborColumns{MinColumn=380,MaxColumns=4};readonly DockPanel allSettings=new DockPanel();
         List<IniDocument.Entry> iniEntries=new List<IniDocument.Entry>();
         readonly HashSet<string> dirty=new HashSet<string>();readonly List<UiLogRow> logRows=new List<UiLogRow>();
         readonly ObservableCollection<UiLogRow> visibleRows=new ObservableCollection<UiLogRow>();
@@ -51,12 +51,13 @@ internal static partial class Program
             TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
             TextOptions.SetTextRenderingMode(this,TextRenderingMode.Auto);
             using(var theme=typeof(Program).Assembly.GetManifestResourceStream("Theme.xaml"))Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Load(theme));
+            InitializeMotion();
             canvas.Background=Token("BgPrimary");canvas.ColumnDefinitions.Add(new ColumnDefinition());canvas.RowDefinitions.Add(new RowDefinition{Height=new GridLength(80)});canvas.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});Content=canvas;
             BuildSidebar();
             var right=new Grid();right.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});right.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});Grid.SetRow(right,1);Grid.SetColumn(right,1);Grid.SetRow(contentBackdrop,1);Grid.SetColumn(contentBackdrop,1);contentBackdrop.SizeChanged+=(s,e)=>PlaceOverArtwork();canvas.Children.Add(contentBackdrop);canvas.Children.Add(right);
-            right.Children.Add(host);
-            var footer=new Grid{Margin=new Thickness(34,0,34,18)};footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            progress.Height=3;progress.IsIndeterminate=true;progress.Foreground=Token("TextPrimary");progress.Background=Token("BgElevated");progress.Visibility=Visibility.Collapsed;progress.Margin=new Thickness(0,0,0,10);footer.Children.Add(progress);
+            right.Children.Add(host);host.SizeChanged+=(s,e)=>ArrangeForSize();
+            var footer=new Grid{Margin=new Thickness(24,0,24,14)};footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            progress.IsIndeterminate=true;progress.Visibility=Visibility.Hidden;progress.Margin=new Thickness(0,0,0,8);System.Windows.Automation.AutomationProperties.SetName(progress,"Operation in progress");footer.Children.Add(progress);
             status.Text="";status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");status.FontSize=13.5;status.TextTrimming=TextTrimming.CharacterEllipsis;
             statusGlyph.FontFamily=SidebarIconFont;statusGlyph.FontSize=14;statusGlyph.Margin=new Thickness(0,1,8,0);statusGlyph.VerticalAlignment=VerticalAlignment.Center;statusGlyph.Visibility=Visibility.Collapsed;
             var statusLine=new DockPanel();statusLine.Children.Add(statusGlyph);statusLine.Children.Add(status);Grid.SetRow(statusLine,1);footer.Children.Add(statusLine);
@@ -78,7 +79,7 @@ internal static partial class Program
         TextBlock Text(string value,double size=14,string color=null){double resolved=size<=12?12.5:size<=13?13.5:size<=14?14:size;return new TextBlock{Text=value,FontSize=resolved,Foreground=Brush(color??"#ECECEC"),TextWrapping=TextWrapping.Wrap};}
         StackPanel Column(){return new StackPanel{Orientation=Orientation.Vertical};}
         StackPanel Row(){return new StackPanel{Orientation=Orientation.Horizontal};}
-        Border Card(UIElement child,Thickness? padding=null){return new Border{Background=Token("BgSurface"),BorderBrush=Token("BorderSubtle"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=padding??new Thickness(20),Margin=new Thickness(0,0,0,16),Child=child};}
+        Border Card(UIElement child,Thickness? padding=null){return new Border{Background=Token("BgSurface"),BorderBrush=Token("BorderSubtle"),BorderThickness=new Thickness(1),CornerRadius=(CornerRadius)FindResource("RadiusLg"),Padding=padding??new Thickness(16),Margin=new Thickness(0,0,0,12),Child=child};}
         Button MakeButton(string label,Action click,string style=null){var b=new Button{Content=ActionLabel(label),ToolTip=label,Margin=new Thickness(0,0,10,0)};if(style!=null)b.Style=(Style)FindResource(style);b.Click+=(s,e)=>{try{click();}catch(Exception ex){ShowError(ex);}};actions.Add(b);return b;}
         void Watch(Control control){actions.Add(control);}
         Grid Page(string title,string subtitle){
@@ -87,129 +88,16 @@ internal static partial class Program
             page.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
             string[] icons={"\uE896","\uE710","\uE70F","\uE9D9","\uE8F1"};
             var heading=SectionHeading(title,icons[pages.Count],24);
-            heading.Margin=new Thickness(0,0,0,14);
+            var titles=Column();titles.Margin=new Thickness(0,0,0,14);titles.Children.Add(heading);
+            var caption=MutedText(subtitle,13.5);caption.Margin=new Thickness(32,2,0,0);titles.Children.Add(caption);pageSubtitles.Add(caption);
             heading.ToolTip=subtitle;
-            page.Children.Add(heading);pages.Add(page);host.Children.Add(page);return page;
+            page.Children.Add(titles);pages.Add(page);host.Children.Add(page);return page;
         }
         void AddBody(Grid page,UIElement body){Grid.SetRow(body,1);page.Children.Add(body);}
         ScrollViewer Scroll(UIElement body){return new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,0)};}
-        void SelectPage(int index){if(index>=pages.Count)return;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==4&&gameAction!=null)ShowGameLibrary();UpdateContentBackdrop();TrackPage();}
-        void BuildUpdatePage(){
-            var page=Page("Components","OptiScaler nightly, Streamline and DLSS Enabler. Install and Update prepare the newest nightly automatically; use this page to prepare, refresh or replace components manually.");
-            var layout=new Grid();
-            layout.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            layout.RowDefinitions.Add(new RowDefinition());
-            var prepared=Column();
-            prepared.Children.Add(SectionHeading("Local package","\uE7B8"));
-            packageVersion.FontSize=20;packageVersion.FontWeight=FontWeights.Medium;packageVersion.Margin=new Thickness(0,6,0,0);prepared.Children.Add(packageVersion);
-            streamVersion.Foreground=Token("TextMuted");streamVersion.Margin=new Thickness(0,4,0,0);prepared.Children.Add(streamVersion);
-            enablerVersion.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");enablerVersion.Margin=new Thickness(0,2,0,0);System.Windows.Documents.Typography.SetNumeralAlignment(enablerVersion,FontNumeralAlignment.Tabular);prepared.Children.Add(enablerVersion);
-            var commands=new WrapPanel{Margin=new Thickness(0,12,0,0)};
-            update=MakeButton("Prepare nightly",async()=>await Execute("prepare"),"Primary");
-            updateEnabler=MakeButton("Update DLSS Enabler",async()=>await BrowseAndUpdateDlssEnabler(),"Quiet");
-            updateEnabler.ToolTip="Select a downloaded DLSS Enabler version.dll (or dlss-enabler-headless.dll) to replace source/dlssenabler/version.dll and refresh the prepared package.";
-            openLatest=IconCommand("Open package folder","\uE8B7",OpenReady);
-            openEnablerFolder=IconCommand("Open DLSS Enabler folder","\uE838",OpenDlssEnablerFolder);
-            openEnablerFolder.ToolTip="Open source/dlssenabler folder for manual replacement";
-            commands.Children.Add(update);
-            commands.Children.Add(MakeButton("Update Streamline",async()=>await Execute("streamline"),"Quiet"));
-            commands.Children.Add(updateEnabler);
-            commands.Children.Add(openLatest);
-            commands.Children.Add(openEnablerFolder);
-            prepared.Children.Add(commands);
-            layout.Children.Add(Card(prepared,new Thickness(14)));
-
-            var details=new Grid();
-            details.ColumnDefinitions.Add(new ColumnDefinition());
-            details.ColumnDefinitions.Add(new ColumnDefinition());
-            var notes=new DockPanel();
-            var notesHeader=new DockPanel{Margin=new Thickness(0,0,0,6)};
-            refreshNotes=IconCommand("Refresh release notes","\uE72C",async()=>await LoadLatestNotes());
-            refreshNotes.Margin=new Thickness(0);DockPanel.SetDock(refreshNotes,Dock.Right);notesHeader.Children.Add(refreshNotes);
-            notesHeader.Children.Add(SectionHeading("Release notes","\uE8A5"));
-            DockPanel.SetDock(notesHeader,Dock.Top);notes.Children.Add(notesHeader);
-            notesStatus.FontSize=13;notesStatus.Margin=new Thickness(0,0,0,8);DockPanel.SetDock(notesStatus,Dock.Top);notes.Children.Add(notesStatus);
-            releaseNotes.IsReadOnly=true;releaseNotes.VerticalContentAlignment=VerticalAlignment.Top;releaseNotes.TextWrapping=TextWrapping.Wrap;releaseNotes.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;notes.Children.Add(releaseNotes);
-            var activityBody=new DockPanel();
-            var activityTitle=SectionHeading("Activity","\uE9D9");activityTitle.Margin=new Thickness(0,10,0,16);
-            DockPanel.SetDock(activityTitle,Dock.Top);activityBody.Children.Add(activityTitle);
-            activity.IsReadOnly=true;activity.VerticalContentAlignment=VerticalAlignment.Top;activity.TextWrapping=TextWrapping.Wrap;activity.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
-            activity.FontFamily=new FontFamily("Cascadia Mono, Consolas");activity.FontSize=13;activityBody.Children.Add(activity);
-            var notesCard=Card(notes,new Thickness(12));notesCard.Margin=new Thickness(0,0,6,0);details.Children.Add(notesCard);
-            var activityCard=Card(activityBody,new Thickness(12));activityCard.Margin=new Thickness(6,0,0,0);Grid.SetColumn(activityCard,1);details.Children.Add(activityCard);
-            Grid.SetRow(details,1);layout.Children.Add(details);AddBody(page,layout);
-        }
-        void BuildInstallPage(){
-            var page=Page("Install a game","Choose the game executable and package.");
-            var body=Column();var form=Column();
-            form.Children.Add(SectionHeading("Game executable","\uE7FC"));
-            var gameRow=new Grid{Margin=new Thickness(0,6,0,14)};
-            gameRow.ColumnDefinitions.Add(new ColumnDefinition());gameRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-            gamePath.IsReadOnly=true;gamePath.Text=Settings.Get("game.executable");gamePath.Tag="Choose the game executable";
-            gamePath.ToolTip=string.IsNullOrWhiteSpace(gamePath.Text)?"Choose the Windows x64 game executable.":gamePath.Text;gamePath.TextChanged+=(s,e)=>gamePath.ToolTip=gamePath.Text;gamePath.Margin=new Thickness(0,0,6,0);
-            System.Windows.Automation.AutomationProperties.SetName(gamePath,"Game executable");gameRow.Children.Add(gamePath);
-            var browse=MakeButton("Browse",SelectGame);Grid.SetColumn(browse,1);browse.Margin=new Thickness(0);gameRow.Children.Add(browse);form.Children.Add(gameRow);
-
-            var pair=new Grid();
-            pair.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});
-            pair.ColumnDefinitions.Add(new ColumnDefinition());
-            var package=PackageField(packages);package.Margin=new Thickness(0,0,12,0);pair.Children.Add(package);
-            packages.Tag="Latest official nightly";Watch(packages);
-            packages.ToolTip="Latest official nightly checks GitHub and prepares the newest package during Install. Choose a prepared package to install a specific version.";
-            packages.SelectionChanged+=(s,e)=>RefreshInstallAction();
-            var loader=Column();loader.Children.Add(SectionHeading("Load method","\uE8AB"));
-            proxies.Margin=new Thickness(0,6,0,0);UseCompactCombo(proxies,"Load method");
-            proxies.Items.Add(new Choice("auto","Automatic"));
-            proxies.Items.Add(new Choice("dxgi","dxgi.dll"));proxies.Items.Add(new Choice("asi","OptiScaler.asi + ASI loader"));proxies.Items.Add(new Choice("winmm","winmm.dll"));
-            SetChoice(proxies,Settings.Get("game.proxy"));loader.Children.Add(proxies);Watch(proxies);
-            Grid.SetColumn(loader,1);pair.Children.Add(loader);form.Children.Add(pair);
-            patcher.Content="Add OptiPatcher";patcher.ToolTip="Adds OptiPatcher when the game is supported.";
-            patcher.IsChecked=Settings.Get("game.optipatcher")=="auto";patcher.Margin=new Thickness(0,12,0,0);form.Children.Add(patcher);Watch(patcher);
-            body.Children.Add(Card(form,new Thickness(14)));
-
-            var commands=new WrapPanel();install=MakeButton("Install",async()=>await Execute("game"),"Primary");
-            commands.Children.Add(install);
-            commands.Children.Add(IconCommand("Open game folder","\uE8B7",()=>{if(File.Exists(gamePath.Text))Shell(FilePath.GetDirectoryName(gamePath.Text));else status.Text="Choose a valid game executable first.";}));
-            commands.Children.Add(IconCommand("Open game configuration","\uE70F",OpenGameIni));
-            commands.Children.Add(IconCommand("Installed games","\uE8F1",()=>{SelectPage(4);RefreshGames();}));
-            body.Children.Add(commands);
-            var note=Text("The newest nightly is prepared automatically when needed. Installation stops without changes if the game is running. Existing files are backed up.",12);note.Margin=new Thickness(0,12,0,0);body.Children.Add(note);
-            AddBody(page,body);
-        }
-        void BuildLibraryPage(){
-            var page=Page("Installed games","Select a game to update it, edit its configuration, or manage its installation.");var body=new DockPanel{Margin=new Thickness(12,8,12,8)};var home=new Grid();home.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=220,MaxWidth=560});home.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(5)});home.ColumnDefinitions.Add(new ColumnDefinition{MinWidth=300});var divider=new GridSplitter{Width=5,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,Background=Token("Transparent"),ResizeDirection=GridResizeDirection.Columns,ResizeBehavior=GridResizeBehavior.PreviousAndNext,ToolTip="Drag to resize game list"};Grid.SetColumn(divider,1);home.Children.Add(divider);libraryHome=home;home.Children.Add(new Border{Background=Token("Transparent"),Child=body});Grid.SetColumn(gameHero,2);home.Children.Add(gameHero);
-            var top=Column();var buttons=new WrapPanel();updateAll=MakeButton("Update all",async()=>await Execute("all"),"Quiet");buttons.Children.Add(updateAll);buttons.Children.Add(MakeButton("Import installed",ImportInstalled,"Quiet"));removeMissing=MakeButton("Remove missing",()=>{int n=RemoveMissingGames();RefreshGames();status.Text=n==0?"No missing games found.":"Removed "+n+" missing game entr"+(n==1?"y.":"ies.");},"Quiet");removeMissing.ToolTip="Remove registered games whose executable is no longer on disk.";buttons.Children.Add(removeMissing);buttons.Children.Add(MakeButton("Refresh",()=>{using(var gate=AcquireLock())DiscoverGames();RefreshGames();},"Quiet"));var libraryToolbar=new Border{Child=buttons,Padding=new Thickness(10,0,16,4),Background=Token("Transparent")};Grid.SetColumnSpan(libraryToolbar,3);home.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});home.RowDefinitions.Add(new RowDefinition());foreach(UIElement child in home.Children)Grid.SetRow(child,1);home.Children.Add(libraryToolbar);
-            foreach(Button tool in buttons.Children){tool.FontSize=13.5;tool.Padding=new Thickness(10,7,10,7);tool.Margin=new Thickness(0,0,4,4);}gameCount.Margin=new Thickness(0,10,0,10);gameCount.FontSize=13.5;gameCount.Foreground=Token("TextMuted");top.Children.Add(gameCount);gameSearch.Tag="Search games";System.Windows.Automation.AutomationProperties.SetName(gameSearch,"Search games");gameSearch.Margin=new Thickness(0,0,0,8);gameSearch.ToolTip="Search games by name, path or version";gameSearch.TextChanged+=(s,e)=>RefreshGames();top.Children.Add(gameSearch);Watch(gameSearch);DockPanel.SetDock(top,Dock.Top);body.Children.Add(top);
-            gameList.BorderThickness=new Thickness(0);gameList.Background=Token("Transparent");gameList.HorizontalContentAlignment=HorizontalAlignment.Stretch;gameList.SelectionMode=SelectionMode.Single;ScrollViewer.SetHorizontalScrollBarVisibility(gameList,ScrollBarVisibility.Disabled);Watch(gameList);
-            var itemStyle=new Style(typeof(ListBoxItem));itemStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty,HorizontalAlignment.Stretch));itemStyle.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(0)));itemStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty,new Thickness(0,0,0,6)));itemStyle.Setters.Add(new Setter(Control.BorderThicknessProperty,new Thickness(0)));
-            var itemRoot=new FrameworkElementFactory(typeof(Border));itemRoot.SetResourceReference(Border.BackgroundProperty,"Transparent");var presenter=new FrameworkElementFactory(typeof(ContentPresenter));itemRoot.AppendChild(presenter);itemStyle.Setters.Add(new Setter(Control.TemplateProperty,new ControlTemplate(typeof(ListBoxItem)){VisualTree=itemRoot}));gameList.ItemContainerStyle=itemStyle;
-            var card=new FrameworkElementFactory(typeof(Border));card.Name="GameCard";card.SetResourceReference(Border.BackgroundProperty,"BgSurface");card.SetResourceReference(Border.BorderBrushProperty,"BorderSubtle");card.SetValue(Border.BorderThicknessProperty,new Thickness(1));card.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));card.SetValue(Border.PaddingProperty,new Thickness(10,8,10,6));
-            var content=new FrameworkElementFactory(typeof(StackPanel));card.AppendChild(content);
-            var titleRow=new FrameworkElementFactory(typeof(DockPanel));titleRow.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,0,6));
-            var badge=new FrameworkElementFactory(typeof(Image));badge.SetValue(FrameworkElement.WidthProperty,28.0);badge.SetValue(FrameworkElement.HeightProperty,28.0);badge.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,10,0));badge.SetBinding(Image.SourceProperty,new System.Windows.Data.Binding("GameIcon"));titleRow.AppendChild(badge);
-            var gameTitle=new FrameworkElementFactory(typeof(TextBlock));gameTitle.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Name"));gameTitle.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");gameTitle.SetValue(TextBlock.FontSizeProperty,14.0);gameTitle.SetValue(TextBlock.FontWeightProperty,FontWeights.Medium);gameTitle.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);gameTitle.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);titleRow.AppendChild(gameTitle);content.AppendChild(titleRow);
-            var info=new FrameworkElementFactory(typeof(TextBlock));info.Name="GameStatus";info.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Status"));info.SetValue(TextBlock.FontSizeProperty,12.0);info.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");info.SetBinding(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding("TechnicalInfo"));content.AppendChild(info);
-            var tools=new FrameworkElementFactory(typeof(WrapPanel));tools.Name="HoverActions";tools.SetValue(UIElement.VisibilityProperty,Visibility.Collapsed);tools.SetValue(FrameworkElement.MarginProperty,new Thickness(0,8,0,0));
-            // Two labelled actions: the contextual next step (Locate, Repair, Update or Configure) and the game page.
-            foreach(var command in new[]{new string[]{null,null,null},new[]{"open","Manage","\uE8A7"}}){
-                bool contextual=command[0]==null;
-                var button=new FrameworkElementFactory(typeof(Button));
-                var label=new FrameworkElementFactory(typeof(StackPanel));label.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
-                var glyph=new FrameworkElementFactory(typeof(TextBlock));if(contextual)glyph.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("PrimaryGlyph"));else glyph.SetValue(TextBlock.TextProperty,command[2]);glyph.SetValue(TextBlock.FontFamilyProperty,new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"));glyph.SetValue(TextBlock.FontSizeProperty,12.0);glyph.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);glyph.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,6,0));label.AppendChild(glyph);
-                var caption=new FrameworkElementFactory(typeof(TextBlock));if(contextual){caption.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("PrimaryLabel"));caption.SetValue(TextBlock.FontWeightProperty,FontWeights.Medium);}else caption.SetValue(TextBlock.TextProperty,command[1]);caption.SetValue(TextBlock.FontSizeProperty,12.5);caption.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);label.AppendChild(caption);
-                button.AppendChild(label);
-                button.SetValue(Control.PaddingProperty,new Thickness(8,5,10,5));if(contextual){button.SetBinding(FrameworkElement.TagProperty,new System.Windows.Data.Binding("PrimaryAction"));button.SetBinding(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding("Status"));button.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty,new System.Windows.Data.Binding("PrimaryLabel"));}
-                else{button.SetValue(FrameworkElement.TagProperty,command[0]);button.SetValue(FrameworkElement.ToolTipProperty,"Open this game's page: setup, configuration, installation and more");button.SetValue(System.Windows.Automation.AutomationProperties.NameProperty,command[1]);}button.SetValue(FrameworkElement.StyleProperty,(Style)FindResource("Quiet"));button.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,6,4));button.AddHandler(Button.ClickEvent,new RoutedEventHandler(GameCardAction));tools.AppendChild(button);
-            }content.AppendChild(tools);
-            var template=new DataTemplate(typeof(InstalledGame)){VisualTree=card};
-            foreach(string property in new[]{"IsMouseOver","IsKeyboardFocusWithin","IsSelected"}){var trigger=new DataTrigger{Binding=new System.Windows.Data.Binding(property){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(ListBoxItem),1)},Value=true};trigger.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Visible,"HoverActions"));trigger.Setters.Add(new Setter(Border.BorderBrushProperty,new DynamicResourceExtension("TextPrimary"),"GameCard"));template.Triggers.Add(trigger);}
-            // An available update is actionable information: full-contrast text and medium weight.
-            var updateTrigger=new DataTrigger{Binding=new System.Windows.Data.Binding("UpdateAvailable"),Value=true};updateTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty,new DynamicResourceExtension("TextPrimary"),"GameStatus"));updateTrigger.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.Medium,"GameStatus"));template.Triggers.Add(updateTrigger);
-            var attentionTrigger=new DataTrigger{Binding=new System.Windows.Data.Binding("NeedsAttention"),Value=true};attentionTrigger.Setters.Add(new Setter(TextBlock.ForegroundProperty,new DynamicResourceExtension("TextPrimary"),"GameStatus"));attentionTrigger.Setters.Add(new Setter(TextBlock.FontWeightProperty,FontWeights.Medium,"GameStatus"));template.Triggers.Add(attentionTrigger);
-            gameList.ItemTemplate=template;
-            gameList.SelectionChanged+=(s,e)=>RefreshGameSelection();gameList.MouseDoubleClick+=(s,e)=>{if(!busy&&gameList.SelectedItem!=null)OpenGameAction(SelectedGame(),"update");};body.Children.Add(gameList);
-            gameViews.Children.Add(home);gameWorkflow.Margin=new Thickness(0,0,0,8);var workflowScroll=Scroll(gameWorkflow);workflowScroll.Visibility=Visibility.Collapsed;gameViews.Children.Add(workflowScroll);AddBody(page,gameViews);
-            foreach(var choice in new[]{new Choice("dxgi","dxgi.dll"),new Choice("asi",".asi + version.dll"),new Choice("winmm","winmm.dll")})managedProxy.Items.Add(choice);
+        void SelectPage(int index){if(index>=pages.Count)return;bool changed=index!=pageIndex;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==4&&gameAction!=null)ShowGameLibrary();UpdateContentBackdrop();TrackPage();
+            // The library only fades: its artwork is placed from on-screen positions, which a moving page would shift.
+            if(changed&&IsLoaded){if(index==4)Motion.Fade(pages[4],Motion.Normal);else Motion.Enter(pages[index]);}
         }
         Button WorkflowButton(string label,Action click,string style=null){var button=MakeButton(label,click,style);button.Margin=new Thickness(0,0,8,10);gameActions.Add(button);return button;}
         void RefreshGameSelection(){
@@ -239,7 +127,7 @@ internal static partial class Program
                         :"Remove managed OptiScaler files from "+game.Name+"?\n\nClose the game first. Pre-install originals are restored when available. Modified DLLs and unrelated mods are kept. The edited INI is backed up.")
                 :"This game's folder is no longer on disk:\n"+game.Folder+"\n\nRemove "+game.Name+" from Installed games?";
             if(action=="uninstall"&&!ConfirmAction(folderExists?(bypass?"Force remove OptiScaler?":"Remove OptiScaler?"):"Remove missing game?",uninstallPrompt,folderExists?(bypass?"Force remove":"Remove OptiScaler"):"Remove entry",true))return;
-            busy=true;foreach(var control in actions)control.IsEnabled=false;RefreshGameSelection();progress.Visibility=Visibility.Visible;NoOpen=true;NoPause=true;Force=false;
+            busy=true;foreach(var control in actions)control.IsEnabled=false;RefreshGameSelection();ShowProgress(true);NoOpen=true;NoPause=true;Force=false;
             bool retryWithBypass=false;
             try{BeginSession("game-"+action);await Task.Run(async()=>{
                 if(action=="update")await UpdateOneGame(game.Executable,requestedPackage:requestedPackage,forceReinstall:bypass);
@@ -261,7 +149,7 @@ internal static partial class Program
                     else ShowError(ex);
                 }else ShowError(ex);
             }
-            finally{busy=false;foreach(var control in actions)control.IsEnabled=true;progress.Visibility=Visibility.Collapsed;RefreshState();if(editedIni!=null&&File.Exists(editedIni))LoadIni(editedIni);}
+            finally{busy=false;foreach(var control in actions)control.IsEnabled=true;ShowProgress(false);RefreshState();if(editedIni!=null&&File.Exists(editedIni))LoadIni(editedIni);}
             if(retryWithBypass)await ManageSelected(action,true);
         }        InstalledGame SelectedGame(){var game=gameList.SelectedItem as InstalledGame;if(game==null)throw new AppError("E_GAME_SELECTION",54,"Select a registered game first.");return game;}
         void ImportInstalled(){var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Game executable (*.exe)|*.exe",CheckFileExists=true,Title="Import a game previously installed with OptiScaler Tools"};if(dialog.ShowDialog(this)!=true)return;ImportGame(dialog.FileName);RefreshGames();status.Text="Installed game imported.";}
@@ -280,8 +168,8 @@ internal static partial class Program
             var grid=new Grid{Margin=new Thickness(0,8,0,0)};for(int c=0;c<columns;c++)grid.ColumnDefinitions.Add(new ColumnDefinition());
             for(int i=0;i<fields.Length;i++){
                 int r=i/columns;if(grid.RowDefinitions.Count<=r)grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-                var cell=Column();cell.Margin=new Thickness(i%columns==0?0:4,0,i%columns==columns-1?0:4,8);cell.Children.Add(new TextBlock{Text=fields[i].Label,FontSize=13,FontWeight=FontWeights.Medium});cell.Children.Add(Field(fields[i]));Grid.SetColumn(cell,i%columns);Grid.SetRow(cell,r);grid.Children.Add(cell);
-            }box.Children.Add(grid);return Card(box,new Thickness(12,12,12,4));
+                var cell=Column();cell.VerticalAlignment=VerticalAlignment.Bottom;cell.Margin=new Thickness(i%columns==0?0:4,0,i%columns==columns-1?0:4,10);cell.Children.Add(new TextBlock{Text=fields[i].Label,FontSize=13,FontWeight=FontWeights.Medium});cell.Children.Add(Field(fields[i]));Grid.SetColumn(cell,i%columns);Grid.SetRow(cell,r);grid.Children.Add(cell);
+            }box.Children.Add(grid);return Card(box,new Thickness(14,12,14,4));
         }
         static string IniId(string section,string key){return section+"\0"+key;}
         string IniHelp(IniDocument.Entry entry){return "["+entry.Section+"] "+entry.Key+"\n\n"+(string.IsNullOrWhiteSpace(entry.Description)?"No description is provided in this INI file.":entry.Description);}
@@ -292,7 +180,7 @@ internal static partial class Program
             filters.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             UseCompactCombo(iniSection,"INI section");
             iniSection.Items.Add("All sections");iniSection.SelectedIndex=0;iniSection.Margin=new Thickness(0,0,6,0);filters.Children.Add(iniSection);Watch(iniSection);
-            iniSearch.Tag="Search settings";iniSearch.Height=38;iniSearch.Margin=new Thickness(0);
+            iniSearch.Style=(Style)FindResource("SearchBox");iniSearch.Tag="Search settings";iniSearch.ToolTip="Search keys, values and comments  (Ctrl+F)";iniSearch.Margin=new Thickness(0);
             System.Windows.Automation.AutomationProperties.SetName(iniSearch,"Search settings");
             Grid.SetColumn(iniSearch,1);filters.Children.Add(iniSearch);Watch(iniSearch);
             iniCount.FontSize=13;iniCount.VerticalAlignment=VerticalAlignment.Center;iniCount.Margin=new Thickness(8,0,0,0);
@@ -302,19 +190,19 @@ internal static partial class Program
         }
         void RenderIniRows(){
             foreach(var control in rawEditors.Values)actions.Remove(control);rawEditors.Clear();allRows.Children.Clear();
-            string query=iniSearch.Text.Trim(),section=iniSection.SelectedIndex>0?iniSection.SelectedItem as string:null;int count=0;string lastSection=null;
+            string query=iniSearch.Text.Trim(),section=iniSection.SelectedIndex>0?iniSection.SelectedItem as string:null;int count=0;string lastSection=null;StackPanel group=null;
             foreach(var entry in iniEntries.GroupBy(x=>x.Id,StringComparer.OrdinalIgnoreCase).Select(x=>x.First())){
                 if(section!=null&&!entry.Section.Equals(section,StringComparison.OrdinalIgnoreCase))continue;
                 if(query.Length>0&&(entry.Section+" "+entry.Key+" "+rawValues[entry.Id]+" "+entry.Description).IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
-                if(lastSection!=entry.Section){var heading=SectionHeading(entry.Section.Length==0?"General":entry.Section,"\uE8A5");heading.Margin=new Thickness(0,8,0,6);allRows.Children.Add(heading);lastSection=entry.Section;}
+                if(lastSection!=entry.Section){var heading=SectionHeading(entry.Section.Length==0?"General":entry.Section,"\uE8A5");heading.Margin=new Thickness(0,0,0,8);group=Column();group.Children.Add(heading);var card=Card(group,new Thickness(14,12,14,10));card.Margin=new Thickness(0);allRows.Children.Add(card);lastSection=entry.Section;}
                 var row=new Grid{Margin=new Thickness(0,0,0,4)};row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-                string tip=IniHelp(entry);var label=Text(entry.Key,12);label.Margin=new Thickness(2,8,16,0);label.ToolTip=tip;row.Children.Add(label);
+                string tip=IniHelp(entry);var label=Text(entry.Key,12);label.Margin=new Thickness(2,0,16,0);label.VerticalAlignment=VerticalAlignment.Center;label.ToolTip=tip;row.Children.Add(label);
                 var box=new TextBox{Text=rawValues[entry.Id],ToolTip=tip,IsEnabled=!busy,Height=38,Margin=new Thickness(0)};System.Windows.Automation.AutomationProperties.SetName(box,"["+entry.Section+"] "+entry.Key);Grid.SetColumn(box,1);row.Children.Add(box);rawEditors[entry.Id]=box;Watch(box);
                 box.TextChanged+=(s,e)=>{if(loadingIni)return;rawValues[entry.Id]=box.Text;dirty.Add("raw:"+entry.Id);loadingIni=true;try{
                     var known=ProfileFields.FirstOrDefault(x=>IniId(x.Section,x.Key).Equals(entry.Id,StringComparison.OrdinalIgnoreCase));if(known!=null){SetChoice(editors[known.ConfigKey],box.Text);dirty.Add(known.ConfigKey);}
                     if(entry.Section.Equals("Spoofing",StringComparison.OrdinalIgnoreCase)||entry.Section.Equals("fakenvapi",StringComparison.OrdinalIgnoreCase)){SetChoice(spoof,"custom");dirty.Remove("spoofing");}
                 }finally{loadingIni=false;}UpdateSpoofHint();UpdateDirty();};
-                allRows.Children.Add(row);count++;
+                group.Children.Add(row);count++;
             }
             iniCount.Text=count+" of "+iniEntries.Select(x=>x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count()+" settings · Hover over a key or value to read the INI comments.";
             if(count==0)allRows.Children.Add(Text(iniEntries.Count==0?"Choose an INI file to view its settings.":"No settings match this search.",13));
@@ -334,42 +222,6 @@ internal static partial class Program
                     }
                 }
             }finally{loadingIni=false;}
-        }
-        void BuildLogsPage(){
-            var page=Page("Activity logs","Inspect recent operations, filter events, or load a saved session.");
-            useGui.IsChecked=Settings.Bool("app.gui");
-            openAfter.IsChecked=Settings.Bool("app.open_output");
-            var body=new Grid();body.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});body.RowDefinitions.Add(new RowDefinition());
-            var filters=new Grid{Margin=new Thickness(0,0,0,8)};
-            filters.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(5,GridUnitType.Star)});
-            filters.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-            filters.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(154)});
-            filters.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(4,GridUnitType.Star)});
-            filters.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-            UseCompactCombo(logFiles,"Log session");logFiles.Tag="No saved sessions";logFiles.Margin=new Thickness(0,0,6,0);
-            filters.Children.Add(logFiles);
-            loadLogSession=IconCommand("Load log session","\uE8A5",LoadLog);
-            logFiles.SelectionChanged+=(s,e)=>loadLogSession.IsEnabled=!busy&&logFiles.SelectedItem!=null;
-            Grid.SetColumn(loadLogSession,1);filters.Children.Add(loadLogSession);
-            UseCompactCombo(levels,"Log severity");
-            levels.Items.Add("All events");levels.Items.Add("Warnings + errors");levels.Items.Add("Errors only");
-            levels.SelectedIndex=0;levels.Margin=new Thickness(0,0,6,0);Grid.SetColumn(levels,2);filters.Children.Add(levels);
-            search.Tag="Search logs";search.ToolTip="Search messages or error codes";search.Margin=new Thickness(0,0,6,0);search.Height=38;
-            System.Windows.Automation.AutomationProperties.SetName(search,"Search logs");Grid.SetColumn(search,3);filters.Children.Add(search);
-            var links=Row();
-            links.Children.Add(IconCommand("Open logs folder","\uE8B7",()=>{Directory.CreateDirectory(LogsRoot);Shell(LogsRoot);}));
-            links.Children.Add(IconCommand("Open last result","\uE9D9",()=>{string p=FilePath.Combine(LogsRoot,"latest-run.json");if(File.Exists(p))Shell(p);else status.Text="No completed session summary is available yet.";}));
-            // Summary of the local usage journal (output/.logs/usage) for planning optimisations.
-            var usageReport=IconCommand("Open usage report","\uE9D2",()=>{try{string report=WriteUsageReport(30);SetStatus("Usage report saved: "+FilePath.GetFileName(report),"success");if(!TestMode)Shell(report);}catch(Exception ex){SetStatus(DescribeException(ex),"error");}});
-            usageReport.ToolTip=UsageEnabled||TestMode?"Open usage report (last 30 days)":"Usage diagnostics are off (app.usage_log = false in OptiScaler-Tools.toml)";
-            links.Children.Add(usageReport);
-            Grid.SetColumn(links,4);filters.Children.Add(links);body.Children.Add(filters);
-            levels.SelectionChanged+=(s,e)=>RenderLogs();search.TextChanged+=(s,e)=>RenderLogs();
-            logs.IsReadOnly=true;logs.CanUserAddRows=false;logs.CanUserDeleteRows=false;logs.AutoGenerateColumns=false;logs.SelectionMode=DataGridSelectionMode.Single;logs.ItemsSource=visibleRows;
-            System.Windows.Automation.AutomationProperties.SetName(logs,"Activity log events");
-            logs.Columns.Add(new DataGridTextColumn{Header="Time",Binding=new System.Windows.Data.Binding("Time"),Width=84});logs.Columns.Add(new DataGridTextColumn{Header="Level",Binding=new System.Windows.Data.Binding("Level"),Width=67});logs.Columns.Add(new DataGridTextColumn{Header="Code",Binding=new System.Windows.Data.Binding("Code"),Width=139});logs.Columns.Add(new DataGridTextColumn{Header="Event",Binding=new System.Windows.Data.Binding("Message"),Width=new DataGridLength(1,DataGridLengthUnitType.Star)});
-            var rowStyle=new Style(typeof(DataGridRow));var warning=new DataTrigger{Binding=new System.Windows.Data.Binding("Level"),Value="WARN"};warning.Setters.Add(new Setter(Control.ForegroundProperty,new DynamicResourceExtension("TextPrimary")));rowStyle.Triggers.Add(warning);var error=new DataTrigger{Binding=new System.Windows.Data.Binding("Level"),Value="ERROR"};error.Setters.Add(new Setter(Control.ForegroundProperty,new DynamicResourceExtension("TextPrimary")));error.Setters.Add(new Setter(Control.FontWeightProperty,FontWeights.SemiBold));rowStyle.Triggers.Add(error);logs.RowStyle=rowStyle;
-            var logArea=new Grid();logArea.Children.Add(logs);emptyLog.Text="No events yet. Run an operation or load a session.";emptyLog.FontSize=14;emptyLog.Foreground=Token("TextMuted");emptyLog.HorizontalAlignment=HorizontalAlignment.Center;emptyLog.VerticalAlignment=VerticalAlignment.Center;emptyLog.IsHitTestVisible=false;logArea.Children.Add(emptyLog);Grid.SetRow(logArea,1);body.Children.Add(logArea);AddBody(page,body);
         }
         static string Selected(ComboBox c){return c.SelectedItem is Choice?((Choice)c.SelectedItem).Value:"auto";}
         static void SetChoice(ComboBox c,string value){for(int i=0;i<c.Items.Count;i++)if(c.Items[i] is Choice&&((Choice)c.Items[i]).Value.Equals(value,StringComparison.OrdinalIgnoreCase)){c.SelectedIndex=i;return;}c.Items.Add(new Choice(value,"Current: "+value));c.SelectedIndex=c.Items.Count-1;}
@@ -440,7 +292,6 @@ internal static partial class Program
             }
         }
 
-        void RefreshInstallAction(){if(install!=null)install.IsEnabled=!busy&&SelectedPackage()!=null&&File.Exists(gamePath.Text);}
         void SelectGame(){var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Game executable (*.exe)|*.exe",CheckFileExists=true,Title="Choose the actual game executable"};if(dialog.ShowDialog(this)!=true)return;if(!IsAmd64(dialog.FileName)){ShowError(new AppError("E_GAME_EXE",50,"Choose a Windows x64 executable."));return;}var values=new Dictionary<string,string>{{"game.executable",dialog.FileName}};SaveSettings(values);gamePath.Text=dialog.FileName;FillInstallPackages(null);RefreshState();}
         void OpenGameIni(){if(!File.Exists(gamePath.Text))throw new AppError("E_GAME_EXE",50,"Choose a game first.");string path=FilePath.Combine(FilePath.GetDirectoryName(gamePath.Text),"OptiScaler.ini");if(!File.Exists(path))throw new AppError("E_INI_PATH",40,"This game does not have an OptiScaler.ini yet. Install a package first.");Shell(path);}
         bool CanDiscard(){return dirty.Count==0||ConfirmAction("Discard unsaved changes?","The INI editor has "+dirty.Count+" unsaved change"+(dirty.Count==1?"":"s")+". They are lost if you continue.","Discard changes",true);}
@@ -496,13 +347,13 @@ internal static partial class Program
             finally{notesLoading=false;if(!Dispatcher.HasShutdownStarted)refreshNotes.IsEnabled=!busy;}
         }
         void RefreshState(){
-            string latest=LatestBuild();if(!notesLoading){releaseNotes.Text=CachedReleaseNotes()??"Release notes are loading…";if(string.IsNullOrWhiteSpace(notesStatus.Text))notesStatus.Text=CachedReleaseNotes()==null?"Waiting for GitHub":"Saved release notes (online freshness not yet checked)";}packageVersion.Text=latest==null?"No package prepared":FilePath.GetFileName(latest);streamVersion.Text="Streamline  "+ReadStreamlineTag();enablerVersion.Text=ReadDlssEnablerInfo().Summary;openLatest.IsEnabled=!busy&&latest!=null;if(openEnablerFolder!=null)openEnablerFolder.IsEnabled=!busy;
+            string latest=LatestBuild();if(!notesLoading){releaseNotes.Text=CachedReleaseNotes()??"Release notes are loading…";if(string.IsNullOrWhiteSpace(notesStatus.Text))notesStatus.Text=CachedReleaseNotes()==null?"Waiting for GitHub":"Saved release notes (online freshness not yet checked)";}packageVersion.Text=latest==null?"No package prepared":FilePath.GetFileName(latest);streamVersion.Text=ReadStreamlineTag();enablerVersion.Text=ReadDlssEnablerInfo().Summary;openLatest.IsEnabled=!busy&&latest!=null;if(openEnablerFolder!=null)openEnablerFolder.IsEnabled=!busy;
             FillInstallPackages(SelectedPackage());
             RefreshLogs();RefreshGames();RefreshIniSubjects();UpdateDirty();
         }
         void RefreshLogs(){string previous=logFiles.SelectedItem as string;logFiles.Items.Clear();if(Directory.Exists(LogsRoot))foreach(string file in Directory.GetFiles(LogsRoot,"*.jsonl").Where(x=>FilePath.GetFileName(x)!="tests.jsonl").OrderByDescending(File.GetLastWriteTimeUtc))logFiles.Items.Add(FilePath.GetFileName(file));if(previous!=null&&logFiles.Items.Contains(previous))logFiles.SelectedItem=previous;else if(logFiles.Items.Count>0)logFiles.SelectedIndex=0;logFiles.IsEnabled=!busy&&logFiles.Items.Count>0;loadLogSession.IsEnabled=!busy&&logFiles.SelectedItem!=null;logFiles.ToolTip=logFiles.Items.Count==0?"No saved sessions yet":"Choose a previous operation";}
         void LoadLog(){if(logFiles.SelectedItem==null)return;logRows.Clear();foreach(string line in File.ReadLines(FilePath.Combine(LogsRoot,(string)logFiles.SelectedItem))){try{var item=Json.Deserialize<Dictionary<string,object>>(line);logRows.Add(new UiLogRow{Time=Convert.ToString(item["timestamp"]),Level=Convert.ToString(item["level"]),Code=Convert.ToString(item["code"]),Message=Convert.ToString(item["message"])});}catch{}}RenderLogs();}
-        void RenderLogs(){visibleRows.Clear();foreach(var row in logRows){if(levels.SelectedIndex==1&&row.Level=="INFO"||levels.SelectedIndex==2&&row.Level!="ERROR")continue;if(!string.IsNullOrWhiteSpace(search.Text)&&!(row.Time+row.Level+row.Code+row.Message).ToLowerInvariant().Contains(search.Text.ToLowerInvariant()))continue;visibleRows.Add(row);}emptyLog.Text=logRows.Count==0?"No events yet. Run an operation or load a session.":"No events match this filter.";emptyLog.Visibility=visibleRows.Count==0?Visibility.Visible:Visibility.Collapsed;}
+        void RenderLogs(){visibleRows.Clear();foreach(var row in logRows){if(levels.SelectedIndex==1&&row.Level=="INFO"||levels.SelectedIndex==2&&row.Level!="ERROR")continue;if(!string.IsNullOrWhiteSpace(search.Text)&&!(row.Time+row.Level+row.Code+row.Message).ToLowerInvariant().Contains(search.Text.ToLowerInvariant()))continue;visibleRows.Add(row);}emptyLog.Text=logRows.Count==0?"No events yet. Run an operation or load a session.":"No events match this filter.";emptyLogs.Visibility=visibleRows.Count==0?Visibility.Visible:Visibility.Collapsed;loadLastLog.Visibility=logRows.Count==0&&logFiles.Items.Count>0?Visibility.Visible:Visibility.Collapsed;}
         void Receive(string line){if(Dispatcher.HasShutdownStarted)return;Dispatcher.BeginInvoke(new Action(()=>{Append(line);var match=System.Text.RegularExpressions.Regex.Match(line,@"^\[([^\]]+)\] \[([^\]]+)\] (.*)$");if(match.Success){logRows.Add(new UiLogRow{Time=DateTime.Now.ToString("HH:mm:ss"),Level=match.Groups[1].Value,Code=match.Groups[2].Value,Message=match.Groups[3].Value});if(pageIndex==3)RenderLogs();}if(busy)status.Text=ShortStatus(line);}));}
         string ShortStatus(string line){if(line.Contains("Downloading"))return "Downloading files…";if(line.Contains("Extracting"))return "Preparing the package…";if(line.Contains("Checking GitHub"))return "Checking the latest release…";if(line.Contains("GAME_START"))return "Installing the selected package…";if(line.Contains("[WARN]"))return "Continuing with a warning. See Activity logs for details.";return "Working…";}
         // The live activity view keeps the most recent text only; full history stays in output/.logs.
@@ -522,7 +373,7 @@ internal static partial class Program
         }
         readonly TextBlock statusGlyph=new TextBlock();bool settingStatus;string statusKind;
         // Status text stays primary for readability; the leading glyph shows the outcome in shape and semantic colour.
-        void SetStatus(string text,string kind){settingStatus=true;try{status.Text=text;}finally{settingStatus=false;}ApplyStatusKind(kind);}
+        void SetStatus(string text,string kind){settingStatus=true;try{status.Text=text;}finally{settingStatus=false;}ApplyStatusKind(kind);if(kind!=null)Motion.Enter(status,4);}
         void ApplyStatusKind(string kind){
             statusKind=kind;status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
             if(kind==null){statusGlyph.Visibility=Visibility.Collapsed;status.ClearValue(System.Windows.Automation.AutomationProperties.NameProperty);return;}
@@ -545,7 +396,7 @@ internal static partial class Program
         }
         internal async Task<DlssEnablerUpdateResult> UpdateDlssEnablerFromPath(string path){
             if(busy)return null;
-            busy=true;foreach(var control in actions)control.IsEnabled=false;progress.Visibility=Visibility.Visible;
+            busy=true;foreach(var control in actions)control.IsEnabled=false;ShowProgress(true);
             status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");status.Text="Updating DLSS Enabler…";
             DlssEnablerUpdateResult updated=null;
             try{
@@ -561,14 +412,14 @@ internal static partial class Program
                 if(TestMode)throw;
                 ShowError(e);
             }finally{
-                busy=false;progress.Visibility=Visibility.Collapsed;foreach(var control in actions)control.IsEnabled=true;
+                busy=false;ShowProgress(false);foreach(var control in actions)control.IsEnabled=true;
                 RefreshState();if(SessionId!=null&&logFiles.Items.Contains(SessionId+".jsonl"))logFiles.SelectedItem=SessionId+".jsonl";
             }
             return updated;
         }
         async Task Execute(string action){
             if(busy)return;string game=gamePath.Text,package=SelectedPackage(),proxy=Selected(proxies),patch=patcher.IsChecked==true?"auto":"off";bool shouldOpen=openAfter.IsChecked==true;
-            if((action=="game"||action=="all")&&dirty.Count>0){if(!CanDiscard())return;LoadIni(editedIni);}busy=true;foreach(var control in actions)control.IsEnabled=false;progress.Visibility=Visibility.Visible;status.Text="Starting…";Force=force.IsChecked==true;NoOpen=true;NoPause=true;
+            if((action=="game"||action=="all")&&dirty.Count>0){if(!CanDiscard())return;LoadIni(editedIni);}busy=true;foreach(var control in actions)control.IsEnabled=false;ShowProgress(true);status.Text="Starting…";Force=force.IsChecked==true;NoOpen=true;NoPause=true;
             bool repairBatchMissing=false;
             try{
                 logRows.Clear();RenderLogs();BeginSession(action);
@@ -589,7 +440,7 @@ internal static partial class Program
                         }else SetStatus(DescribeException(e),"warning");
                     }else ShowError(e);
                 }else ShowError(e);
-            }finally{busy=false;progress.Visibility=Visibility.Collapsed;foreach(var control in actions)control.IsEnabled=true;RefreshState();if(SessionId!=null&&logFiles.Items.Contains(SessionId+".jsonl"))logFiles.SelectedItem=SessionId+".jsonl";}
+            }finally{busy=false;ShowProgress(false);foreach(var control in actions)control.IsEnabled=true;RefreshState();if(SessionId!=null&&logFiles.Items.Contains(SessionId+".jsonl"))logFiles.SelectedItem=SessionId+".jsonl";}
             if(repairBatchMissing)await Execute("all-repair");
         }
         [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr handle,int attribute,ref int value,int size);

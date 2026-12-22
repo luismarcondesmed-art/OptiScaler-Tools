@@ -16,7 +16,7 @@ internal static partial class Program
         void OpenApplicationSettings()
         {
             if(settingsDialog!=null){settingsDialog.Activate();return;}
-            var dialog=new Window{Owner=this,Title="Application settings",Width=780,Height=580,MinWidth=660,MinHeight=560,
+            var dialog=new Window{Owner=this,Title="Application settings",Width=880,Height=620,MinWidth=720,MinHeight=560,
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=harborMica?System.Windows.Media.Brushes.Transparent:Token("BgPrimary"),
                 Foreground=Token("TextPrimary"),FontFamily=FontFamily,FontSize=14,Resources=Resources};
             System.Windows.Media.TextOptions.SetTextFormattingMode(dialog,System.Windows.Media.TextFormattingMode.Ideal);
@@ -24,7 +24,7 @@ internal static partial class Program
             dialog.SourceInitialized+=(s,e)=>ApplyWindowChrome(dialog);
             settingsDialog=dialog;
             var layout=new DockPanel{Background=Token("Transparent")};
-            var frame=new Border{Padding=new Thickness(20),Background=Token("BgPrimary"),Child=layout};
+            var frame=new Border{Padding=new Thickness(24),Background=Token("BgPrimary"),Child=layout};
             var title=SectionHeading("Settings","\uE713",22);
             var result=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(0,6,0,0)};
             // App version and a manual GitHub check share the title row, so the dialog does not grow.
@@ -60,13 +60,13 @@ internal static partial class Program
             SelectionChangedEventHandler syncFromSidebar=(s,e)=>{if(themes.SelectedIndex!=harborThemePicker.SelectedIndex)themes.SelectedIndex=harborThemePicker.SelectedIndex;};
             if(harborThemePicker!=null)harborThemePicker.SelectionChanged+=syncFromSidebar;
             themes.SelectionChanged+=(s,e)=>{if(harborThemePicker!=null&&harborThemePicker.SelectedIndex!=themes.SelectedIndex)harborThemePicker.SelectedIndex=themes.SelectedIndex;};
-            var appearanceCard=Card(appearance,new Thickness(12));appearanceCard.Margin=new Thickness(0,0,0,12);appearance.Children.Add(themes);preferences.Children.Add(appearanceCard);
+            var appearanceCard=Card(appearance,new Thickness(16));appearanceCard.Margin=new Thickness(0,0,0,12);appearance.Children.Add(themes);preferences.Children.Add(appearanceCard);
 
             var startup=Column();
             startup.Children.Add(SectionHeading("Startup & downloads","\uE896"));
             // Preferences are saved as soon as they change; there is no separate Save button.
             Action<Action> autosave=change=>{try{change();result.Text="Saved.";}catch(Exception ex){result.Text=DescribeException(ex);}};
-            var gui=new CheckBox{Content="Open graphical interface",IsChecked=useGui.IsChecked,Margin=new Thickness(0,6,0,0)};
+            var gui=new CheckBox{Content="Open graphical interface",IsChecked=useGui.IsChecked,Margin=new Thickness(0,8,0,6)};
             var folder=new CheckBox{Content="Open folder on completion",IsChecked=openAfter.IsChecked};
             var checkUpdates=new CheckBox{Content="Check for updates on launch",IsChecked=Settings.Bool("app.check_updates"),
                 ToolTip="Checks GitHub for a newer nightly when the window opens and marks games that can be updated."};
@@ -83,11 +83,11 @@ internal static partial class Program
             openComponents.Margin=new Thickness(8,0,0,0);openComponents.ToolTip="Prepare, refresh or replace OptiScaler, Streamline and DLSS Enabler manually";
             DockPanel.SetDock(openComponents,Dock.Right);componentRow.Children.Add(openComponents);
             var componentInfo=new TextBlock{FontSize=12.5,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,
-                Text="Prepared: "+(preparedName??"none yet")+(preparedName!=null&&knownNightly!=null&&IsNewerNightly(knownNightly,preparedName)?" Â· newer: "+knownNightly:"")+". Updated automatically when you install or update."};
+                Text="Prepared: "+(preparedName??"none yet")+(preparedName!=null&&knownNightly!=null&&IsNewerNightly(knownNightly,preparedName)?" · newer: "+knownNightly:"")+". Updated automatically when you install or update."};
             componentInfo.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");
             AutomationProperties.SetName(componentInfo,"Component status");componentRow.Children.Add(componentInfo);
             startup.Children.Add(componentRow);
-            var startupCard=Card(startup,new Thickness(12));startupCard.Margin=new Thickness(0,0,0,12);preferences.Children.Add(startupCard);
+            var startupCard=Card(startup,new Thickness(16));startupCard.Margin=new Thickness(0,0,0,12);preferences.Children.Add(startupCard);
 
             var artwork=Column();artwork.Children.Add(SectionHeading("SteamGridDB","\uEB9F"));
             var secret=new PasswordBox{Password=ArtworkToken()??"",Padding=new Thickness(8),Margin=new Thickness(0,8,0,0),
@@ -111,7 +111,7 @@ internal static partial class Program
             var account=new Button{Content=ActionLabel("Get key"),Style=(Style)FindResource("Quiet"),Padding=new Thickness(8,7,8,7)};
             account.Click+=(s,e)=>Shell("https://www.steamgriddb.com/profile/preferences");
             artworkActions.Children.Add(account);artwork.Children.Add(artworkActions);
-            var artworkCard=Card(artwork,new Thickness(12));artworkCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(artworkCard);
+            var artworkCard=Card(artwork,new Thickness(16));artworkCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(artworkCard);
 
             var advanced=Column();advanced.Children.Add(SectionHeading("Advanced","\uE713"));
             var tools=new WrapPanel{Margin=new Thickness(0,8,0,0)};
@@ -122,7 +122,7 @@ internal static partial class Program
                 dialog.Close();SelectPage(3);await Execute("clear");});
             var logsLink=LabelledCommand("Activity logs","View activity logs","\uE9D9",()=>{dialog.Close();SelectPage(3);});
             tools.Children.Add(openToml);tools.Children.Add(clear);tools.Children.Add(logsLink);advanced.Children.Add(tools);
-            var advancedCard=Card(advanced,new Thickness(12));advancedCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(advancedCard);
+            var advancedCard=Card(advanced,new Thickness(16));advancedCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(advancedCard);
 
             var storage=Column();
             storage.Children.Add(SectionHeading("Storage","\uEDA2"));
@@ -141,7 +141,7 @@ internal static partial class Program
             AutomationProperties.SetName(deleteOldButton,"Delete old files");
             storageActions.Children.Add(optimizeButton);storageActions.Children.Add(clearCacheButton);storageActions.Children.Add(deleteOldButton);
             storage.Children.Add(storageActions);
-            var storageCard=Card(storage,new Thickness(12));storageCard.Margin=new Thickness(0);
+            var storageCard=Card(storage,new Thickness(16));storageCard.Margin=new Thickness(0);
             body.Children.Add(storageCard);
 
             // Measuring walks every package and backup (about 1 s on a real profile), so it runs off the UI thread.
@@ -226,7 +226,7 @@ internal static partial class Program
                 plain.Clear();secret.Clear();settingsDialog=null;
                 foreach(var action in new[]{openToml,clear,logsLink,optimizeButton,clearCacheButton,deleteOldButton})actions.Remove(action);
             };
-            dialog.Show();
+            AnimateDialog(dialog,layout);dialog.Show();
         }
     }
 }

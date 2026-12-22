@@ -20,6 +20,8 @@ Precedência: **instrução explícita do usuário → regras NÚCLEO do guia �
 - `Theme.xaml`: Dicionário base de recursos e `ControlTemplate`s (`SidebarItem`, `SidebarAction`, botões, combos, cards e inputs).
 - `HarborTheme.cs`: Controlador de temas `System`, `Dark` e `Light`, paleta semântica (`BgSidebar`, `BgPrimary`, `BgSurface`, `BgElevated`, `TextPrimary`, `TextMuted`), reação a `SystemEvents.UserPreferenceChanged` (`AppsUseLightTheme`) e persistência em `%APPDATA%/optiscaler_tool/theme.txt` (`theme-test.txt` em `TestMode`).
 - `HarborRefinements.cs` & `CompactInterface.cs`: Ajustes de densidade, cabeçalhos curtos com ícones Fluent, divisores (`GridSplitter`) e organização em duas/três colunas sem rolagem desnecessária em `1024×700` DIPs.
+- `MotionInterface.cs`: Movimento (`Motion`, 120/180/400 ms, desligado em `TestMode` e quando o Windows reduz animações) e painéis `HarborColumns`/`BarBelow`. O XAML guarda o estado final; o código só interpola até ele.
+- `PagesInterface.cs`: Construção de Components, Install, Library e Logs, níveis de layout (`ArrangeForSize`: normal, amplo ≥ 1500, ultrawide ≥ 2200 DIPs), estados vazios, `Facts`, `StatusLine` e `OptionCards`.
 - `NavigationInterface.cs`: Painel lateral inspirado no Windows `NavigationView` (`240` px expandido, `72` px compacto abaixo de `1120` DIPs, alternável via botão hambúrguer ou `Ctrl+B`), grupos `Games` e `Tools`, `Settings` no rodapé e navegação por teclado (`Tab`, setas, `Home`/`End`, `Enter`).
 - `Interface.cs`: Construção principal das 5 páginas (Components sem item visível na sidebar; aberta por Settings e `Alt+2`) (`Installed games`, `Components`, `Install a game`, `Configuration`, `Activity logs`), telas de ação por jogo (`Manage game`) e métodos de teste integrados.
 - `ApplicationSettingsInterface.cs`, `ArtworkInterface.cs`, `GameTitleInterface.cs`, `KeyboardInterface.cs` & `RayRegenerationInterface.cs`: Central `Settings`, galeria assíncrona SteamGridDB com thumbs/cache, identificação de títulos, atalhos globais e controles `[FSR-RR]`.
@@ -37,7 +39,7 @@ Precedência: **instrução explícita do usuário → regras NÚCLEO do guia �
    - Preservar todos os atalhos existentes:
      - `Alt+1`..`Alt+5`: `Installed games`, `Components`, `Install a game`, `Configuration`, `Activity logs`.
      - `Ctrl+B`: alternar sidebar expandida/compacta.
-     - `Ctrl+F`: focar busca (`Installed games`, `Configuration`, `Activity logs`).
+     - `/` ou `Ctrl+F` (`Esc` limpa a busca com texto): focar busca (`Installed games`, `Configuration`, `Activity logs`).
      - `Ctrl+S`: salvar alterações no editor `.ini`.
      - `Esc`: voltar de tela de ação do jogo para a biblioteca.
      - `F1`: exibir ajuda de atalhos.
@@ -46,6 +48,6 @@ Precedência: **instrução explícita do usuário → regras NÚCLEO do guia �
 
 Ao alterar a interface:
 1. Adicionar ou atualizar verificações automatizadas no método de teste WPF correspondente (executado via `--ui-test` em workspace isolado).
-2. Validar nos temas **Dark** e **Light** (e lógica **System**) nas resoluções desktop aplicáveis: `1920×1080`, `1440×900` e `1024×768` (respeitando o mínimo `1024×700` DIPs — registrar explicitamente que `390×844` não se aplica a esta janela desktop).
+2. Validar nos temas **Dark** e **Light** (e lógica **System**) nas resoluções desktop aplicáveis: `3440×1440`, `1920×1080`, `1440×900` e `1024×768` (respeitando o mínimo `1024×700` DIPs — registrar explicitamente que `390×844` não se aplica a esta janela desktop).
 3. Conferir contraste de texto/foco sobre superfícies, ordem de tabulação (`IsTabStop`, foco visível) e ações acessíveis sem depender exclusivamente de hover do mouse.
 4. Registrar em `docs/DESIGN-DECISIONS.md` a data, o que mudou, as métricas/testes executados, o caminho das capturas em `work/` ou `docs/design-validation/` e as limitações reais (ex.: leitor de tela real, DPI alto ou mudança ao vivo do tema do Windows se não tiverem sido exercitados manualmente).

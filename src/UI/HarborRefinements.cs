@@ -34,12 +34,24 @@ internal static partial class Program {
             else if(key.Contains("old files"))glyph="\uE823";
             else if(key.Contains("clear cache")||key.Contains("remove missing")||key.Contains("remove entry"))glyph="\uE74D";
             else if(key.Contains("repair"))glyph="\uE90F";
-            else if(key.Contains("locate"))glyph="\uE8B7";
+            else if(key.Contains("locate"))glyph="\uE721";
             else if(key.Contains("logs"))glyph="\uE9D9";
+            // Verbs win over the noun they act on.
+            if(key.StartsWith("save "))glyph="\uE74E";
+            else if(key.StartsWith("revert"))glyph="\uE7A7";
+            else if(key.StartsWith("retry")||key=="try again")glyph="\uE72C";
+            else if(key.StartsWith("apply")||key.StartsWith("use selected"))glyph="\uE73E";
+            else if(key.StartsWith("edit ini"))glyph="\uE70F";
+            else if(key.StartsWith("manage"))glyph="\uE76C";
+            else if(key=="steamgriddb"||key=="get key"||key=="get api key"||key=="identify online"||key.StartsWith("select game in"))glyph="\uE774";
+            else if(key=="clear search")glyph="\uE711";
+            else if(key=="change load method")glyph="\uE8AB";
+            else if(key=="components")glyph="\uE7B8";
+            else if(key=="detect from steam")glyph="\uE721";
             var text=new ActionText{Label=label,VerticalAlignment=VerticalAlignment.Center};
             text.SetBinding(TextBlock.ForegroundProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(Control),1)});
-            text.Inlines.Add(new Run(glyph){FontFamily=new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),FontSize=16});
-            text.Inlines.Add(new Run("  "+label));return text;
+            text.Inlines.Add(new Run(glyph){FontFamily=SidebarIconFont,FontSize=15,BaselineAlignment=BaselineAlignment.Center});
+            text.Inlines.Add(new Run("  "+label){BaselineAlignment=BaselineAlignment.Center});return text;
         }
         UIElement ManagementGroup(string title,string glyph,params Button[] buttons)
         {
@@ -51,7 +63,7 @@ internal static partial class Program {
                 button.MinHeight=36;button.Margin=new Thickness(0,0,0,2);
                 button.Padding=new Thickness(8,6,8,6);button.FontSize=14;section.Children.Add(button);
             }
-            var card=Card(section,new Thickness(8));card.Margin=new Thickness(0,0,6,0);
+            var card=Card(section,new Thickness(8));card.Margin=new Thickness(0,0,12,0);
             return card;
         }
         [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
@@ -96,7 +108,7 @@ internal static partial class Program {
         async void OpenArtworkGallery(InstalledGame game,bool icon){
             if(busy)return;
             if(string.IsNullOrWhiteSpace(ArtworkToken())){OpenArtworkSettings(game);status.Text="Configure a SteamGridDB API key, then choose artwork from the library.";return;}
-            var dialog=new Window{Owner=this,Title=icon?"Choose SteamGridDB game icon":"Choose SteamGridDB background",Width=860,Height=640,MinWidth=600,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=harborMica?Brushes.Transparent:Token("BgPrimary"),Foreground=Token("TextPrimary"),FontFamily=FontFamily,FontSize=14};
+            var dialog=new Window{Owner=this,Title=icon?"Choose SteamGridDB game icon":"Choose SteamGridDB background",Width=960,Height=680,MinWidth=600,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=harborMica?Brushes.Transparent:Token("BgPrimary"),Foreground=Token("TextPrimary"),FontFamily=FontFamily,FontSize=14};
             TextOptions.SetTextFormattingMode(dialog,TextFormattingMode.Ideal);
             TextOptions.SetTextRenderingMode(dialog,TextRenderingMode.Auto);
             dialog.SourceInitialized+=(s,e)=>ApplyWindowChrome(dialog);
@@ -105,30 +117,32 @@ internal static partial class Program {
             // The SteamGridDB game is chosen here, so a missing or wrong match never sends the user to another screen.
             var gameRow=new DockPanel{Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(gameRow,Dock.Top);dock.Children.Add(gameRow);
             var gameLabel=new TextBlock{Text="Game",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0),FontWeight=FontWeights.Medium};DockPanel.SetDock(gameLabel,Dock.Left);gameRow.Children.Add(gameLabel);
-            var matches=new ComboBox{Width=260,Margin=new Thickness(8,0,0,0)};UseCompactCombo(matches,"SteamGridDB game");DockPanel.SetDock(matches,Dock.Right);
+            var matches=new ComboBox{Width=260,Tag="Select a match",Margin=new Thickness(8,0,0,0)};UseCompactCombo(matches,"SteamGridDB game");DockPanel.SetDock(matches,Dock.Right);
             var findGames=new Button{Content=ActionLabel("Search"),Style=(Style)FindResource("Quiet"),Padding=new Thickness(12,6,12,6),Margin=new Thickness(8,0,0,0)};System.Windows.Automation.AutomationProperties.SetName(findGames,"Search SteamGridDB games");DockPanel.SetDock(findGames,Dock.Right);
             gameRow.Children.Add(matches);gameRow.Children.Add(findGames);
             var query=new TextBox{Text=game.Name,Padding=new Thickness(8,5,8,5),VerticalContentAlignment=VerticalAlignment.Center,ToolTip="Search SteamGridDB by game name"};System.Windows.Automation.AutomationProperties.SetName(query,"Search game name");gameRow.Children.Add(query);
             var message=new TextBlock{Text="Loading SteamGridDB artwork…",Margin=new Thickness(0,0,0,12),TextWrapping=TextWrapping.Wrap};DockPanel.SetDock(message,Dock.Top);dock.Children.Add(message);
-            var apply=new Button{Content=ActionLabel("Use selected artwork"),Style=(Style)FindResource("Primary"),IsEnabled=false,Margin=new Thickness(0,12,0,0),Padding=new Thickness(16)};DockPanel.SetDock(apply,Dock.Bottom);dock.Children.Add(apply);
+            var footer=new DockPanel{Margin=new Thickness(0,12,0,0),LastChildFill=false};DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);
+            var apply=new Button{Content=ActionLabel("Use selected artwork"),Style=(Style)FindResource("Primary"),IsEnabled=false};DockPanel.SetDock(apply,Dock.Right);footer.Children.Add(apply);
+            var retry=new Button{Content=ActionLabel("Retry preview"),Style=(Style)FindResource("Quiet"),Margin=new Thickness(0,0,8,0),Visibility=Visibility.Collapsed};DockPanel.SetDock(retry,Dock.Right);footer.Children.Add(retry);
             var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(260)});grid.ColumnDefinitions.Add(new ColumnDefinition());dock.Children.Add(grid);
-            var choices=new ListBox{Background=Token("BgSurface"),Foreground=Token("TextPrimary")};System.Windows.Automation.AutomationProperties.SetName(choices,"Available artwork");grid.Children.Add(choices);
+            var choices=new ListBox{ItemContainerStyle=(Style)FindResource("ListTile"),Foreground=Token("TextPrimary")};ScrollViewer.SetHorizontalScrollBarVisibility(choices,ScrollBarVisibility.Disabled);System.Windows.Automation.AutomationProperties.SetName(choices,"Available artwork");grid.Children.Add(choices);
             var tile=new FrameworkElementFactory(typeof(StackPanel));tile.SetValue(FrameworkElement.MarginProperty,new Thickness(8));
             var thumbnail=new FrameworkElementFactory(typeof(Image));thumbnail.SetValue(FrameworkElement.HeightProperty,72.0);thumbnail.SetValue(Image.StretchProperty,Stretch.Uniform);thumbnail.SetBinding(Image.SourceProperty,new System.Windows.Data.Binding("PreviewImage"));tile.AppendChild(thumbnail);
             var description=new FrameworkElementFactory(typeof(TextBlock));description.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);description.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Description"));tile.AppendChild(description);choices.ItemTemplate=new DataTemplate{VisualTree=tile};
-            var preview=new Image{Stretch=Stretch.Uniform,Margin=new Thickness(16)};Grid.SetColumn(preview,1);grid.Children.Add(preview);
+            var preview=new Image{Stretch=Stretch.Uniform};var previewCard=Card(preview,new Thickness(16));previewCard.Margin=new Thickness(12,0,0,0);Grid.SetColumn(previewCard,1);grid.Children.Add(previewCard);
             string selectedPath=null;int generation=0;ArtworkGame chosenGame=null;int listGeneration=0;
             Func<Task> loadPreview=async()=>{
                 int current=++generation;apply.IsEnabled=false;selectedPath=null;var image=choices.SelectedItem as ArtworkImage;if(image==null)return;
-                message.Text="Downloading preview…";preview.Source=null;
-                try{string file=await DownloadChosenArtwork(image,icon,true);if(current!=generation||!dialog.IsVisible)return;if(image.PreviewImage==null)image.PreviewImage=await Task.Run(()=>LoadArtworkPreview(file));if(current!=generation||!dialog.IsVisible)return;preview.Source=image.PreviewImage;selectedPath=file;apply.IsEnabled=true;message.Text="Select an image, then apply it. Artwork by "+(image.author==null?"Unknown":image.author.name);}
-                catch(Exception ex){if(current==generation)message.Text=DescribeException(ex);}
+                message.Text="Downloading preview…";preview.Source=null;retry.Visibility=Visibility.Collapsed;
+                try{string file=await DownloadChosenArtwork(image,icon,true);if(current!=generation||!dialog.IsVisible)return;if(image.PreviewImage==null)image.PreviewImage=await Task.Run(()=>LoadArtworkPreview(file));if(current!=generation||!dialog.IsVisible)return;preview.Source=image.PreviewImage;Motion.Fade(preview,Motion.Normal);selectedPath=file;apply.IsEnabled=true;message.Text="Select an image, then apply it. Artwork by "+(image.author==null?"Unknown":image.author.name);}
+                catch(Exception ex){if(current==generation){message.Text=DescribeException(ex);retry.Visibility=Visibility.Visible;}}
             };
             choices.SelectionChanged+=async(s,e)=>{if(e.Source==choices)await loadPreview();};
-            var retry=new Button{Content=ActionLabel("Retry preview"),Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(retry,Dock.Bottom);dock.Children.Insert(1,retry);retry.Click+=async(s,e)=>await loadPreview();
+            retry.Click+=async(s,e)=>await loadPreview();
             apply.Click+=async(s,e)=>{var image=choices.SelectedItem as ArtworkImage;if(image==null||selectedPath==null)return;apply.IsEnabled=false;choices.IsEnabled=false;message.Text="Downloading original image…";try{string original=await DownloadChosenArtwork(image,icon);if(!dialog.IsVisible)return;string target=icon?Path.Combine(GameProfileDirectory(game.Executable),"icon.png"):GameArtworkPath(game);Directory.CreateDirectory(Path.GetDirectoryName(target));File.Copy(original,target,true);if(chosenGame!=null){var saved=ReadArtwork(game.Executable)??new ArtworkRecord();saved.gameId=chosenGame.id;saved.title=chosenGame.name;SaveArtwork(game.Executable,saved);}heroSignature=null;RefreshGames();dialog.Close();}catch(Exception ex){message.Text=DescribeException(ex);}finally{apply.IsEnabled=true;choices.IsEnabled=true;}};
             Func<string,Task> loadImages=async identity=>{
-                int current=++listGeneration;generation++;choices.Items.Clear();preview.Source=null;selectedPath=null;apply.IsEnabled=false;
+                int current=++listGeneration;generation++;retry.Visibility=Visibility.Collapsed;choices.Items.Clear();preview.Source=null;selectedPath=null;apply.IsEnabled=false;
                 message.Text="Loading SteamGridDB artwork…";
                 try{
                     var images=await ArtworkApi<ArtworkImage>((icon?"icons/":"heroes/")+identity+"?mimes="+(icon?"image%2Fpng":"image%2Fpng,image%2Fjpeg")+"&nsfw=false&humor=false&epilepsy=false&limit=20");
@@ -164,7 +178,7 @@ internal static partial class Program {
             };
             findGames.Click+=async(s,e)=>await searchGames(false);
             query.KeyDown+=async(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;await searchGames(false);}};
-            dialog.Show();
+            AnimateDialog(dialog,dock);dialog.Show();
             try{
                 var record=ReadArtwork(game.Executable);
                 if(record!=null&&record.gameId>0){

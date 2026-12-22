@@ -17,17 +17,15 @@ internal static partial class Program
         {
             var page=Page("Configuration","Edit the selected game's or package's OptiScaler.ini.");
             var dock=new DockPanel();
-            var actionsBar=new DockPanel{Margin=new Thickness(0,8,0,0)};
             resetIni=IconCommand("Reset to defaults","\uE777",StageFactoryDefaults);
-            DockPanel.SetDock(resetIni,Dock.Left);actionsBar.Children.Add(resetIni);
-            saveIni=MakeButton("Save changes",async()=>await Execute("ini"),"Primary");
-            saveIni.Margin=new Thickness(0);DockPanel.SetDock(saveIni,Dock.Right);actionsBar.Children.Add(saveIni);
-            changes.VerticalAlignment=VerticalAlignment.Center;changes.Margin=new Thickness(8,0,8,0);actionsBar.Children.Add(changes);
+            saveIni=MakeButton("Save changes",async()=>await Execute("ini"),"Primary");saveIni.Margin=new Thickness(0,0,8,0);
+            changes.VerticalAlignment=VerticalAlignment.Center;changes.Margin=new Thickness(4,0,8,0);
+            var actionsBar=ActionBar(saveIni,resetIni,changes);
             DockPanel.SetDock(actionsBar,Dock.Bottom);dock.Children.Add(actionsBar);
 
-            var source=new Grid{Margin=new Thickness(0,0,0,8)};
+            var source=new Grid{Margin=new Thickness(0,0,0,10)};
             source.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(212)});
-            source.ColumnDefinitions.Add(new ColumnDefinition());
+            source.ColumnDefinitions.Add(new ColumnDefinition{MaxWidth=720});
             source.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             UseCompactCombo(iniTarget,"Configuration source");
             iniTarget.Items.Add("OptiScaler package");iniTarget.Items.Add("Installed application");iniTarget.SelectedIndex=0;
@@ -60,39 +58,49 @@ internal static partial class Program
             fullView.Content=ActionLabel("All settings");
             DockPanel.SetDock(views,Dock.Top);dock.Children.Add(views);
 
-            quickSettings.ColumnDefinitions.Add(new ColumnDefinition());
-            quickSettings.ColumnDefinitions.Add(new ColumnDefinition());
-            var rendering=Column();rendering.Margin=new Thickness(0,0,6,0);
-            rendering.Children.Add(FieldsCard("Upscaling","\uE740",ProfileFields.Take(3).ToArray(),3));
-            rendering.Children.Add(FieldsCard("Frame generation","\uE7F4",ProfileFields.Skip(3).Take(4).ToArray(),2));
-            quickSettings.Children.Add(rendering);
-            var compatibility=Column();compatibility.Margin=new Thickness(6,0,0,0);
+            Func<UIElement,UIElement> flat=card=>{((FrameworkElement)card).Margin=new Thickness(0);return card;};
+            quickSettings.Children.Add(flat(FieldsCard("Upscaling","\uE740",ProfileFields.Take(3).ToArray(),3)));
+            quickSettings.Children.Add(flat(FieldsCard("Frame generation","\uE7F4",ProfileFields.Skip(3).Take(4).ToArray(),2)));
             var spoofBox=Column();spoofBox.Children.Add(SectionHeading("GPU spoofing","\uE950"));
             foreach(var option in new[]{new Choice("auto","Automatic"),new Choice("off","Disabled"),new Choice("streamline","Streamline only"),new Choice("full","Full spoofing"),new Choice("custom","Custom settings")})spoof.Items.Add(option);
             SetChoice(spoof,"auto");UseCompactCombo(spoof,"GPU spoofing");spoof.Margin=new Thickness(0,8,0,0);spoofBox.Children.Add(spoof);
             spoof.SelectionChanged+=(s,e)=>{if(!loadingIni){dirty.Add("spoofing");SyncRawFromQuick();}UpdateSpoofHint();UpdateDirty();};
-            Watch(spoof);compatibility.Children.Add(Card(spoofBox,new Thickness(12)));
-            compatibility.Children.Add(BuildRayRegenerationCard());
-            Grid.SetColumn(compatibility,1);quickSettings.Children.Add(compatibility);
+            Watch(spoof);quickSettings.Children.Add(flat(Card(spoofBox,new Thickness(14,12,14,14))));
+            quickSettings.Children.Add(flat(BuildRayRegenerationCard()));
 
-            var advanced=Column();
-            advanced.Children.Add(FieldsCard("Models","\uE950",ProfileFields.Skip(7).ToArray(),3));
+            var models=flat(FieldsCard("Models","\uE950",ProfileFields.Skip(7).ToArray(),2));
+            var profileBox=Column();profileBox.Children.Add(SectionHeading("Profiles","\uE8A5"));
+            var profileHint=MutedText("Load a set of values into the editor, or keep the current ones as your default for new installations.");profileHint.Margin=new Thickness(0,4,0,10);profileBox.Children.Add(profileHint);
             var profiles=new WrapPanel();
-            profiles.Children.Add(MakeButton("Recommended profile",StageDefaults,"Quiet"));
-            profiles.Children.Add(MakeButton("Saved profile",StageSavedProfile,"Quiet"));
-            profiles.Children.Add(MakeButton("Save profile",SaveProfile,"Quiet"));
-            advanced.Children.Add(profiles);
+            foreach(var button in new[]{MakeButton("Recommended profile",StageDefaults),MakeButton("Saved profile",StageSavedProfile),MakeButton("Save profile",SaveProfile)})
+            {button.Margin=new Thickness(0,0,8,8);profiles.Children.Add(button);}
+            profileBox.Children.Add(profiles);
+            var profileCard=flat(Card(profileBox,new Thickness(14,12,14,6)));
+            var advanced=Columns(380,2);
 
-            var content=new Grid();
+            var content=new Grid();content.ColumnDefinitions.Add(new ColumnDefinition());content.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(0)});
             quickPane=Scroll(quickSettings);content.Children.Add(quickPane);
             var modelsPane=Scroll(advanced);content.Children.Add(modelsPane);
             BuildAllSettings();content.Children.Add(allSettings);
+            // Ultrawide shows quick controls and the complete list side by side, so the tabs step aside there.
             Action changeView=()=>{
-                quickPane.Visibility=quickView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
-                modelsPane.Visibility=modelsView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
-                allSettings.Visibility=fullView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+                bool split=layoutLevel==2;
+                quickPane.Visibility=split||quickView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+                modelsPane.Visibility=!split&&modelsView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
+                allSettings.Visibility=split||fullView.IsChecked==true?Visibility.Visible:Visibility.Collapsed;
                 if(fullView.IsChecked==true)RenderIniRows();
+                if(!split&&IsLoaded)Motion.Enter(quickView.IsChecked==true?quickPane:modelsView.IsChecked==true?(UIElement)modelsPane:allSettings,6);
             };
+            arrangeEditor=level=>{
+                var home=level==0?advanced:quickSettings;
+                foreach(var card in new[]{models,profileCard}){advanced.Children.Remove(card);quickSettings.Children.Remove(card);home.Children.Add(card);}
+                modelsView.Visibility=level==0?Visibility.Visible:Visibility.Collapsed;views.Visibility=level==2?Visibility.Collapsed:Visibility.Visible;
+                content.ColumnDefinitions[1].Width=level==2?new GridLength(1,GridUnitType.Star):new GridLength(0);
+                Grid.SetColumn(allSettings,level==2?1:0);allSettings.Margin=new Thickness(level==2?16:0,0,0,0);
+                if(level>0&&modelsView.IsChecked==true)quickView.IsChecked=true;
+                changeView();
+            };
+            arrangeEditor(0);
             quickView.Checked+=(s,e)=>changeView();modelsView.Checked+=(s,e)=>changeView();fullView.Checked+=(s,e)=>changeView();
             quickView.IsChecked=true;dock.Children.Add(content);AddBody(page,dock);UpdateDirty();
         }

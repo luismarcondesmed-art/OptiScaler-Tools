@@ -261,7 +261,7 @@ The interface uses Segoe UI Variable / Segoe UI, with 15–16 px body text and l
 
 - Tab / Shift+Tab: move focus; arrows: select games and options.
 - Enter / Space: activate the focused button. Enter in the SteamGridDB query runs Search.
-- Ctrl+F: focus search in Library, INI editor or Logs.
+- / or Ctrl+F: focus search in Library, INI editor or Logs. Esc clears a search.
 - Ctrl+S: save changes in the INI editor.
 - Alt+1 through Alt+5: Library, Update, Install, INI editor, Logs / Setup.
 - Esc: return from a game action. F1: show shortcut help.

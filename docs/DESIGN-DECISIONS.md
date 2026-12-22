@@ -332,3 +332,19 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
 - **Achado no teste**: a primeira versão usava `await`. Nos testes, o diálogo é aberto sem contexto de sincronização do WPF, então a continuação rodou numa thread do pool e lançou "The calling thread cannot access this object". O resultado passou a ser entregue com `Dispatcher.BeginInvoke`.
 - **Evidências**: build isolado com `200` `--self-test` e `197` `--ui-test`, incluindo "Application settings fit without scrolling".
 - **Limitações**: o ganho real não foi medido aqui, para não abrir o app contra o perfil real. As próximas execuções registram `ui/stall`, `startup/library-scan` e `perf/measure-storage` no diário, e o relatório mostra o antes e o depois. A construção da janela (cerca de 900 ms) continua síncrona.
+
+## 22/12/2026 — modernização global da interface
+- **Pedido**: a interface ficou para trás conforme novas funções entraram; corrigir globalmente segundo o Harbor, usar interfaces modernas como a do AMDNR de base, adicionar animações e interações e melhorar o uso de tela.
+- **Referência**: AMDNR (Adaptive Motion & Depth Neural Renderer, `github.com/3zwr1/AMD-NR---OptiScaler`) e seu launcher, vistos em imagens reais. Aproveitado: seções em colunas, cartões de opção, estado detectado antes de agir e barra de ação. Não copiado, por conflito com o Harbor: acento vermelho, gradientes, glow e barra colorida de seleção.
+- **Uso de tela**:
+  - `HarborColumns` distribui cartões em colunas com largura máxima; telas maiores ganham colunas em vez de campos esticados.
+  - Três níveis pela largura do conteúdo: normal, amplo (≥ 1500 DIPs) e ultrawide (≥ 2200). No amplo, *Models & profiles* entra em *Quick controls*. No ultrawide, controles rápidos e *All settings* aparecem lado a lado, sem abas.
+  - A biblioteca mostra instalação e configuração do jogo selecionado, lidas do INI. O subtítulo da página some em janelas baixas.
+- **Consistência**: estados de hover, pressionado, foco (anel de 2 px) e seleção no `Theme.xaml`; token `BgHover`; status com ponto semântico; níveis de log com cor e ícone; estados vazios com ação; página do jogo sem título repetido; altura dos cartões estável no hover; ícones por verbo; formulários de arte e nome sem texto sobre a imagem.
+- **Movimento** (`MotionInterface.cs`): 120/180/400 ms. O XAML guarda sempre o estado final e o código só interpola até ele, então desligar animações não muda o resultado. Segue a opção "Efeitos de animação" do Windows. A largura da sidebar muda na hora; só os rótulos aparecem gradualmente.
+- **Teclado**: `/` foca a busca da página, como `Ctrl+F`; `Esc` limpa a busca com texto. Os demais atalhos não mudaram.
+- **Evidências**: build isolado com `211` verificações `--self-test` (`200` no commit da interface, sem o suporte ao LMB) e `244` `--ui-test` (47 novas em `ModernInterfaceTests.cs`: movimento ligado e reduzido, pressionado, anel de foco, `/` e `Esc`, contraste ≥ 4,5:1 sobre `BgSurface`/`BgElevated`/`BgHover` nos dois temas, layout em 3440, 1920 e 1024). Capturas em `work/dev/ui-before/src` e `work/dev/ui-after/src`, com 3440×1440 incluído; revisão visual feita por amostragem nos dois temas.
+- **Limitações**:
+  - Uma rodada intermediária do `--self-test` falhou com `FileNotFoundException` durante uma instalação de teste, fora do código de interface. As seis rodadas seguintes do mesmo binário e o build final passaram; a causa não foi identificada.
+  - As animações foram verificadas por estado e valor, não a olho na janela real nem por taxa de quadros.
+  - Leitor de tela real, DPI acima de 100% e troca do tema do Windows com o app aberto não foram exercitados. `390×844` não se aplica a esta janela (mínimo 1024×700).
