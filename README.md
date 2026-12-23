@@ -134,8 +134,9 @@ Install, Update, Change proxy, OptiPatcher refresh, and Uninstall check whether 
 
 Select `bin\larp.exe` in the larp-more-better folder; the installation also covers `larp-znver5.exe`. The app recognizes this layout and applies its own profile:
 
-- GPU spoofing and fakenvapi are turned off. larp-more-better generates shaders for the GPU vendor it detects, so automatic spoofing on AMD or Intel makes it run its NVIDIA paths on the wrong GPU.
-- DLSS Enabler is offered as the DLSS frame-generation provider (`FGInput=nvngxfg`, `FGNvngxReplacement=Arturs`) when its DLL is in the package. It is used only if larp-more-better asks for DLSS frame generation.
+- GPU spoofing is turned off. larp-more-better generates shaders for the GPU vendor it detects, so automatic spoofing on AMD or Intel makes it run its NVIDIA paths on the wrong GPU.
+- Without an NVIDIA driver, fakenvapi is turned on and its low-latency output is set to LatencyFleX 2. The automatic choice, Anti-Lag 2, held every frame for about 185 ms with frame generation on. larp-more-better uses it only with `LARP_REFLEX = "on"`, shown below.
+- DLSS Enabler is offered as the DLSS frame-generation provider (`FGInput=nvngxfg`, `FGNvngxReplacement=LmbDlssEnabler`) when its DLL is in the package. The app installs a small adapter in `OptiScaler\custom\LmbDlssEnabler`, because larp-more-better omits two NGX parameters that DLSS Enabler needs, sends motion vectors in another scale and resets the history only for the first generated frame after a camera cut; its source is in `src/Native`. It is used only if larp-more-better asks for DLSS frame generation.
 
 On AMD or Intel, close the game and select **FSR** as the upscaler and as the frame-generation backend in `larp-launcher.exe` or the F10 menu. DLSS is unavailable there without spoofing. The app never edits `lmb.toml`; it logs `W_LMB_DLSS` while DLSS is still selected. Updates correct automatic values from older installations and keep explicit choices, with `W_LMB_SPOOFING` when DXGI spoofing was enabled by hand.
 
@@ -145,7 +146,11 @@ To use DLSS Enabler frame generation on AMD or Intel, keep FSR selected and add 
 [overrides]
 LARP_FG_BACKEND = "fsr"
 LARP_FRAME_GENERATOR = "dlss"
+LARP_REFLEX = "on"
+LARP_UPSCALER = "dittosr"
 ```
+
+`LARP_UPSCALER = "dittosr"` makes larp-more-better send DLSS upscaling to OptiScaler without GPU spoofing: DittoSR is not installed, so it falls back to DLSS, which OptiScaler answers. It stops working if DittoSR is installed in `bin\dittosr`. Use `"fsr"` to send FSR instead. While these lines are present, the launcher and F10 menu do not change those settings.
 
 Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiScaler turns on for this frame-generation input. Update the installation, or set `SpoofHAGS=false`, to turn it off again.
 

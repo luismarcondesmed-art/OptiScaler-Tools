@@ -9,6 +9,9 @@ using System.Text.RegularExpressions;
 // Its FSR path needs no spoofing, keeps the reactive/transparency masks and is intercepted by OptiScaler.
 internal static partial class Program
 {
+    const string LmbProvider="LmbDlssEnabler";
+    // Tests set it; otherwise NVIDIA's own driver library decides.
+    static bool? LmbNvapiPresent;
     static readonly string[] SpoofingKeys={"StreamlineSpoofing","Dxgi","Vulkan","VulkanExtensionSpoofing","Registry","User32","SpoofHAGS"};
 
     static bool IsLarpMoreBetter(string executable) {
@@ -24,18 +27,33 @@ internal static partial class Program
         var ini=new IniDocument(iniPath);
         if(keepExplicit) {
             foreach(string key in SpoofingKeys)if(IsAutomatic(ini.Get("Spoofing",key)))ini.Set("Spoofing",key,"false");
-            if(IsAutomatic(ini.Get("fakenvapi","UseFakenvapi")))ini.Set("fakenvapi","UseFakenvapi","false");
         } else ApplySpoofing(ini,"off");
+        ApplyLmbLowLatency(ini,keepExplicit);
+        bool enabler=File.Exists(Path.Combine(Path.GetDirectoryName(iniPath),"OptiScaler","dlss-enabler-headless.dll"));
         bool packageDefault=SameValue(ini.Get("FrameGen","FGInput"),"nvngxfg")&&SameValue(ini.Get("FrameGen","FGOutput"),"fsrfg")&&SameValue(ini.Get("FrameGen","FGNvngxReplacement"),"Combo");
         if(packageDefault||new[]{"FGInput","FGOutput","FGNvngxReplacement"}.All(x=>IsAutomatic(ini.Get("FrameGen",x)))) {
             // DLSS Enabler answers larp-more-better's native NGX frame generation; no spoofing is involved.
-            bool enabler=File.Exists(Path.Combine(Path.GetDirectoryName(iniPath),"OptiScaler","dlss-enabler-headless.dll"));
-            ini.Set("FrameGen","FGInput",enabler?"nvngxfg":"auto");ini.Set("FrameGen","FGOutput","auto");ini.Set("FrameGen","FGNvngxReplacement",enabler?"Arturs":"auto");
+            ini.Set("FrameGen","FGInput",enabler?"nvngxfg":"auto");ini.Set("FrameGen","FGOutput","auto");ini.Set("FrameGen","FGNvngxReplacement",enabler?LmbProvider:"auto");
         }
+        // Calling DLSS Enabler directly never shows a generated frame here, so earlier installations move to the adapter.
+        else if(enabler&&SameValue(ini.Get("FrameGen","FGInput"),"nvngxfg")&&SameValue(ini.Get("FrameGen","FGNvngxReplacement"),"Arturs"))ini.Set("FrameGen","FGNvngxReplacement",LmbProvider);
+        if(enabler)StageLmbProvider(Path.GetDirectoryName(iniPath));
         ini.Save(false);
         WriteEvent("INFO","LMB_PROFILE","Applied the larp-more-better profile: GPU spoofing off, native FSR input, DLSS Enabler frame generation when available.",null);
         if(SameValue(ini.Get("Spoofing","Dxgi"),"true"))
             WriteEvent("WARN","W_LMB_SPOOFING","DXGI spoofing is enabled explicitly for larp-more-better. On AMD or Intel GPUs it selects NVIDIA shaders and can corrupt the image; set GPU spoofing to Off.",null);
+    }
+    // fakenvapi answers larp-more-better's Reflex calls without GPU spoofing. Its automatic output, Anti-Lag 2, held every frame for
+    // about 185 ms with frame generation on; LatencyFleX 2 did not. NVIDIA GPUs keep their own Reflex.
+    static void ApplyLmbLowLatency(IniDocument ini,bool keepExplicit) {
+        bool nvidia=LmbNvapiPresent??File.Exists(Path.Combine(Environment.SystemDirectory,"nvapi64.dll"));
+        if(!keepExplicit||IsAutomatic(ini.Get("fakenvapi","UseFakenvapi")))ini.Set("fakenvapi","UseFakenvapi",nvidia?"false":"true");
+        if(!nvidia&&SameValue(ini.Get("fakenvapi","UseFakenvapi"),"true")&&IsAutomatic(ini.Get("fakenvapi","LowLatencyOutput")))ini.Set("fakenvapi","LowLatencyOutput","8");
+    }
+    // OptiScaler loads custom\<name>\dlssg. The adapter (src/Native) corrects the NGX parameters larp-more-better sends.
+    static void StageLmbProvider(string folder) {
+        string file=Path.Combine(folder,"OptiScaler","custom",LmbProvider,"dlssg","nvngx_dlssg.dll");Directory.CreateDirectory(Path.GetDirectoryName(file));
+        using(var resource=typeof(Program).Assembly.GetManifestResourceStream("LmbDlssEnabler.dll"))using(var target=File.Create(file))resource.CopyTo(target);
     }
     static bool IsAutomatic(string value) {return string.IsNullOrWhiteSpace(value)||SameValue(value,"auto");}
     static bool SameValue(string a,string b) {return string.Equals(a,b,StringComparison.OrdinalIgnoreCase);}

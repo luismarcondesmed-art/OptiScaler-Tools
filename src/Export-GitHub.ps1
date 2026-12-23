@@ -9,10 +9,10 @@ $package = Join-Path $stage 'optiscaler-tools'
 New-Item -ItemType Directory -Path $package -Force | Out-Null
 $files = @('README.md','AGENTS.md','.gitignore','OptiScaler-Tools.example.toml','PUBLISHING.md','THIRD-PARTY-NOTICES.md')
 $files += @(Get-ChildItem $PSScriptRoot -File | Where-Object { $_.Extension -in '.ps1' } | ForEach-Object { 'src/' + $_.Name })
-foreach ($folder in @('src/Core','src/UI','src/Tests','src/Setup','src/fixtures','src/assets','.github')) {
+foreach ($folder in @('src/Core','src/UI','src/Tests','src/Setup','src/Native','src/fixtures','src/assets','.github')) {
     $absolute = Join-Path $repoRoot $folder
     if (Test-Path -LiteralPath $absolute) {
-        $files += @(Get-ChildItem -LiteralPath $absolute -File -Recurse | Where-Object { $_.Extension -in '.cs','.xaml','.json','.ico','.png','.ttf','.yml','.yaml','.md' } | ForEach-Object { $_.FullName.Substring($repoRoot.Length + 1) })
+        $files += @(Get-ChildItem -LiteralPath $absolute -File -Recurse | Where-Object { $_.Extension -in '.cs','.xaml','.json','.ico','.png','.ttf','.yml','.yaml','.md','.cpp','.ps1' -or ($_.Extension -eq '.dll' -and $_.Directory.Name -eq 'Native') } | ForEach-Object { $_.FullName.Substring($repoRoot.Length + 1) })
     }
 }
 $files += @('docs/HARBOR-DESIGN-GUIDE.md','docs/PROJECT-BRIEF.md','docs/DESIGN-DECISIONS.md')

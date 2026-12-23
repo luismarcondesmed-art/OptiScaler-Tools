@@ -31,7 +31,7 @@ try {
         $writer.Close()
         foreach ($s in $fontStreams) { $s.Dispose() }
     }
-    & $compiler /nologo /optimize+ /target:winexe /main:Program /platform:anycpu $references "/win32icon:$icon" "/resource:$theme,Theme.xaml" "/resource:$PSScriptRoot\fixtures\nightly-20261023.json,NightlyReleaseFixture.json" "/resource:$gResources,$assemblyName.g.resources" "/out:$output" $sources
+    & $compiler /nologo /optimize+ /target:winexe /main:Program /platform:anycpu $references "/win32icon:$icon" "/resource:$theme,Theme.xaml" "/resource:$PSScriptRoot\fixtures\nightly-20261023.json,NightlyReleaseFixture.json" "/resource:$PSScriptRoot\Native\LmbDlssEnabler.dll,LmbDlssEnabler.dll" "/resource:$gResources,$assemblyName.g.resources" "/out:$output" $sources
     if ($LASTEXITCODE -ne 0) { throw 'Application compilation failed.' }
 } finally {
     if (Test-Path -LiteralPath $gResources) { Remove-Item -LiteralPath $gResources -Force }
