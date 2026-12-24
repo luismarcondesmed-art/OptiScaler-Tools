@@ -120,7 +120,18 @@ internal static partial class Program
     }
     static void Pause() { if(!NoPause) { Console.WriteLine("Press ENTER to close…"); Console.ReadLine(); } }
     static void Log(string s) { WriteEvent(s.StartsWith("ERROR")?"ERROR":s.StartsWith("WARNING")?"WARN":"INFO","EVENT",s,null); }
-    static FileStream AcquireLock() { Directory.CreateDirectory(DataRoot); return new FileStream(Path.Combine(DataRoot,".optiscaler.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
+    // The window scans for games in the background when it opens, so an action started right away waits for its turn.
+    static FileStream AcquireLock(int waitMs=15000) {
+        Directory.CreateDirectory(DataRoot);var waited=Stopwatch.StartNew();
+        for(;;) {
+            try{return new FileStream(Path.Combine(DataRoot,".optiscaler.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
+            catch(IOException e) {
+                if((e.HResult&0xFFFF)!=32)throw;
+                if(waited.ElapsedMilliseconds>=waitMs)throw new AppError("E_BUSY",54,"Another OptiScaler Tools operation is still running. Wait for it to finish and try again.");
+            }
+            Thread.Sleep(100);
+        }
+    }
     static void Open(string path) { if(!NoOpen && !TestMode) Process.Start(new ProcessStartInfo(path) { UseShellExecute=true }); }
     static void Menu() {
         while(true) {

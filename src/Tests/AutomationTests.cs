@@ -87,6 +87,24 @@ internal static partial class Program
             Check(Hash(held) == expected, "A file briefly held by another program, such as an antivirus, is verified after a short wait");
             release.Wait();
 
+            string lockRoot = Root;
+            try
+            {
+                Root = Path.Combine(dir, "lock-wait");
+                var first = AcquireLock();
+                bool busy = false;
+                try { AcquireLock(200).Dispose(); } catch (AppError e) { busy = e.Code == "E_BUSY"; }
+                Check(busy, "An operation that keeps running is reported as busy instead of a file error");
+                var finish = System.Threading.Tasks.Task.Run(() => { System.Threading.Thread.Sleep(300); first.Dispose(); });
+                AcquireLock().Dispose();
+                finish.Wait();
+                Check(true, "An action started during the startup scan waits for its turn");
+            }
+            finally
+            {
+                Root = lockRoot;
+            }
+
             string badgeIni = Path.Combine(folder, "OptiScaler.ini");
             Check(GameIssueKind(game) == null && game.PrimaryAction == "configure" && game.PrimaryLabel == "Configure", "A healthy game has no issue and offers Configure as its next step");
             File.Delete(badgeIni);

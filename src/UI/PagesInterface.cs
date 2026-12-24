@@ -245,7 +245,7 @@ internal static partial class Program
             icons.Children.Add(IconCommand("Import installed","\uE8B5",ImportInstalled));
             removeMissing=IconCommand("Remove missing","\uE74D",()=>{int n=RemoveMissingGames();RefreshGames();status.Text=n==0?"No missing games found.":"Removed "+n+" missing game entr"+(n==1?"y.":"ies.");});
             removeMissing.ToolTip="Remove registered games whose executable is no longer on disk.";icons.Children.Add(removeMissing);
-            icons.Children.Add(IconCommand("Refresh","\uE72C",()=>{using(var gate=AcquireLock())DiscoverGames();RefreshGames();}));
+            icons.Children.Add(IconCommand("Refresh","\uE72C",()=>{using(var gate=AcquireLock(2000))DiscoverGames();RefreshGames();}));
             foreach(Button icon in icons.Children)icon.Margin=new Thickness(2,0,0,0);
             updateAll=MakeButton("Update all",async()=>await Execute("all"));updateAll.FontSize=13.5;updateAll.Padding=new Thickness(12,7,14,7);updateAll.HorizontalAlignment=HorizontalAlignment.Left;updateAll.Margin=new Thickness(0);commands.Children.Add(updateAll);
             gameCount.Margin=new Thickness(2,0,0,8);gameCount.FontSize=13;gameCount.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");DockPanel.SetDock(gameCount,Dock.Top);pane.Children.Add(gameCount);
