@@ -31,7 +31,42 @@ internal static partial class Program
             Check(ini.Get("FrameGen","FGInput")=="nvngxfg"&&ini.Get("FrameGen","FGOutput")=="auto"&&ini.Get("FrameGen","FGNvngxReplacement")=="LmbDlssEnabler"&&ini.Get("Upscalers","Dx12Upscaler")=="auto"&&File.ReadAllText(installed).Contains("; Keep this comment"),"The larp-more-better profile offers DLSS Enabler frame generation and keeps comments");
             string adapter=Path.Combine(bin,"OptiScaler","custom","LmbDlssEnabler","dlssg","nvngx_dlssg.dll");
             Check(IsAmd64(adapter)&&ReadGameManifest(bin).files.ContainsKey(@"OptiScaler\custom\LmbDlssEnabler\dlssg\nvngx_dlssg.dll"),"The DLSS Enabler adapter for larp-more-better is installed as a managed file");
-            Check(File.ReadAllText(toml)==config,"lmb.toml is never modified");
+            Func<string,int> count=key=>File.ReadAllLines(toml).Count(x=>x.StartsWith(key+" ="));
+            Check(File.ReadAllText(toml)==config+"\n[overrides]\nLARP_FG_BACKEND = \"fsr\"\nLARP_FRAME_GENERATOR = \"dlss\"\nLARP_UPSCALER = \"dittosr\"\nLARP_REFLEX = \"on\"\n"&&File.ReadAllText(toml+".optiscaler-tools.bak")==config&&ReadGameManifest(bin).lmbOverrides.Length==4,"Installing adds the DLSS Enabler overrides to lmb.toml, keeps the rest and saves a backup");
+            InstallGame(exe,package,"dxgi","off",true).GetAwaiter().GetResult();
+            Check(count("LARP_UPSCALER")==1&&ReadGameManifest(bin).lmbOverrides.Length==4,"Updating does not repeat the lmb.toml overrides");
+            File.WriteAllText(toml,File.ReadAllText(toml).Replace("LARP_FRAME_GENERATOR = \"dlss\"\n","").Replace("LARP_REFLEX = \"on\"","LARP_REFLEX = \"off\""));
+            InstallGame(exe,package,"dxgi","off",true).GetAwaiter().GetResult();
+            Check(count("LARP_FRAME_GENERATOR")==0&&File.ReadAllText(toml).Contains("LARP_REFLEX = \"off\""),"Overrides the user removed or changed stay that way after updates");
+            RemoveLmbOverrides(exe,ReadGameManifest(bin).lmbOverrides);
+            Check(File.ReadAllText(toml)==config+"\n[overrides]\nLARP_REFLEX = \"off\"\n","Removing OptiScaler takes back only the unchanged lmb.toml lines the app added");
+            File.WriteAllText(toml,"[overrides]\r\nLARP_UPSCALER = \"fsr\"\r\n[ui]\r\n");Directory.CreateDirectory(Path.Combine(bin,"dittosr"));
+            string[] own=AddLmbOverrides(exe,null);
+            Check(File.ReadAllText(toml)=="[overrides]\r\nLARP_FG_BACKEND = \"fsr\"\r\nLARP_FRAME_GENERATOR = \"dlss\"\r\nLARP_REFLEX = \"on\"\r\nLARP_UPSCALER = \"fsr\"\r\n[ui]\r\n"&&own.Length==3,"An existing overrides section is extended and explicit values are kept");
+            File.WriteAllText(toml,"[ui]\n");AddLmbOverrides(exe,null);
+            Check(LmbOverrides(exe)["LARP_UPSCALER"]=="fsr","With DittoSR installed, FSR is requested so OptiScaler still answers the upscaler");
+            Directory.Delete(Path.Combine(bin,"dittosr"));
+            File.WriteAllText(toml,"overrides = { LARP_REFLEX = \"on\" }\n");AddLmbOverrides(exe,null);
+            Check(File.ReadAllText(toml)=="overrides = { LARP_REFLEX = \"on\" }\n","An inline overrides table is left alone");
+            LmbNvapiPresent=true;File.WriteAllText(toml,config);AddLmbOverrides(exe,null);
+            Check(File.ReadAllText(toml)==config,"NVIDIA GPUs keep lmb.toml unchanged");LmbNvapiPresent=false;
+
+            // Between updates, OptiScaler's menu can save automatic values and files can go missing.
+            RegisterGame(ReadGameManifest(bin));
+            Check(RepairLarpMoreBetterGames()==0,"A healthy larp-more-better installation is not changed");
+            ini=new IniDocument(installed);ini.Set("Spoofing","SpoofHAGS","auto");ini.Set("Upscalers","Dx12Upscaler","xess");ini.Save(false);File.WriteAllText(adapter,"old adapter");
+            string untouched=File.ReadAllText(toml);
+            Check(RepairLarpMoreBetterGames()==1&&RepairLarpMoreBetterGames()==0,"A drifted larp-more-better installation is corrected once");
+            ini=new IniDocument(installed);
+            Check(ini.Get("Spoofing","SpoofHAGS")=="false"&&ini.Get("Upscalers","Dx12Upscaler")=="xess"&&File.ReadAllText(installed).Contains("; Keep this comment")&&IsAmd64(adapter)&&ReadGameManifest(bin).files[LmbAdapterFile]==Hash(adapter)&&File.ReadAllText(toml)==untouched,"The automatic correction restores the profile and adapter and keeps choices, comments and lmb.toml");
+            Check(File.ReadAllText(Path.Combine(GameProfileDirectory(exe),"OptiScaler.ini"))==File.ReadAllText(installed),"The corrected INI is saved to the game's profile");
+            ini.Set("Upscalers","Dx12Upscaler","auto");ini.Save(false);
+
+            string described=Path.Combine(dir,"described.ini");
+            File.WriteAllText(described,"[FrameGen]\n; Or the name of a custom FG\nFGNvngxReplacement=auto\n[fakenvapi]\n; 8 - LatencyFleX 2\nLowLatencyOutput=auto\n");
+            Check(LmbMissingFeatures(described).Count==0&&LmbMissingFeatures(Path.Combine(package,"OptiScaler.ini")).Count==0,"A nightly that documents the larp-more-better features is accepted");
+            File.WriteAllText(described,"[FrameGen]\n; None, Arturs\nFGNvngxReplacement=auto\n[fakenvapi]\n; 9 - LatencyFleX 2\nLowLatencyOutput=auto\n");
+            Check(LmbMissingFeatures(described).Count==2,"A nightly that renames the larp-more-better features is reported");
             string bare=Path.Combine(dir,"OptiScaler.ini");File.WriteAllText(bare,"[FrameGen]\nFGInput=nvngxfg\nFGOutput=fsrfg\nFGNvngxReplacement=Combo\n");ApplyLarpMoreBetterProfile(bare,false);
             Check(new[]{"FGInput","FGOutput","FGNvngxReplacement"}.All(x=>new IniDocument(bare).Get("FrameGen",x)=="auto")&&!Directory.Exists(Path.Combine(dir,"OptiScaler")),"Without DLSS Enabler the larp-more-better profile leaves DLSS frame generation off");
 

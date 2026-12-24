@@ -85,7 +85,7 @@ optipatcher = 'auto'
 
 With `app.gui = true`, starting without arguments opens the graphical interface. With `false`, it opens the console and prepares the latest nightly. `--gui` forces the interface. Explicit commands use CLI mode.
 
-With `app.check_updates = true` (the default), the window checks GitHub for the newest nightly when it opens and marks each game that runs an older official nightly as **Update available**. With `false`, nothing is requested at startup; **Refresh** on the Package updates page checks on demand. The last known release is cached, so the badge also works offline. Path Tracing installations are never flagged.
+With `app.check_updates = true` (the default), the window checks GitHub for the newest nightly when it opens and marks each game that runs an older official nightly as **Update available**. With `false`, nothing is requested at startup; **Refresh** on the Package updates page checks on demand. The last known release is cached, so the badge also works offline. Path Tracing installations are flagged only when a newer Path Tracing package for the same game is available. Updating uses that package and never switches to an official nightly by itself, because official nightlies do not include FSR Ray Regeneration. The package selector on the game page also lists the prepared official nightlies, so any game can return to an earlier version.
 
 `proxy` accepts `auto`, `dxgi`, `asi`, or `winmm`. `optipatcher` accepts `auto` or `off`. The `[ini]` values define the default profile used when preparing new packages. The supplied configuration documents every supported key. The parser supports these named tables, quoted strings, booleans, and comments; it is not a general-purpose TOML implementation. Unknown or duplicate keys and invalid values produce `E_CONFIG` with the line number.
 
@@ -138,9 +138,9 @@ Select `bin\larp.exe` in the larp-more-better folder; the installation also cove
 - Without an NVIDIA driver, fakenvapi is turned on and its low-latency output is set to LatencyFleX 2. The automatic choice, Anti-Lag 2, held every frame for about 185 ms with frame generation on. larp-more-better uses it only with `LARP_REFLEX = "on"`, shown below.
 - DLSS Enabler is offered as the DLSS frame-generation provider (`FGInput=nvngxfg`, `FGNvngxReplacement=LmbDlssEnabler`) when its DLL is in the package. The app installs a small adapter in `OptiScaler\custom\LmbDlssEnabler`, because larp-more-better omits two NGX parameters that DLSS Enabler needs, sends motion vectors in another scale and resets the history only for the first generated frame after a camera cut; its source is in `src/Native`. It is used only if larp-more-better asks for DLSS frame generation.
 
-On AMD or Intel, close the game and select **FSR** as the upscaler and as the frame-generation backend in `larp-launcher.exe` or the F10 menu. DLSS is unavailable there without spoofing. The app never edits `lmb.toml`; it logs `W_LMB_DLSS` while DLSS is still selected. Updates correct automatic values from older installations and keep explicit choices, with `W_LMB_SPOOFING` when DXGI spoofing was enabled by hand.
+The profile is applied again on every OptiScaler version, so larp-more-better updates like any other game. Automatic values are corrected and explicit choices are kept, with `W_LMB_SPOOFING` when DXGI spoofing was enabled by hand. When the window opens, the app also corrects automatic values and a missing or old adapter, with a backup, if the game is closed (`LMB_REPAIRED`). `W_LMB_COMPAT` warns when a new version no longer documents an option the profile needs; **Update OptiScaler** can return to an earlier prepared version.
 
-To use DLSS Enabler frame generation on AMD or Intel, keep FSR selected and add these lines to `lmb.toml` with the game and launcher closed. Selecting DLSS in the launcher does not work, because it accepts only NVIDIA RTX GPUs. This setup is experimental.
+Selecting DLSS in the launcher works only on NVIDIA RTX GPUs. On AMD or Intel, when DLSS Enabler is in the package, installing or updating adds these lines to `lmb.toml` if they are absent. Close the game and its launcher first. This setup is experimental.
 
 ```toml
 [overrides]
@@ -150,9 +150,11 @@ LARP_REFLEX = "on"
 LARP_UPSCALER = "dittosr"
 ```
 
-`LARP_UPSCALER = "dittosr"` makes larp-more-better send DLSS upscaling to OptiScaler without GPU spoofing: DittoSR is not installed, so it falls back to DLSS, which OptiScaler answers. It stops working if DittoSR is installed in `bin\dittosr`. Use `"fsr"` to send FSR instead. While these lines are present, the launcher and F10 menu do not change those settings.
+`LARP_UPSCALER = "dittosr"` makes larp-more-better send DLSS upscaling to OptiScaler without GPU spoofing: DittoSR is not installed, so it falls back to DLSS, which OptiScaler answers. It stops working if DittoSR is installed in `bin\dittosr`. Use `"fsr"` to send FSR instead. While these lines are present, the launcher and F10 menu do not change those settings. Without them, select **FSR** in the launcher; `W_LMB_DLSS` is logged while DLSS is selected.
 
-Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiScaler turns on for this frame-generation input. Update the installation, or set `SpoofHAGS=false`, to turn it off again.
+Values already in `lmb.toml` are kept, and the previous file is saved as `lmb.toml.optiscaler-tools.bak`. To opt out, change or delete a line: updates do not add it again. Removing OptiScaler takes back the lines the app added and you did not change.
+
+Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiScaler turns on for this frame-generation input. The app corrects it the next time its window opens or the installation is updated.
 
 ## Installed games and Update all
 

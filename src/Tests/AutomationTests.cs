@@ -39,7 +39,53 @@ internal static partial class Program
             File.WriteAllText(Path.Combine(folder, "OptiScaler-Tools.install.json"), Json.Serialize(manifest));
             game.LastResult = "Installed";
             Check(!game.UpdateAvailable, "Path Tracing installations are not flagged for official nightly updates");
+
+            string savedRoot = Root;
+            try
+            {
+                Root = Path.Combine(dir, "update-target");
+                Func<string, string, string> build = (name, linked) =>
+                {
+                    string target = Path.Combine(BuildsRoot, "path-tracing", name);
+                    Directory.CreateDirectory(target);
+                    File.WriteAllBytes(Path.Combine(target, "OptiScaler.dll"), PeFixture());
+                    File.WriteAllText(Path.Combine(target, "OptiScaler.ini"), "[FSR-RR]\nEnabled=true\n");
+                    File.WriteAllText(Path.Combine(target, "instalacao.json"), Json.Serialize(new { optiscaler = name, linkedUtc = linked, pathTracingExecutables = new[] { "Badge.exe" } }));
+                    return target;
+                };
+                string first = build(manifest.optiscaler, "2026-11-05T10:00:00Z");
+                Check(!game.UpdateAvailable && GameUpdatePackage(manifest, null) == first, "A Path Tracing game with the newest build is current");
+                string second = build("nightly-20261201-120000-badge-rr", "2026-12-01T10:00:00Z");
+                Check(game.UpdateAvailable && GameUpdateTarget(game) == "nightly-20261201-120000-badge-rr" && GameUpdatePackage(manifest, null) == second, "A newer Path Tracing build of the same game is offered and used by updates");
+                File.Delete(Path.Combine(first, "instalacao.json"));
+                Check(GameUpdatePackage(manifest, null) == second, "A Path Tracing game whose package was deleted can still update to a newer build");
+                File.Delete(Path.Combine(second, "instalacao.json"));
+                bool missing = false;
+                try { GameUpdatePackage(manifest, null); } catch (AppError e) { missing = e.Code == "E_PACKAGE"; }
+                Check(missing && !game.UpdateAvailable, "Without any Path Tracing build, an update never switches to an official nightly by itself");
+                foreach (string tag in new[] { "nightly-20261101", "nightly-20261203" })
+                {
+                    string target = Path.Combine(BuildsRoot, tag);
+                    Directory.CreateDirectory(target);
+                    File.WriteAllBytes(Path.Combine(target, "OptiScaler.dll"), PeFixture());
+                    File.WriteAllText(Path.Combine(target, "OptiScaler.ini"), "[FrameGen]\n");
+                    File.WriteAllText(Path.Combine(target, "instalacao.json"), Json.Serialize(new { optiscaler = tag }));
+                }
+                Check(string.Join(",", OfficialPackages().Select(x => x.optiscaler)) == "nightly-20261203,nightly-20261101", "Prepared official nightlies are listed newest first, so a game can return to an earlier one");
+            }
+            finally
+            {
+                Root = savedRoot;
+            }
             Check(!Json.Serialize(new GameLibrary { games = { game } }).Contains("UpdateAvailable"), "The computed update flag is not written to the game library");
+
+            string held = Path.Combine(dir, "held.dll");
+            File.WriteAllText(held, "content");
+            string expected = Hash(held);
+            var scanner = new FileStream(held, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var release = System.Threading.Tasks.Task.Run(() => { System.Threading.Thread.Sleep(300); scanner.Dispose(); });
+            Check(Hash(held) == expected, "A file briefly held by another program, such as an antivirus, is verified after a short wait");
+            release.Wait();
 
             string badgeIni = Path.Combine(folder, "OptiScaler.ini");
             Check(GameIssueKind(game) == null && game.PrimaryAction == "configure" && game.PrimaryLabel == "Configure", "A healthy game has no issue and offers Configure as its next step");

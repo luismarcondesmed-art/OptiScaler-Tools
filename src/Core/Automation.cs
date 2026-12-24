@@ -79,21 +79,10 @@ internal static partial class Program
         return match.Groups[1].Value + (match.Groups[2].Success ? match.Groups[2].Value : "000000");
     }
 
-    // Path Tracing builds are chosen explicitly per game and are never flagged.
+    // Path Tracing games are flagged only for a newer Path Tracing build of the same game.
     static bool GameUpdateAvailable(InstalledGame game)
     {
-        if (game == null || !File.Exists(game.Executable))
-        {
-            return false;
-        }
-
-        var manifest = ReadGameManifest(game.Folder);
-        if (manifest == null || manifest.pathTracing)
-        {
-            return false;
-        }
-
-        return IsNewerNightly(LatestKnownNightly(), manifest.optiscaler ?? game.OptiScaler);
+        return GameUpdateTarget(game) != null;
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]

@@ -13,6 +13,7 @@ internal static partial class Program
         public string executable {get;set;} public string optiscaler {get;set;} public string streamline {get;set;}
         public string proxy {get;set;} public string patcher {get;set;} public string backup {get;set;}
         public string patcherMode {get;set;} public string updatedUtc {get;set;} public bool pathTracing {get;set;}
+        public string[] lmbOverrides {get;set;}
         public Dictionary<string,string> files {get;set;}
     }
     internal static int SetupMain(string[] args) {
@@ -210,8 +211,9 @@ internal static partial class Program
             if(proxy=="asi")File.Copy(Path.Combine(SourceRoot,"asi_loader","asiloader.dll"),Path.Combine(staging,"version.dll"));
             if(preserveIni)PreserveGameSettings(game,staging,executable);
             bool larp=IsLarpMoreBetter(executable);if(larp)ApplyLarpMoreBetterProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni);
+            var lmbMissing=larp?LmbMissingFeatures(Path.Combine(package,"OptiScaler.ini")):new List<string>();
             string patcher=await AddPatcher(executable,staging,patcherMode);
-            var manifest=new GameManifest {executable=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,patcherMode=patcherMode,pathTracing=pathTracing,updatedUtc=DateTime.UtcNow.ToString("o"),backup=backup,files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)};
+            var manifest=new GameManifest {executable=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,patcherMode=patcherMode,pathTracing=pathTracing,lmbOverrides=previous==null?null:previous.lmbOverrides,updatedUtc=DateTime.UtcNow.ToString("o"),backup=backup,files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)};
             foreach(string file in SafeFiles(staging))manifest.files[file.Substring(staging.Length+1)]=Hash(file);
             // Prevent overwriting executable files or unrelated existing proxy names before any write.
             foreach(string relative in manifest.files.Keys) {
@@ -228,6 +230,11 @@ internal static partial class Program
                 transaction.Put(manifestFile,"OptiScaler-Tools.install.json");transaction.Commit();
             }
             WriteEvent("INFO","GAME_SUCCESS","Installation completed and files verified. Proxy: "+name+"; OptiPatcher: "+patcher,new{game=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,backup=backup});
+            if(larp)try {
+                manifest.lmbOverrides=AddLmbOverrides(executable,manifest.lmbOverrides);
+                File.WriteAllText(Path.Combine(game,"OptiScaler-Tools.install.json"),Json.Serialize(manifest));
+            } catch(Exception e) {WriteEvent("WARN","W_LMB_SETTINGS","Installation succeeded, but lmb.toml could not be prepared for DLSS Enabler. Add the lines from the README yourself.",new{code=ErrorCode(e),error=DescribeException(e)});}
+            if(lmbMissing.Count>0)WriteEvent("WARN","W_LMB_COMPAT","This OptiScaler version no longer documents "+string.Join(" or ",lmbMissing)+", which the larp-more-better profile uses. If frame generation or Reflex stops working, choose the previous version in Update OptiScaler.",new{optiscaler=SessionOpti});
             try{RegisterGame(manifest);}catch(Exception e){WriteEvent("WARN","W_GAME_LIBRARY","Installation succeeded, but the installed-games list could not be saved. Use Import installed to retry.",new{code=ErrorCode(e),error=DescribeException(e)});}
             if(larp)WarnLarpMoreBetterSettings(executable);
             Log("The game was not launched; runtime compatibility has not been verified.");

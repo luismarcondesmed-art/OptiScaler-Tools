@@ -145,7 +145,7 @@ internal static partial class Program
         try {
             using(var scope=new UiSnapshotScope()) {
                 Root=shellSandbox;
-                var window=new MainWindow();window.WindowStartupLocation=System.Windows.WindowStartupLocation.Manual;window.Left=-20000;window.Top=-20000;
+                var window=new MainWindow();window.SourceInitialized+=(s,e)=>((System.Windows.Interop.HwndSource)System.Windows.PresentationSource.FromVisual(window)).AddHook(AllowLargeTestWindow);window.WindowStartupLocation=System.Windows.WindowStartupLocation.Manual;window.Left=-20000;window.Top=-20000;
                 window.Show();PumpDispatcher();window.TestHarborThemes();window.TestFluentNavigation();window.CapturePages(CaptureDir);
                 Check(window.IsLoaded,"All five WPF pages render without downloading files");window.Close();
                 Root=baseRoot;
@@ -162,6 +162,11 @@ internal static partial class Program
             try { if(cleanupBase && Directory.Exists(baseRoot)) Directory.Delete(baseRoot,true); } catch { }
         }
     }
+    // Windows limits a window to the size of the desktop. Layout tests need ultrawide sizes on any monitor.
+    static IntPtr AllowLargeTestWindow(IntPtr window,int message,IntPtr wide,IntPtr data,ref bool handled) {
+        if(message==0x0024){System.Runtime.InteropServices.Marshal.WriteInt32(data,32,8000);System.Runtime.InteropServices.Marshal.WriteInt32(data,36,8000);}
+        return IntPtr.Zero;
+    }
     sealed class UiSnapshotScope:IDisposable {public void Dispose(){LogReceived=null;}}
     static void HttpClientStateTest() {
         string original=Root;var originalHttp=Http;bool originalTest=TestMode;
@@ -169,7 +174,7 @@ internal static partial class Program
         try {
             Root=testDir;TestMode=true;Directory.CreateDirectory(Root);var fixture=new FixtureHandler();Http=new System.Net.Http.HttpClient(fixture);
             Directory.CreateDirectory(Path.Combine(SourceRoot,"dlssenabler"));File.WriteAllText(Path.Combine(SourceRoot,"dlssenabler","version.dll"),"fixture-enabler");
-            var window=new MainWindow();window.WindowStartupLocation=System.Windows.WindowStartupLocation.Manual;window.Left=-20000;window.Top=-20000;
+            var window=new MainWindow();window.SourceInitialized+=(s,e)=>((System.Windows.Interop.HwndSource)System.Windows.PresentationSource.FromVisual(window)).AddHook(AllowLargeTestWindow);window.WindowStartupLocation=System.Windows.WindowStartupLocation.Manual;window.Left=-20000;window.Top=-20000;
             var frame=new System.Windows.Threading.DispatcherFrame();
             window.ContentRendered+=async(s,e)=> {
                 try {await window.TestUpdate();Check(File.Exists(Path.Combine(LatestBuild(),"optiscaler","streamline","sl.test.dll"))&&window.ReadyAfterTest,"Update completes through the WPF interface without blocking the window");await window.TestDlssEnablerUi();window.TestIniEditor();await window.TestGameLibrary();await window.TestEditorWorkflow();await window.TestPathTracingPackages();await window.TestAutomation();await window.TestAppUpdateUi(fixture);window.TestBusyGameList();await window.TestModernInterface();}

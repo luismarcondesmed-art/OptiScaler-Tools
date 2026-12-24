@@ -69,7 +69,7 @@ internal static partial class Program
             Loaded+=async(s,e)=>{try{
                 // The constructor already showed the saved library; scanning for new games runs off the UI thread so the
                 // window renders first, then the lists refresh with what the scan found.
-                using(UsageTimer("startup","library-scan"))await Task.Run(()=>{using(var gate=AcquireLock()){Organize();DiscoverGames();}});
+                using(UsageTimer("startup","library-scan"))await Task.Run(()=>{using(var gate=AcquireLock()){Organize();DiscoverGames();RepairLarpMoreBetterGames();}});
                 if(Dispatcher.HasShutdownStarted)return;using(UsageTimer("startup","refresh-state"))RefreshState();using(UsageTimer("startup","ini-load"))LoadPackageIni(false);Append("Ready.");if(!TestMode&&Settings.Bool("app.check_updates")){await LoadLatestNotes();await CheckForAppUpdate(false);}else if(!TestMode)notesStatus.Text="Automatic update check is off. Use Refresh to check now.";}catch(Exception ex){ShowError(ex);}};
             Closing+=(s,e)=>{if(busy){e.Cancel=true;status.Text="Please wait for the current operation to finish.";}else if(!CanDiscard()||!ConfirmLeaveGameSettings())e.Cancel=true;};
             Closed+=(s,e)=>{LogReceived=null;StopUsageMonitor();};
@@ -280,9 +280,10 @@ internal static partial class Program
             managedPackage.Items.Clear();
             managedPackage.Items.Add(new Choice("","Latest official nightly"));
             AddPathTracingChoices(managedPackage,game.Executable);
+            foreach(var package in OfficialPackages())managedPackage.Items.Add(new Choice(package.Folder,"Official  ·  "+package.optiscaler));
             var manifest=ReadGameManifest(game.Folder);
             if(!UsesPathTracingPackage(manifest)){managedPackage.SelectedIndex=0;return;}
-            var installed=InstalledPathTracingPackage(manifest);
+            var installed=NewerPathTracingPackage(manifest)??InstalledPathTracingPackage(manifest);
             if(installed!=null)managedPackage.SelectedItem=managedPackage.Items.OfType<Choice>().FirstOrDefault(x=>x.Value==installed.Folder);
             else
             {

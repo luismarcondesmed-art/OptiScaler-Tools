@@ -166,7 +166,13 @@ internal static partial class Program
             .ThenBy(x=>x.name.EndsWith(".zip",StringComparison.OrdinalIgnoreCase)?0:1).FirstOrDefault();
         if(a==null) throw new Exception("No compatible Windows x64 package is available. Assets: "+string.Join(", ",r.assets.Select(x=>x.name))); return a;
     }
-    static string Hash(string path) { using(var sha=SHA256.Create()) using(var f=File.OpenRead(path)) return BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant(); }
+    // Antivirus software can hold a file open for a moment right after it is copied.
+    static FileStream OpenShared(string path) {
+        for(int attempt=0;;attempt++)
+            try{return File.OpenRead(path);}
+            catch(IOException e){if((e.HResult&0xFFFF)!=32||attempt>=10)throw;System.Threading.Thread.Sleep(100);}
+    }
+    static string Hash(string path) { using(var sha=SHA256.Create()) using(var f=OpenShared(path)) return BitConverter.ToString(sha.ComputeHash(f)).Replace("-", "").ToLowerInvariant(); }
     static bool Valid(string path,Asset a) {
         if(!File.Exists(path) || new FileInfo(path).Length!=a.size || a.size<=0) return false;
         string digest=a.digest;

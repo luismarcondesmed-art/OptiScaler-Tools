@@ -105,7 +105,7 @@ internal static partial class Program {
             else{
                 var versions=new TextBlock{Text="OptiScaler "+game.OptiScaler+"  ·  Streamline "+game.Streamline,FontSize=13.5,Foreground=Token("TextPrimary"),TextWrapping=TextWrapping.Wrap,ToolTip=game.TechnicalInfo};System.Windows.Documents.Typography.SetNumeralAlignment(versions,FontNumeralAlignment.Tabular);panel.Children.Add(versions);
                 bool updateAvailable=game.UpdateAvailable;
-                var state=StatusLine(game,updateAvailable?"  \u00B7  "+LatestKnownNightly():"");state.Margin=new Thickness(0,8,0,0);if(updateAvailable){System.Windows.Documents.TextElement.SetFontWeight(state,FontWeights.Medium);state.ToolTip="A newer official nightly is available. Update keeps this game's INI, loader and OptiPatcher preference.";}panel.Children.Add(state);
+                var state=StatusLine(game,updateAvailable?"  \u00B7  "+GameUpdateTarget(game):"");state.Margin=new Thickness(0,8,0,0);if(updateAvailable){System.Windows.Documents.TextElement.SetFontWeight(state,FontWeights.Medium);state.ToolTip="A newer OptiScaler version is available. Update keeps this game's INI, loader and OptiPatcher preference.";}panel.Children.Add(state);
                 var path=MutedText(game.Folder,12.5);path.Margin=new Thickness(0,7,0,0);path.TextWrapping=TextWrapping.NoWrap;path.TextTrimming=TextTrimming.CharacterEllipsis;path.ToolTip=game.Executable;panel.Children.Add(path);
             }
             var tools=new WrapPanel{Margin=new Thickness(0,16,0,0)};panel.Children.Add(tools);

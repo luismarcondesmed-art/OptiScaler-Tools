@@ -205,6 +205,7 @@ internal static partial class Program {
                 if(kept==0)tx.Remove("OptiScaler-Tools.install.json");tx.Commit();
                 if(kept==0)RemoveEmptyManagedDirectories(Contained(folder,"OptiScaler"));
             }
+            try{RemoveLmbOverrides(executable,m.lmbOverrides);}catch(Exception e){WriteEvent("WARN","W_LMB_SETTINGS","OptiScaler was removed, but its lines are still in lmb.toml.",new{code=ErrorCode(e),error=DescribeException(e)});}
             if(kept==0)ForgetGame(executable);else RecordGameResult(executable,"Removal incomplete","W_UNINSTALL_MODIFIED");WriteEvent(kept>0?"WARN":"INFO","GAME_REMOVED","OptiScaler removed: "+removed+" files removed/restored, "+kept+" modified files kept. Edited INI is retained in the uninstall backup.",new{executable=executable,backup=backup,kept=kept,missingBackups=missingBackups.Count,forced=forceRemoveModified});
         }finally{if(Directory.Exists(scratch))Directory.Delete(scratch,true);}
     }

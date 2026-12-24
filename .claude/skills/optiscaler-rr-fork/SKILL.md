@@ -38,7 +38,7 @@ Requisitos para um pacote aparecer no seletor **OptiScaler package** (`Install` 
   }
   ```
 - O pacote só é listado quando o executável alvo coincide (case-insensitive) com `pathTracingExecutables`.
-- A escolha fica gravada em `OptiScaler-Tools.install.json` (`pathTracing: true`, `optiscaler: "<id>"`) e é preservada pelo `Update all`, mantendo sempre a opção de retornar à nightly oficial.
+- A escolha fica gravada em `OptiScaler-Tools.install.json` (`pathTracing: true`, `optiscaler: "<id>"`) e o update segue no canal Path Tracing: usa o pacote mais novo (`linkedUtc`) do mesmo executável, sempre com a opção de retornar à nightly oficial.
 
 ## 3. Controles `[FSR-RR]`, Diagnóstico e MFG no Editor
 

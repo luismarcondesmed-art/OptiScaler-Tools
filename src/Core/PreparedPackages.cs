@@ -74,9 +74,43 @@ internal static partial class Program
     {
         if (requested != null) return requested.Length == 0 ? LatestBuild() : requested;
         if (!UsesPathTracingPackage(manifest)) return LatestBuild();
-        var package = InstalledPathTracingPackage(manifest);
+        var package = NewerPathTracingPackage(manifest) ?? InstalledPathTracingPackage(manifest);
         if (package == null)
-            throw new AppError("E_PACKAGE", 30, "The installed Path Tracing package is unavailable. Choose a package in Update OptiScaler.");
+            throw new AppError("E_PACKAGE", 30, "No Path Tracing package for this game is available. Choose the latest official nightly in Update OptiScaler, or add a package.");
         return package.Folder;
+    }
+
+    // Updating a Path Tracing game moves to its newest build, never to an official nightly, which has no Ray Regeneration.
+    static PreparedPackage NewerPathTracingPackage(GameManifest manifest)
+    {
+        if (!UsesPathTracingPackage(manifest)) return null;
+        var newest = PathTracingPackages(manifest.executable).FirstOrDefault();
+        var installed = InstalledPathTracingPackage(manifest);
+        if (newest == null || installed == null) return newest;
+        return string.CompareOrdinal(newest.linkedUtc ?? "", installed.linkedUtc ?? "") > 0 ? newest : null;
+    }
+
+    // The version an update would install, or null when the game is current.
+    static string GameUpdateTarget(InstalledGame game)
+    {
+        if (game == null || !File.Exists(game.Executable)) return null;
+        var manifest = ReadGameManifest(game.Folder);
+        if (manifest == null) return null;
+        if (UsesPathTracingPackage(manifest))
+        {
+            var newer = NewerPathTracingPackage(manifest);
+            return newer == null ? null : newer.optiscaler;
+        }
+        string latest = LatestKnownNightly();
+        return IsNewerNightly(latest, manifest.optiscaler ?? game.OptiScaler) ? latest : null;
+    }
+
+    // Prepared official nightlies, newest first, so a game can also return to an earlier version.
+    static IEnumerable<PreparedPackage> OfficialPackages()
+    {
+        if (!Directory.Exists(BuildsRoot)) return new PreparedPackage[0];
+        return Directory.GetDirectories(BuildsRoot).Where(IsInstallablePackage).Select(ReadPreparedPackage)
+            .Where(x => x != null && !x.IsPathTracing)
+            .OrderByDescending(x => NightlyStamp(x.optiscaler) ?? "", StringComparer.Ordinal);
     }
 }

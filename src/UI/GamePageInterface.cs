@@ -143,6 +143,14 @@ internal static partial class Program
             return card;
         }
 
+        static string UpdateDescription(InstalledGame game)
+        {
+            string target=GameUpdateTarget(game),text=target==null?"Install the selected package. This game's INI, loader and OptiPatcher preference are kept.":"A newer version is available: "+target+". Updating keeps this game's INI, loader and OptiPatcher preference.";
+            if(IsLarpMoreBetter(game.Executable))text+=" The larp-more-better profile is applied again on every version.";
+            else if(UsesPathTracingPackage(ReadGameManifest(game.Folder)))text+=" This game uses a Path Tracing package. Official nightlies can be newer, but they do not include FSR Ray Regeneration.";
+            return text;
+        }
+
         void BuildGameOverview(InstalledGame game)
         {
             string issue=GameIssueKind(game);
@@ -150,7 +158,7 @@ internal static partial class Program
             var columns=Columns(440,2,GameSetupSummary(game));gameWorkflow.Children.Add(columns);
             if(issue=="missing-exe")return;
             StackPanel body;
-            var section=GameSection("Update OptiScaler","",game.UpdateAvailable?"A newer official nightly is available: "+LatestKnownNightly()+". Updating keeps this game's INI, loader and OptiPatcher preference.":"Install the selected package. This game's INI, loader and OptiPatcher preference are kept.",out body);
+            var section=GameSection("Update OptiScaler","",UpdateDescription(game),out body);
             body.Children.Add(PackageField(managedPackage));
             FillUpdatePackages(game);
             gameActions.Add(managedPackage);Watch(managedPackage);

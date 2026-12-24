@@ -195,6 +195,8 @@ internal static partial class Program
                   "Per-game and batch updates retain the chosen Path Tracing build and the game's INI");
             RefreshGames();
             OpenGameAction(gameList.Items.OfType<InstalledGame>().Single(x=>x.Executable==executable),"update");
+            Check(managedPackage.Items.OfType<Choice>().Any(x=>x.Value==official&&x.ToString().Contains("test-nightly"))&&VisualChildren<TextBlock>(gameWorkflow).Any(x=>x.Text.Contains("do not include FSR Ray Regeneration")),
+                  "Update lists prepared official nightlies and explains what a Path Tracing game would lose");
             managedPackage.SelectedIndex=0;
             await ManageSelected("update");
             Check(!ReadGameManifest(folder).pathTracing && ReadGameManifest(folder).optiscaler=="test-nightly",
