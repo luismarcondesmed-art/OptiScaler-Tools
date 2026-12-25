@@ -144,7 +144,7 @@ internal static partial class Program
 
             gamePath.Text=executable;
             FillInstallPackages(package);
-            SelectPage(1);
+            SelectPage(1);ShowInstallOptions(true);
             SetChoice(proxies,"dxgi");
             patcher.IsChecked=false;
             Check(install.IsEnabled && SelectedPackage()==package && packages.SelectedItem.ToString().Contains("Path Tracing"),

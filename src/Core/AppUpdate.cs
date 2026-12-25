@@ -75,6 +75,18 @@ internal static partial class Program
         if (Normalize(name.Version) != expected) throw new AppError("E_APP_UPDATE_INVALID", 21, "The downloaded executable is version " + Normalize(name.Version) + ", but the release is " + expected + ".");
     }
 
+    // Antivirus software may still be reading an executable that was just downloaded, so a locked file is retried briefly.
+    // Leftovers are harmless: the next update starts by removing them.
+    static void DeleteStaging(string staging)
+    {
+        for (int attempt = 0; attempt < 10 && Directory.Exists(staging); attempt++)
+        {
+            try { Directory.Delete(staging, true); }
+            catch (IOException) { Thread.Sleep(200); }
+            catch (UnauthorizedAccessException) { Thread.Sleep(200); }
+        }
+    }
+
     static async Task<string> ApplyAppUpdate(AppUpdateInfo info, string target)
     {
         if (info == null || info.Executable == null || info.Version == null) throw new AppError("E_APP_UPDATE_NONE", 20, "The release has no OptiScaler-Tools.exe to install.");
@@ -82,7 +94,7 @@ internal static partial class Program
         target = Path.GetFullPath(target);
         Directory.CreateDirectory(Path.GetDirectoryName(target));
         string staging = AppUpdateStaging;
-        if (Directory.Exists(staging)) Directory.Delete(staging, true);
+        DeleteStaging(staging);
         string downloaded = await Download(info.Executable, staging);
         ValidateAppBinary(downloaded, info.Version);
 
@@ -99,7 +111,7 @@ internal static partial class Program
             if (moved && !File.Exists(target)) File.Move(old, target);
             throw;
         }
-        try { Directory.Delete(staging, true); } catch { }
+        DeleteStaging(staging);
         WriteEvent("INFO", "APP_UPDATE_INSTALLED", "OptiScaler Tools " + info.Version + " installed. The previous version is kept as " + Path.GetFileName(old) + " until the next start.", new { tag = info.Tag, target = target });
         return target;
     }

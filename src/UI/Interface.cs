@@ -31,9 +31,9 @@ internal static partial class Program
         readonly CheckBox force=new CheckBox(),openAfter=new CheckBox(),useGui=new CheckBox(),patcher=new CheckBox();
         readonly DataGrid logs=new DataGrid();readonly ProgressBar progress=new ProgressBar();
         bool notesLoading;Button refreshNotes,loadLogSession;readonly TextBlock notesStatus=new TextBlock();
-        readonly TextBox releaseNotes=new TextBox(),gameSearch=new TextBox(); readonly ComboBox managedProxy=new ComboBox(),managedPackage=new ComboBox(); readonly List<Control> gameActions=new List<Control>();
+        readonly TextBox gameSearch=new TextBox(); readonly ComboBox managedProxy=new ComboBox(),managedPackage=new ComboBox(); readonly List<Control> gameActions=new List<Control>();
         readonly Grid gameHero=new Grid();readonly List<Control> heroActions=new List<Control>();
-        readonly ListBox gameList=new ListBox();readonly Grid gameViews=new Grid();readonly StackPanel gameWorkflow=new StackPanel();UIElement libraryHome;string gameAction;readonly TextBlock gameCount=new TextBlock(),gameDetails=new TextBlock();Button updateAll,removeMissing;
+        readonly ListBox gameList=new ListBox();readonly Grid gameViews=new Grid();readonly StackPanel gameWorkflow=new StackPanel();UIElement libraryHome;string gameAction;readonly TextBlock gameCount=new TextBlock(),gameDetails=new TextBlock();Button updateAll;MenuItem removeMissing;Border contentLayer;
         readonly Dictionary<string,ComboBox> editors=new Dictionary<string,ComboBox>();
         readonly Dictionary<string,string> rawValues=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string,TextBox> rawEditors=new Dictionary<string,TextBox>(StringComparer.OrdinalIgnoreCase);
@@ -52,9 +52,16 @@ internal static partial class Program
             TextOptions.SetTextRenderingMode(this,TextRenderingMode.Auto);
             using(var theme=typeof(Program).Assembly.GetManifestResourceStream("Theme.xaml"))Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Load(theme));
             InitializeMotion();
-            canvas.Background=Token("BgPrimary");canvas.ColumnDefinitions.Add(new ColumnDefinition());canvas.RowDefinitions.Add(new RowDefinition{Height=new GridLength(80)});canvas.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});Content=canvas;
+            canvas.ColumnDefinitions.Add(new ColumnDefinition());canvas.RowDefinitions.Add(new RowDefinition{Height=new GridLength(80)});canvas.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});Content=canvas;
             BuildSidebar();
-            var right=new Grid();right.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});right.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});Grid.SetRow(right,1);Grid.SetColumn(right,1);Grid.SetRow(contentBackdrop,1);Grid.SetColumn(contentBackdrop,1);contentBackdrop.SizeChanged+=(s,e)=>PlaceOverArtwork();canvas.Children.Add(contentBackdrop);canvas.Children.Add(right);
+            var right=new Grid();right.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});right.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            // The content is one opaque layer with a rounded corner on top of the window material, as in Windows 11 apps.
+            // Being opaque, it can also ask for ClearType, which WPF turns off for windows with a transparent background.
+            var layers=new Grid();layers.Children.Add(contentBackdrop);layers.Children.Add(right);
+            contentBackdrop.SizeChanged+=(s,e)=>{contentBackdrop.Clip=new RectangleGeometry(new Rect(0,0,contentBackdrop.ActualWidth+40,contentBackdrop.ActualHeight+40),9,9);PlaceOverArtwork();};
+            contentLayer=new Border{Child=layers,CornerRadius=new CornerRadius(10,0,0,0),BorderThickness=new Thickness(1,1,0,0)};
+            contentLayer.SetResourceReference(Border.BackgroundProperty,"BgPrimary");contentLayer.SetResourceReference(Border.BorderBrushProperty,"BorderSubtle");RenderOptions.SetClearTypeHint(contentLayer,ClearTypeHint.Enabled);
+            Grid.SetRow(contentLayer,1);Grid.SetColumn(contentLayer,1);canvas.Children.Add(contentLayer);
             right.Children.Add(host);host.SizeChanged+=(s,e)=>ArrangeForSize();
             var footer=new Grid{Margin=new Thickness(24,0,24,14)};footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             progress.IsIndeterminate=true;progress.Visibility=Visibility.Hidden;progress.Margin=new Thickness(0,0,0,8);System.Windows.Automation.AutomationProperties.SetName(progress,"Operation in progress");footer.Children.Add(progress);
@@ -62,7 +69,7 @@ internal static partial class Program
             statusGlyph.FontFamily=SidebarIconFont;statusGlyph.FontSize=14;statusGlyph.Margin=new Thickness(0,1,8,0);statusGlyph.VerticalAlignment=VerticalAlignment.Center;statusGlyph.Visibility=Visibility.Collapsed;
             var statusLine=new DockPanel();statusLine.Children.Add(statusGlyph);statusLine.Children.Add(status);Grid.SetRow(statusLine,1);footer.Children.Add(statusLine);
             System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock)).AddValueChanged(status,(s,e)=>{if(!settingStatus)ApplyStatusKind(null);});Grid.SetRow(footer,1);right.Children.Add(footer);
-            BuildUpdatePage();BuildInstallPage();BuildEditorPage();BuildLogsPage();BuildLibraryPage();SelectPage(4);
+            BuildUpdatePage();BuildInstallPage();BuildEditorPage();BuildLogsPage();BuildLibraryPage();BuildChangelogPage();SelectPage(4);
             ConfigureKeyboard();LogReceived=Receive;
             SourceInitialized+=(s,e)=>InitializeHarborTheme();
             StartUsageMonitor();
@@ -70,7 +77,7 @@ internal static partial class Program
                 // The constructor already showed the saved library; scanning for new games runs off the UI thread so the
                 // window renders first, then the lists refresh with what the scan found.
                 using(UsageTimer("startup","library-scan"))await Task.Run(()=>{using(var gate=AcquireLock()){Organize();DiscoverGames();RepairLarpMoreBetterGames();}});
-                if(Dispatcher.HasShutdownStarted)return;using(UsageTimer("startup","refresh-state"))RefreshState();using(UsageTimer("startup","ini-load"))LoadPackageIni(false);Append("Ready.");if(!TestMode&&Settings.Bool("app.check_updates")){await LoadLatestNotes();await CheckForAppUpdate(false);}else if(!TestMode)notesStatus.Text="Automatic update check is off. Use Refresh to check now.";}catch(Exception ex){ShowError(ex);}};
+                if(Dispatcher.HasShutdownStarted)return;using(UsageTimer("startup","refresh-state"))RefreshState();using(UsageTimer("startup","ini-load"))LoadPackageIni(false);Append("Ready.");if(!TestMode&&Settings.Bool("app.check_updates")){await LoadLatestNotes();await CheckForAppUpdate(false);}else if(!TestMode)notesStatus.Text="Automatic update check is off. Use Check now.";}catch(Exception ex){ShowError(ex);}};
             Closing+=(s,e)=>{if(busy){e.Cancel=true;status.Text="Please wait for the current operation to finish.";}else if(!CanDiscard()||!ConfirmLeaveGameSettings())e.Cancel=true;};
             Closed+=(s,e)=>{LogReceived=null;StopUsageMonitor();};
             RefreshState();
@@ -86,8 +93,7 @@ internal static partial class Program
             var page=new Grid{Margin=new Thickness(24,16,24,12),Visibility=Visibility.Collapsed};
             page.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             page.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
-            string[] icons={"\uE896","\uE710","\uE70F","\uE9D9","\uE8F1"};
-            var heading=SectionHeading(title,icons[pages.Count],24);
+            var heading=SectionHeading(title,SidebarGlyphs[pages.Count],24);
             var titles=Column();titles.Margin=new Thickness(0,0,0,14);titles.Children.Add(heading);
             var caption=MutedText(subtitle,13.5);caption.Margin=new Thickness(32,2,0,0);titles.Children.Add(caption);pageSubtitles.Add(caption);
             heading.ToolTip=subtitle;
@@ -95,7 +101,7 @@ internal static partial class Program
         }
         void AddBody(Grid page,UIElement body){Grid.SetRow(body,1);page.Children.Add(body);}
         ScrollViewer Scroll(UIElement body){return new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,0)};}
-        void SelectPage(int index){if(index>=pages.Count)return;bool changed=index!=pageIndex;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==4&&gameAction!=null)ShowGameLibrary();UpdateContentBackdrop();TrackPage();
+        void SelectPage(int index){if(index>=pages.Count)return;bool changed=index!=pageIndex;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==ChangelogPage)RenderChangelog();if(index==4&&gameAction!=null)ShowGameLibrary();UpdateContentBackdrop();TrackPage();
             // The library only fades: its artwork is placed from on-screen positions, which a moving page would shift.
             if(changed&&IsLoaded){if(index==4)Motion.Fade(pages[4],Motion.Normal);else Motion.Enter(pages[index]);}
         }
@@ -125,7 +131,7 @@ internal static partial class Program
             string uninstallPrompt=folderExists
                 ?(bypass?"Force-remove managed OptiScaler files from "+game.Name+"?\n\nModified managed files will be backed up in the uninstall backup folder before removal."
                         :"Remove managed OptiScaler files from "+game.Name+"?\n\nClose the game first. Pre-install originals are restored when available. Modified DLLs and unrelated mods are kept. The edited INI is backed up.")
-                :"This game's folder is no longer on disk:\n"+game.Folder+"\n\nRemove "+game.Name+" from Installed games?";
+                :"This game's folder is no longer on disk:\n"+game.Folder+"\n\nRemove "+game.Name+" from your games?";
             if(action=="uninstall"&&!ConfirmAction(folderExists?(bypass?"Force remove OptiScaler?":"Remove OptiScaler?"):"Remove missing game?",uninstallPrompt,folderExists?(bypass?"Force remove":"Remove OptiScaler"):"Remove entry",true))return;
             busy=true;foreach(var control in actions)control.IsEnabled=false;RefreshGameSelection();ShowProgress(true);NoOpen=true;NoPause=true;Force=false;
             bool retryWithBypass=false;
@@ -133,7 +139,7 @@ internal static partial class Program
                 if(action=="update")await UpdateOneGame(game.Executable,requestedPackage:requestedPackage,forceReinstall:bypass);
                 else if(action=="patcher")using(var gate=AcquireLock())await RefreshGamePatcher(game.Executable);
                 else using(var gate=AcquireLock()){if(action=="proxy")ChangeGameProxy(game.Executable,proxy,bypass);else UninstallGame(game.Executable,bypass);}
-            });EndSession(true,null);SetStatus(SessionWarning?"Completed with warnings. See Activity logs.":action=="uninstall"?(folderExists?"OptiScaler removed. Backup retained.":"Removed missing game from Installed games."):"Game installation updated.",SessionWarning?"warning":"success");
+            });EndSession(true,null);SetStatus(SessionWarning?"Completed with warnings. See Activity.":action=="uninstall"?(folderExists?"OptiScaler removed. Backup retained.":"Removed missing game from Installed games."):"Game installation updated.",SessionWarning?"warning":"success");
                 if(action=="uninstall"&&editedIni!=null&&editedIni.Equals(FilePath.Combine(game.Folder,"OptiScaler.ini"),StringComparison.OrdinalIgnoreCase)){ClearIniSelection();}
                 if(action=="uninstall"&&!TestMode&&!bypass&&ReadLibrary().games.Any(x=>SameExecutable(x.Executable,game.Executable)&&x.ErrorCode=="W_UNINSTALL_MODIFIED")){
                     if(ConfirmAction("Force-remove modified files?","Some managed files in "+game.Name+" were changed outside OptiScaler Tools, so they were kept (W_UNINSTALL_MODIFIED).\n\nForce-remove them now? A backup copy of each file is saved first.","Force remove",true))retryWithBypass=true;
@@ -173,6 +179,12 @@ internal static partial class Program
         }
         static string IniId(string section,string key){return section+"\0"+key;}
         string IniHelp(IniDocument.Entry entry){return "["+entry.Section+"] "+entry.Key+"\n\n"+(string.IsNullOrWhiteSpace(entry.Description)?"No description is provided in this INI file.":entry.Description);}
+        // First sentence of the INI comment, shown under the key; the tooltip keeps the whole comment.
+        static string IniSummary(string description){
+            if(string.IsNullOrWhiteSpace(description))return null;
+            string line=description.Replace("\r","").Split('\n').Select(x=>x.Trim(' ',';','-','=','#')).FirstOrDefault(x=>x.Length>3);if(line==null)return null;
+            int stop=line.IndexOf(". ");return stop>20?line.Substring(0,stop+1):line;
+        }
         void BuildAllSettings(){
             allSettings.Visibility=Visibility.Collapsed;
             var filters=new Grid{Margin=new Thickness(0,0,0,6)};
@@ -196,7 +208,7 @@ internal static partial class Program
                 if(query.Length>0&&(entry.Section+" "+entry.Key+" "+rawValues[entry.Id]+" "+entry.Description).IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
                 if(lastSection!=entry.Section){var heading=SectionHeading(entry.Section.Length==0?"General":entry.Section,"\uE8A5");heading.Margin=new Thickness(0,0,0,8);group=Column();group.Children.Add(heading);var card=Card(group,new Thickness(14,12,14,10));card.Margin=new Thickness(0);allRows.Children.Add(card);lastSection=entry.Section;}
                 var row=new Grid{Margin=new Thickness(0,0,0,4)};row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-                string tip=IniHelp(entry);var label=Text(entry.Key,12);label.Margin=new Thickness(2,0,16,0);label.VerticalAlignment=VerticalAlignment.Center;label.ToolTip=tip;row.Children.Add(label);
+                string tip=IniHelp(entry);var label=Column();label.Margin=new Thickness(2,2,16,4);label.VerticalAlignment=VerticalAlignment.Center;label.ToolTip=tip;label.Children.Add(StrongText(entry.Key,13.5));string summary=IniSummary(entry.Description);if(summary!=null){var hint=MutedText(summary,12.5);hint.MaxHeight=34;hint.TextTrimming=TextTrimming.CharacterEllipsis;label.Children.Add(hint);}row.Children.Add(label);
                 var box=new TextBox{Text=rawValues[entry.Id],ToolTip=tip,IsEnabled=!busy,Height=38,Margin=new Thickness(0)};System.Windows.Automation.AutomationProperties.SetName(box,"["+entry.Section+"] "+entry.Key);Grid.SetColumn(box,1);row.Children.Add(box);rawEditors[entry.Id]=box;Watch(box);
                 box.TextChanged+=(s,e)=>{if(loadingIni)return;rawValues[entry.Id]=box.Text;dirty.Add("raw:"+entry.Id);loadingIni=true;try{
                     var known=ProfileFields.FirstOrDefault(x=>IniId(x.Section,x.Key).Equals(entry.Id,StringComparison.OrdinalIgnoreCase));if(known!=null){SetChoice(editors[known.ConfigKey],box.Text);dirty.Add(known.ConfigKey);}
@@ -204,7 +216,7 @@ internal static partial class Program
                 }finally{loadingIni=false;}UpdateSpoofHint();UpdateDirty();};
                 group.Children.Add(row);count++;
             }
-            iniCount.Text=count+" of "+iniEntries.Select(x=>x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count()+" settings · Hover over a key or value to read the INI comments.";
+            iniCount.Text=count+" of "+iniEntries.Select(x=>x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count()+" settings";
             if(count==0)allRows.Children.Add(Text(iniEntries.Count==0?"Choose an INI file to view its settings.":"No settings match this search.",13));
         }
         void SyncRawFromQuick(){
@@ -343,12 +355,12 @@ internal static partial class Program
         void SaveSettings(Dictionary<string,string> values){var candidate=new AppSettings{FilePath=FilePath.Combine(AppRoot,"OptiScaler-Tools.toml")};foreach(var kv in Settings.Values)candidate.Values[kv.Key]=kv.Value;foreach(var kv in values)candidate.Values[kv.Key]=kv.Value;candidate.Save();Settings=candidate;}
         internal async Task LoadLatestNotes(){
             if(notesLoading)return;notesLoading=true;refreshNotes.IsEnabled=false;notesStatus.Text="Checking the latest nightly on GitHub...";
-            try{var release=await Task.Run(()=>RefreshReleaseNotes());if(Dispatcher.HasShutdownStarted)return;releaseNotes.Text=FormatReleaseNotes(release);notesStatus.Text="Latest online: "+release.tag_name+" | Checked "+DateTime.Now.ToString("HH:mm");if(!busy)RefreshGames();}
-            catch(Exception ex){if(Dispatcher.HasShutdownStarted)return;releaseNotes.Text=CachedReleaseNotes()??"Could not fetch release notes. Check your connection, then use Refresh notes.";notesStatus.Text=(CachedReleaseNotes()==null?"GitHub unavailable":"Offline - showing saved notes")+" | "+DescribeException(ex);Append("Release notes: "+DescribeException(ex));}
+            try{var release=await Task.Run(()=>RefreshReleaseNotes());if(Dispatcher.HasShutdownStarted)return;notesStatus.Text="Checked on GitHub at "+DateTime.Now.ToString("HH:mm")+".";if(!busy)RefreshGames();if(pageIndex==ChangelogPage)RenderChangelog();}
+            catch(Exception ex){if(Dispatcher.HasShutdownStarted)return;notesStatus.Text=(CachedReleaseNotes()==null?"GitHub is unavailable":"Offline, showing the saved changelog")+": "+DescribeException(ex);Append("Changelog: "+DescribeException(ex));}
             finally{notesLoading=false;if(!Dispatcher.HasShutdownStarted)refreshNotes.IsEnabled=!busy;}
         }
         void RefreshState(){
-            string latest=LatestBuild();if(!notesLoading){releaseNotes.Text=CachedReleaseNotes()??"Release notes are loading…";if(string.IsNullOrWhiteSpace(notesStatus.Text))notesStatus.Text=CachedReleaseNotes()==null?"Waiting for GitHub":"Saved release notes (online freshness not yet checked)";}packageVersion.Text=latest==null?"No package prepared":FilePath.GetFileName(latest);streamVersion.Text=ReadStreamlineTag();enablerVersion.Text=ReadDlssEnablerInfo().Summary;openLatest.IsEnabled=!busy&&latest!=null;if(openEnablerFolder!=null)openEnablerFolder.IsEnabled=!busy;
+            string latest=LatestBuild();if(!notesLoading&&string.IsNullOrWhiteSpace(notesStatus.Text))notesStatus.Text=CachedReleaseNotes()==null?"Not checked yet":"Saved changelog, not checked online yet";if(pageIndex==ChangelogPage)RenderChangelog();packageVersion.Text=latest==null?"No package prepared":FilePath.GetFileName(latest);streamVersion.Text=ReadStreamlineTag();enablerVersion.Text=ReadDlssEnablerInfo().Summary;openLatest.IsEnabled=!busy&&latest!=null;if(openEnablerFolder!=null)openEnablerFolder.IsEnabled=!busy;
             FillInstallPackages(SelectedPackage());
             RefreshLogs();RefreshGames();RefreshIniSubjects();UpdateDirty();
         }
@@ -425,7 +437,7 @@ internal static partial class Program
             try{
                 logRows.Clear();RenderLogs();BeginSession(action);
                 if(action=="ini")SaveEditor();else await Task.Run(()=>{if(action=="all"){UpdateAllGames(true,true,false,false).GetAwaiter().GetResult();}else if(action=="all-repair"){UpdateAllGames(false,true,true,true).GetAwaiter().GetResult();}else if(action=="game"){EnsureGameClosed(game);if(package==AutomaticPackage)package=PrepareLatestForInstall();var metadata=ReadPreparedPackage(package);bool preserve=metadata!=null&&metadata.IsPathTracing&&File.Exists(FilePath.Combine(FilePath.GetDirectoryName(game),"OptiScaler.ini"));RunSetupProcess(game,package,proxy,patch,preserve);var installed=ReadGameManifest(FilePath.GetDirectoryName(game));if(installed!=null){SessionOpti=installed.optiscaler;SessionStream=installed.streamline;}}else using(var gate=AcquireLock()){Organize();if(action=="prepare")Install().GetAwaiter().GetResult();else if(action=="notes")RefreshReleaseNotes().GetAwaiter().GetResult();else if(action=="streamline")Streamline().GetAwaiter().GetResult();else ClearStreamline();}});
-                EndSession(true,null);status.Text=SessionWarning?"Completed with warnings. See Activity logs.":action=="ini"?"Changes saved. A backup of the previous INI was created.":"Done. Everything is ready.";SetStatus(status.Text,SessionWarning?"warning":"success");
+                EndSession(true,null);status.Text=SessionWarning?"Completed with warnings. See Activity.":action=="ini"?"Changes saved. A backup of the previous INI was created.":"Done. Everything is ready.";SetStatus(status.Text,SessionWarning?"warning":"success");
                 if(action=="prepare"&&dirty.Count==0){RefreshState();string latest=LatestBuild();if(latest!=null)FillInstallPackages(SelectedPackage());if(iniTarget.SelectedIndex==0&&latest!=null){RefreshIniSubjects(FilePath.Combine(latest,"OptiScaler.ini"));LoadPackageIni(false);}}if(shouldOpen&&action=="prepare")OpenReady();else if(shouldOpen&&action=="game")Shell(FilePath.GetDirectoryName(game));
             }catch(Exception e){
                 try{EndSession(false,e);}catch{}
@@ -446,10 +458,10 @@ internal static partial class Program
         }
         [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr handle,int attribute,ref int value,int size);
         internal async Task TestUpdate(){
-            openAfter.IsChecked=false;await LoadLatestNotes();Check(LatestBuild()==null&&releaseNotes.Text.Contains("Fixture change")&&notesStatus.Text.Contains("Latest online:"),"Release notes load online before any package is prepared");await Execute("prepare");
+            openAfter.IsChecked=false;await LoadLatestNotes();SelectPage(ChangelogPage);UpdateLayout();Check(LatestBuild()==null&&ChangelogShows("Fixture change")&&notesStatus.Text.StartsWith("Checked on GitHub at"),"Release notes load online before any package is prepared");await Execute("prepare");
             string binary=FilePath.Combine(LatestBuild(),"OptiScaler.dll"),before=Hash(binary);
             File.WriteAllText(FilePath.Combine(LatestBuild(),"OptiScaler-Tools.changelog.md"),"Stale notes");
-            await LoadLatestNotes();Check(releaseNotes.Text.Contains("Fixture change")&&Hash(binary)==before,"Refresh notes fetches the newest online release without rebuilding the package");
+            await LoadLatestNotes();UpdateLayout();Check(ChangelogShows("Fixture change")&&Hash(binary)==before,"Check now fetches the newest online release without rebuilding the package");
         }
         internal async Task TestDlssEnablerUi(){
             string downloadedEnabler=FilePath.Combine(Root,"downloaded-version.dll");File.WriteAllBytes(downloadedEnabler,PeDllFixture(9));
@@ -462,7 +474,7 @@ internal static partial class Program
             string path=FilePath.Combine(folder,"OptiScaler.ini");var ini=new IniDocument(path);ini.Set("FrameGen","Enabled","false");ini.Save(false);
             await Execute("all");Check(!busy&&updateAll.IsEnabled&&gameList.Items.Count==1&&((InstalledGame)gameList.Items[0]).LastResult=="Updated"&&new IniDocument(path).Get("FrameGen","Enabled")=="false","Update all works through the interface, refreshes per-game results and keeps game settings");
             gameList.SelectedIndex=0;Check(gameDetails.Text.Contains(executable)&&gameDetails.Text.Contains("OK"),"Selecting a managed game shows its executable, update timestamp and result code");
-            Check(releaseNotes.Text.Contains("Fixture change"),"The update page displays dynamically retrieved release changes offline");
+            SelectPage(ChangelogPage);UpdateLayout();Check(ChangelogShows("Fixture change"),"The changelog shows previously downloaded changes offline");SelectPage(4);
             gameSearch.Text="not-a-game";Check(gameList.Items.Count==0&&gameActions.All(x=>!x.IsEnabled),"Filtering an empty game list disables per-game actions");gameSearch.Text="Library";
             Check(gameList.Items.Count==1&&gameActions.All(x=>x.IsEnabled)&&gameDetails.Text.Contains("OptiPatcher"),"Filtering restores selection and exposes installation and patcher status");
             SetChoice(managedProxy,"winmm");await ManageSelected("proxy");Check(ReadGameManifest(folder).proxy=="winmm"&&File.ReadAllText(path).Contains("Enabled=false"),"Per-game proxy changes work through the interface without replacing the INI");
@@ -503,16 +515,16 @@ internal static partial class Program
             var cardButtons=VisualChildren<Button>(gameList).Where(x=>x.Tag is string).ToList();
             Func<string,bool> hasButton=label=>VisualChildren<Button>(gameWorkflow).Any(b=>Convert.ToString(b.ToolTip)==label||Convert.ToString(b.Content)==label||VisualChildren<TextBlock>(b).Any(t=>t.Text!=null&&t.Text.Contains(label)));
             Func<string> checkedTab=()=>VisualChildren<RadioButton>(gameWorkflow).Where(x=>x.IsChecked==true).Select(x=>Convert.ToString(x.Content)).FirstOrDefault();
-            Check(selectedGame.PrimaryAction=="configure"&&cardButtons.Select(x=>Convert.ToString(x.Tag)).SequenceEqual(new[]{"configure","open"})&&cardButtons.All(x=>VisualChildren<TextBlock>(x).Any(t=>t.Text==System.Windows.Automation.AutomationProperties.GetName(x))),"Game cards show the contextual next step and Manage, both labelled");
+            Check(selectedGame.PrimaryAction=="configure"&&cardButtons.Select(x=>Convert.ToString(x.Tag)).SequenceEqual(new[]{"configure","open"})&&cardButtons.All(x=>x.Content is TextBlock&&((TextBlock)x.Content).Text==System.Windows.Automation.AutomationProperties.GetName(x)),"Game cards show the contextual next step and Manage, both labelled");
             cardButtons.First(x=>Convert.ToString(x.Tag)=="open").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
             Check(gameList.ItemTemplate.Triggers.OfType<DataTrigger>().Any(x=>((System.Windows.Data.Binding)x.Binding).Path.Path=="IsMouseOver"),"Game cards expose their action buttons on hover, with keyboard and selection fallbacks");
-            Check(gameViews.Children[1].Visibility==Visibility.Visible&&libraryHome.Visibility==Visibility.Collapsed&&managedPackage.IsVisible&&checkedTab()=="Overview"&&VisualChildren<RadioButton>(gameWorkflow).Select(x=>Convert.ToString(x.Content)).SequenceEqual(new[]{"Overview","Configuration","Installation","More"}),"Manage opens the game page on its Overview tab without changing files");
+            Check(gameViews.Children[1].Visibility==Visibility.Visible&&libraryHome.Visibility==Visibility.Collapsed&&managedPackage.IsVisible&&checkedTab()=="Overview"&&VisualChildren<RadioButton>(gameWorkflow).Select(x=>Convert.ToString(x.Content)).SequenceEqual(new[]{"Overview","Configuration","Installation","Appearance & files"}),"Manage opens the game page on its Overview tab without changing files");
             cardButtons.First(x=>Convert.ToString(x.Tag)=="configure").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
             Check(checkedTab()=="Configuration"&&gameEditors.Count>0&&gameEditors.Values.All(x=>x.IsVisible),"The card's Configure action opens the game's Configuration tab");
             OpenGameAction(selectedGame,"proxy");UpdateLayout();
             var installationChecks=VisualChildren<CheckBox>(gameWorkflow).Select(x=>System.Windows.Automation.AutomationProperties.GetName(x)).ToList();
             Check(checkedTab()=="Installation"&&managedProxy.IsVisible&&installationChecks.Contains("Repair loader bypass")&&installationChecks.Contains("Force remove modified files bypass")&&new[]{"Apply load method","Check and update","Reinstall","Remove OptiScaler"}.All(hasButton),"The Installation tab gathers load method, OptiPatcher, reinstall and removal with their bypass options");Capture(FilePath.Combine(CaptureDir,"interface-game-installation.png"));
-            OpenGameAction(selectedGame,"more");UpdateLayout();Check(checkedTab()=="More"&&gameWorkflow.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children.Count==2,"More groups appearance and file actions into two aligned sections");Capture(FilePath.Combine(CaptureDir,"interface-management-organized.png"));
+            OpenGameAction(selectedGame,"more");UpdateLayout();Check(checkedTab()=="Appearance & files"&&gameWorkflow.Children.OfType<System.Windows.Controls.Primitives.UniformGrid>().Single().Children.Count==2,"More groups appearance and file actions into two aligned sections");Capture(FilePath.Combine(CaptureDir,"interface-management-organized.png"));
             VisualChildren<RadioButton>(gameWorkflow).First(x=>Convert.ToString(x.Content)=="Overview").IsChecked=true;PumpDispatcher();UpdateLayout();
             Check(checkedTab()=="Overview"&&managedPackage.IsVisible&&hasButton("Update this game"),"Game tabs can be switched repeatedly and return to the update action");
             double originalWidth=Width,originalHeight=Height;Width=MinWidth;Height=MinHeight;UpdateLayout();
@@ -572,7 +584,7 @@ internal static partial class Program
         }
         internal bool ReadyAfterTest{get{return !busy&&update.IsEnabled&&openLatest.IsEnabled&&status.Text.StartsWith("Done.");}}
         internal void Capture(string file){UpdateLayout();CaptureVisual((FrameworkElement)Content,file);}
-        static void CaptureVisual(FrameworkElement root,string file){root.UpdateLayout();int width=Math.Max(1,(int)Math.Ceiling(root.ActualWidth)),height=Math.Max(1,(int)Math.Ceiling(root.ActualHeight));var image=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);var composite=new DrawingVisual();using(var dc=composite.RenderOpen()){var backdrop=new LinearGradientBrush(harborLight?Color.FromRgb(234,240,248):Color.FromRgb(29,33,42),harborLight?Color.FromRgb(244,241,236):Color.FromRgb(37,32,42),new Point(0,0),new Point(1,1));dc.DrawRectangle(backdrop,null,new Rect(0,0,width,height));}image.Render(composite);image.Render(root);if(!ExplicitDest&&TestMode)return;string full=FilePath.GetFullPath(file);Directory.CreateDirectory(FilePath.GetDirectoryName(full));var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));using(var stream=File.Create(full))encoder.Save(stream);}
+        static void CaptureVisual(FrameworkElement root,string file){root.UpdateLayout();int width=Math.Max(1,(int)Math.Ceiling(root.ActualWidth)),height=Math.Max(1,(int)Math.Ceiling(root.ActualHeight));var image=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);var composite=new DrawingVisual();using(var dc=composite.RenderOpen()){/* Mica is composed by Windows and never reaches a WPF bitmap; captures use a neutral stand-in. */var backdrop=new SolidColorBrush(SolidColor("BgSidebar",harborLight));dc.DrawRectangle(backdrop,null,new Rect(0,0,width,height));}image.Render(composite);image.Render(root);if(!ExplicitDest&&TestMode)return;string full=FilePath.GetFullPath(file);Directory.CreateDirectory(FilePath.GetDirectoryName(full));var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));using(var stream=File.Create(full))encoder.Save(stream);}
         internal void CapturePages(string folder){for(int i=0;i<pages.Count;i++){SelectPage(i);UpdateLayout();PumpDispatcher();Capture(FilePath.Combine(folder,i==0?"interface-preview.png":"interface-aba-"+(i+1)+".png"));}SelectPage(2);fullView.IsChecked=true;RenderIniRows();UpdateLayout();PumpDispatcher();Capture(FilePath.Combine(folder,"interface-all-settings.png"));quickView.IsChecked=true;SelectPage(0);}
         internal void TestIniEditor(){
             LoadPackageIni(false);string file=editedIni;SetChoice(editors["ini.fg_enabled"],"true");SetChoice(editors["ini.dx12_upscaler"],"ffx");SaveEditor();var doc=new IniDocument(file);Check(doc.Get("FrameGen","Enabled")=="true"&&doc.Get("Upscalers","Dx12Upscaler")=="ffx"&&doc.Get("DLSS","Enabled")=="auto"&&File.Exists(file+".bak"),"The graphical editor saves the correct sections and keeps a backup");

@@ -15,7 +15,7 @@ internal static partial class Program
             new[]{"overview","Overview","update"},
             new[]{"configuration","Configuration","configure"},
             new[]{"installation","Installation","installation"},
-            new[]{"more","More","more"}
+            new[]{"more","Appearance & files","more"}
         };
         bool switchingGameTab;
 
@@ -206,9 +206,9 @@ internal static partial class Program
                     break;
                 default:
                     title="The last operation failed"+(string.IsNullOrWhiteSpace(game.ErrorCode)?"":" ("+game.ErrorCode+")");
-                    detail="Close the game and try again. Activity logs show what happened.";
+                    detail="Close the game and try again. Activity shows what happened.";
                     tools.Children.Add(action("Try again",()=>RunGameOperation(game,"update",false),"Primary"));
-                    tools.Children.Add(WorkflowButton("Activity logs",()=>SelectPage(3),"Quiet"));
+                    tools.Children.Add(WorkflowButton("Activity",()=>SelectPage(3),"Quiet"));
                     break;
             }
             var body=Column();
@@ -256,12 +256,12 @@ internal static partial class Program
         void ForgetGameEntry(InstalledGame game,bool confirmed)
         {
             if(!confirmed)return;
-            ForgetGame(game.Executable);RefreshGames();ShowGameLibrary();status.Text="Removed "+game.Name+" from Installed games. Its files were not changed.";
+            ForgetGame(game.Executable);RefreshGames();ShowGameLibrary();status.Text="Removed "+game.Name+" from your games. Its files were not changed.";
         }
 
         void ForgetWithConfirmation(InstalledGame game)
         {
-            ForgetGameEntry(game,ConfirmAction("Forget "+game.Name+"?","The game is removed from Installed games. Files in its folder, its saved profile and artwork are not changed, and importing it again restores the entry.","Forget game"));
+            ForgetGameEntry(game,ConfirmAction("Forget "+game.Name+"?","The game is removed from your games. Files in its folder, its saved profile and artwork are not changed, and importing it again restores the entry.","Forget game"));
         }
 
         void BuildGameMore(InstalledGame game)

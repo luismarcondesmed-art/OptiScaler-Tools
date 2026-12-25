@@ -204,7 +204,7 @@ internal static partial class Program
             RecordGameResult(executable,"Failed","E_PROXY_CHANGED");game=current();OpenGameAction(game,"update");UpdateLayout();
             Check(GameIssueKind(game)=="loader-changed"&&banner("The loader was changed outside OptiScaler Tools")&&button("Repair loader")!=null,"A modified loader suggests Repair loader");
             RecordGameResult(executable,"Failed","E_GAME_RUNNING");game=current();OpenGameAction(game,"update");UpdateLayout();
-            Check(GameIssueKind(game)=="failed"&&banner("The last operation failed (E_GAME_RUNNING)")&&button("Try again")!=null&&button("Activity logs")!=null,"A failed operation suggests trying again and the activity log");
+            Check(GameIssueKind(game)=="failed"&&banner("The last operation failed (E_GAME_RUNNING)")&&button("Try again")!=null&&button("Activity")!=null,"A failed operation suggests trying again and the activity log");
             RecordGameResult(executable,"Updated",null);
 
             string newer="nightly-20991231-000000";
@@ -332,12 +332,7 @@ internal static partial class Program
             ShowGameLibrary();
         }
 
-        // Opaque solid-palette colour for contrast checks (Mica layers are translucent by design).
+        // Palette colour for contrast checks.
         static Color HarborSolidColor(string token){return (Color)ColorConverter.ConvertFromString(harborSolidPalette[token][harborLight?1:0]);}
-        static double ContrastRatio(Color a,Color b){
-            Func<byte,double> channel=v=>{double c=v/255.0;return c<=0.03928?c/12.92:Math.Pow((c+0.055)/1.055,2.4);};
-            Func<Color,double> luminance=c=>0.2126*channel(c.R)+0.7152*channel(c.G)+0.0722*channel(c.B);
-            double l1=luminance(a),l2=luminance(b);return (Math.Max(l1,l2)+0.05)/(Math.Min(l1,l2)+0.05);
-        }
     }
 }

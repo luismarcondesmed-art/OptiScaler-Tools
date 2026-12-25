@@ -18,7 +18,7 @@ internal static partial class Program
         internal async Task TestModernInterface()
         {
             double width=Width,height=Height;string theme=harborPreference;
-            try{await TestMotion();TestInteractionStates();TestSearchKeys();TestAdaptiveLayout();CaptureModernPages();}
+            try{await TestMotion();TestInteractionStates();TestSearchKeys();TestAdaptiveLayout();TestChangelogPage();CaptureModernPages();}
             finally{Motion.Override=null;UpdateMotionResources();Width=width;Height=height;harborPreference=theme;ApplyHarborTheme();gameSearch.Clear();SelectPage(4);UpdateLayout();}
         }
 
@@ -44,7 +44,7 @@ internal static partial class Program
             await Task.Delay(500);PumpDispatcher();
             Check(pages[3].Opacity==1&&((TranslateTransform)pages[3].RenderTransform).Y==0,"A finished page transition leaves no offset or transparency behind");
 
-            SelectPage(1);UpdateLayout();
+            SelectPage(1);ShowInstallOptions(true);UpdateLayout();
             var card=proxyOptions.Children.OfType<RadioButton>().First();var press=(UIElement)card.Template.FindName("Press",card);
             card.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice,0,MouseButton.Left){RoutedEvent=UIElement.PreviewMouseLeftButtonDownEvent});
             await Task.Delay(300);PumpDispatcher();
@@ -81,7 +81,7 @@ internal static partial class Program
                 foreach(string surface in new[]{"BgSurface","BgElevated","BgHover"})
                     Check(ContrastRatio(HarborSolidColor("TextPrimary"),HarborSolidColor(surface))>=4.5&&ContrastRatio(HarborSolidColor("TextMuted"),HarborSolidColor(surface))>=4.5,
                           "Text keeps 4.5:1 on "+surface+" in "+mode);
-                Check(ContrastRatio(((SolidColorBrush)FindResource("HarborPrimaryForeground")).Color,HarborSolidColor("TextPrimary"))>=4.5&&((SolidColorBrush)FindResource("BgHover")).Color==Token("BgHover").Color,
+                Check(ContrastRatio(((SolidColorBrush)FindResource("HarborPrimaryForeground")).Color,harborAccent)>=4.5&&((SolidColorBrush)FindResource("Accent")).Color==harborAccent&&((SolidColorBrush)FindResource("BgHover")).Color==Token("BgHover").Color,
                       "Primary actions and the hover surface follow the "+mode+" theme");
             }
 

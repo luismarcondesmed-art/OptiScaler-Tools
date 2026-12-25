@@ -111,14 +111,15 @@ internal static partial class Program {
             var tools=new WrapPanel{Margin=new Thickness(0,16,0,0)};panel.Children.Add(tools);
             Action<string,Action,bool> add=(text,click,primary)=>{var b=MakeButton(text,click,primary?"Primary":null);b.FontSize=14;b.Margin=new Thickness(0,0,8,6);b.Padding=new Thickness(18,10,18,10);heroActions.Add(b);tools.Children.Add(b);};
             if(filtered)add("Clear search",()=>{gameSearch.Clear();gameSearch.Focus();},true);
-            else if(game==null){add("Install a game",()=>SelectPage(1),true);add("Components",()=>SelectPage(0),false);}
+            else if(game==null){add("Add a game",()=>SelectPage(1),true);add("Components",()=>SelectPage(0),false);}
             else if(!File.Exists(game.Executable)){add("Locate .exe",()=>LocateMissingGame(game),true);add("Remove entry",()=>ForgetWithConfirmation(game),false);add("Manage game",()=>OpenGameAction(game,"update"),false);}
             else{
                 // Same contextual next step as the card: Repair, Update or Configure.
                 string next=game.PrimaryAction;
                 add(next=="repair"?"Review and repair":game.PrimaryLabel,()=>{if(next=="update"){gameList.SelectedItem=game;RunCardUpdate();}else OpenGameAction(game,next=="configure"?"configure":"update");},true);
-                if(next!="configure")add("Configuration",()=>OpenGameAction(game,"configure"),false);
+                if(next!="configure")add("Configure",()=>OpenGameAction(game,"configure"),false);
                 add("Manage game",()=>OpenGameAction(game,"update"),false);
+                if(next=="update"&&NightlyStamp(GameUpdateTarget(game)??"")!=null)add("See what's new",()=>SelectPage(ChangelogPage),false);
             }
             var record=game==null?null:ReadArtwork(game.Executable);var caption=Text(record!=null&&record.imageId>0?"Artwork: SteamGridDB"+(string.IsNullOrEmpty(record.author)?"":" / "+record.author):"",11,"#9B9DA7");artworkCaption=caption;caption.Margin=new Thickness(0,5,0,0);if(game!=null)panel.Children.Add(caption);
             if(game!=null&&File.Exists(game.Executable)){

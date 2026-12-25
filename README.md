@@ -4,12 +4,16 @@ A portable Windows app for preparing OptiScaler nightlies, installing them into 
 
 ## Interface
 
-The WPF interface uses a neutral charcoal palette inspired by ChatGPT for Windows, subtle Mica, rounded controls, vector sidebar icons, and Segoe UI Variable Text with a Segoe UI fallback.
+The WPF interface follows Windows 11: native Mica behind the title bar and the navigation pane, opaque content, Segoe Fluent icons, and one accent colour taken from **Windows Settings → Personalization → Colors** (adjusted when needed so it stays readable).
+
+- **Games** (`Alt+1`) — every game with OptiScaler, its status and the next useful action. **More** has *Scan for games again*, *Import installed game* and *Remove missing games*.
+- **Add a game** (`Alt+3`) — choose the game executable and press **Install**. Package version, OptiPatcher and load method are under **Advanced options**; the defaults are the recommended ones.
+- **Changelog** (`Alt+6`) — what changed in each OptiScaler nightly, in plain sentences, with filters, search and the version each game uses. It also says how many versions your games are behind and updates them.
+- **INI editor** (`Alt+4`) — every `OptiScaler.ini` setting, for an **Installed game** or for the **Package defaults**. It opens on the game selected in Games.
+- **Activity** (`Alt+5`) — what the app did, with filters and saved sessions.
+- **Settings** — app updates, theme, startup, SteamGridDB, storage and advanced tools.
 
 - **Components** — the prepared OptiScaler nightly, Streamline and DLSS Enabler. Installing or updating a game prepares the newest nightly automatically, so this page is not in the sidebar: open it from **Settings → Startup & downloads → Components** or with `Alt+2`.
-- **2. Install** — choose the actual game executable, a prepared nightly, and a load method. **Install** is the primary action. **Open folder** opens the game directory; **Edit OptiScaler.ini** opens the installed file directly in its associated editor.
-- **Edit .ini** — separate groups for Upscaling, Frame generation, and GPU spoofing. Choose **OptiScaler package** or **Installed application**, then the nightly or registered game. Hardware-specific controls and profiles are under **Models and profiles**.
-- **Logs / setup** — session history, severity and text filters, and the GUI/CLI and download preferences.
 
 The grouping follows OptiScaler's own upscaling and frame-generation input/output concepts. This is a separate application, not an official OptiScaler manager.
 
@@ -22,11 +26,11 @@ References used for the design and settings:
 
 ### Backdrop
 
-The app uses dark controls throughout and requests native dark Mica using `DWMWA_SYSTEMBACKDROP_TYPE` and extends the DWM frame behind the content. When supported, the sidebar shows **Mica · Windows backdrop**. When unavailable, it uses a soft tinted background instead. Text remains opaque and readable; the entire window is not made translucent. Mica availability and appearance depend on Windows, composition, and the user's system settings.
+The app requests native Mica (`DWMWA_SYSTEMBACKDROP_TYPE`) in the current theme. Only the title bar and the navigation pane show it; pages, cards, popups and dialogs are opaque, so text always sits on a known colour. In high contrast or when Mica is unavailable, a solid colour is used. Mica availability and appearance depend on Windows, composition, and the user's system settings.
 
 ## Editing an INI
 
-1. Choose **OptiScaler package** and a prepared nightly, or **Installed application** and a registered game. **Browse .exe** opens the INI beside another application executable. This selection is independent of the Install page.
+1. Choose **Package defaults** and a prepared nightly, or **Installed game** and a registered game. **Browse** opens the INI beside another application executable. This selection is independent of the Install page.
 2. Use **Quick controls** for common options, or **All settings** to edit every setting present in the selected file. Filter by section or search by key, value, or description.
 3. Hover over a key or value to read the original multi-line and inline INI comments. Grouped settings share their preceding description. Keys without a description say so. Tooltips stay visible for up to one minute.
 4. Use **Save changes** to write the changes. A `.bak` copy preserves the previous file.
@@ -85,7 +89,7 @@ optipatcher = 'auto'
 
 With `app.gui = true`, starting without arguments opens the graphical interface. With `false`, it opens the console and prepares the latest nightly. `--gui` forces the interface. Explicit commands use CLI mode.
 
-With `app.check_updates = true` (the default), the window checks GitHub for the newest nightly when it opens and marks each game that runs an older official nightly as **Update available**. With `false`, nothing is requested at startup; **Refresh** on the Package updates page checks on demand. The last known release is cached, so the badge also works offline. Path Tracing installations are flagged only when a newer Path Tracing package for the same game is available. Updating uses that package and never switches to an official nightly by itself, because official nightlies do not include FSR Ray Regeneration. The package selector on the game page also lists the prepared official nightlies, so any game can return to an earlier version.
+With `app.check_updates = true` (the default), the window checks GitHub for the newest nightly when it opens and marks each game that runs an older official nightly as **Update available**. With `false`, nothing is requested at startup; **Check now** on the Changelog page checks on demand. The last known release is cached, so the badge also works offline. Path Tracing installations are flagged only when a newer Path Tracing package for the same game is available. Updating uses that package and never switches to an official nightly by itself, because official nightlies do not include FSR Ray Regeneration. The package selector on the game page also lists the prepared official nightlies, so any game can return to an earlier version.
 
 `proxy` accepts `auto`, `dxgi`, `asi`, or `winmm`. `optipatcher` accepts `auto` or `off`. The `[ini]` values define the default profile used when preparing new packages. The supplied configuration documents every supported key. The parser supports these named tables, quoted strings, booleans, and comments; it is not a general-purpose TOML implementation. Unknown or duplicate keys and invalid values produce `E_CONFIG` with the line number.
 
@@ -156,9 +160,9 @@ Values already in `lmb.toml` are kept, and the previous file is saved as `lmb.to
 
 Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiScaler turns on for this frame-generation input. The app corrects it the next time its window opens or the installation is updated.
 
-## Installed games and Update all
+## Games and Update all
 
-**Installed games** in the sidebar maintains a persistent list of installations managed by this app. Successful installs are added automatically, with the executable path, OptiScaler and Streamline versions, loader, OptiPatcher preference, last update time, and per-game result code. Installations from earlier versions are recovered from successful session logs and the configured game when their installation manifests are still available. **Import installed** adds another existing installation by selecting its game executable and verifying its OptiScaler Tools manifest.
+**Games** in the sidebar maintains a persistent list of installations managed by this app. Successful installs are added automatically, with the executable path, OptiScaler and Streamline versions, loader, OptiPatcher preference, last update time, and per-game result code. Installations from earlier versions are recovered from successful session logs and the configured game when their installation manifests are still available. **Import installed** adds another existing installation by selecting its game executable and verifying its OptiScaler Tools manifest.
 
 **Update all** checks and prepares the latest nightly once, then updates every registered game in sequence. Each game keeps its installed loader and OptiPatcher preference. Existing INI values, custom sections, and comments are retained; missing settings from the new package are added. Supported OptiPatcher installation may enable `LoadAsiPlugins` as required. Each game receives its own file backup and transaction. Close the games first.
 
@@ -237,9 +241,9 @@ Keep **OptiScaler-Tools.exe**, the TOML, and `source/` together. Runtime DLLs ar
 
 ## Release changes and per-game management (1.4)
 
-Release notes are fetched automatically when the app opens, independently of any prepared package. The app queries the nightly release collection (including pre-releases), selects the newest published downloadable release and displays its complete upstream description with its tag, source and check time. Refresh notes repeats this lightweight request without downloading any archive. The last successful result is stored at source/.cache/latest-release-notes.md for offline display. Network failures are shown explicitly and do not clear saved notes. The display accepts 24-hour and 48-hour summaries, BOM characters, plain no-change messages and other upstream formats. Prepared packages separately retain their own OptiScaler-Tools.changelog.md.
+Release notes are fetched automatically when the app opens, independently of any prepared package. The app queries the nightly release collection (including pre-releases), selects the newest published downloadable release and displays its complete upstream description with its tag, source and check time. **Check now** on the Changelog page repeats this lightweight request without downloading any archive. The nightlies seen so far (up to 60) are kept in `source/.cache/nightly-changelog.json`, so the changelog also works offline and covers versions GitHub no longer lists first. Network failures are shown explicitly and do not clear saved notes. The display accepts 24-hour and 48-hour summaries, BOM characters, plain no-change messages and other upstream formats. Prepared packages separately retain their own OptiScaler-Tools.changelog.md.
 
-In **Installed games**, hover over a game card to reveal actions. Selecting a card or focusing it with the keyboard also reveals its buttons. Search filters by name, path or nightly. Each action opens its own screen; Edit .ini opens the selected game in the editor. Double-click opens Manage game. The screens offer **Update game**, **Edit .ini**, **Open folder**, **Update OptiPatcher**, **Remove OptiScaler**, **Forget game**, and a load-method selector with **Change proxy**. Update game checks/prepares the latest nightly and retains that game's settings, proxy and patcher preference. Change proxy uses the current installed binary without a nightly download or changing INI values. Both run off the UI thread, lock the installation and retain transaction backups.
+In **Games**, hover over a game card or focus it with the keyboard to reveal its actions; the selected game shows them beside the list. Search filters by name, path or nightly. Each action opens its own screen; Edit .ini opens the selected game in the editor. Double-click opens Manage game. The screens offer **Update game**, **Edit .ini**, **Open folder**, **Update OptiPatcher**, **Remove OptiScaler**, **Forget game**, and a load-method selector with **Change proxy**. Update game checks/prepares the latest nightly and retains that game's settings, proxy and patcher preference. Change proxy uses the current installed binary without a nightly download or changing INI values. Both run off the UI thread, lock the installation and retain transaction backups.
 
 OptiPatcher runs through the built-in installation worker; a visible CMD window is not required. Auto mode follows the official setup's support checks across executable filenames in the selected game folder, downloads the rolling x64 ASI from the official project and sets `[Plugins] LoadAsiPlugins=true`. The exact result is logged and visible in the game's details: installed, unsupported, disabled, unavailable, or retained-local. If checking/downloading fails, a valid existing installed patcher is kept with a warning and ASI loading remains enabled. It does not force the patcher into unsupported games. Use **Update OptiPatcher** on a selected game to retry this independently of a nightly update and enable auto mode for subsequent updates. Recognition is filename-based and does not verify behavior inside a running game.
 
@@ -287,9 +291,9 @@ The interface uses Segoe UI Variable / Segoe UI, with 15–16 px body text and l
 
 - Tab / Shift+Tab: move focus; arrows: select games and options.
 - Enter / Space: activate the focused button. Enter in the SteamGridDB query runs Search.
-- / or Ctrl+F: focus search in Library, INI editor or Logs. Esc clears a search.
+- / or Ctrl+F: focus search in Games, Changelog, INI editor or Activity. Esc clears a search.
 - Ctrl+S: save changes in the INI editor.
-- Alt+1 through Alt+5: Library, Update, Install, INI editor, Logs / Setup.
+- Alt+1 through Alt+6: Games, Components, Add a game, INI editor, Activity, Changelog.
 - Esc: return from a game action. F1: show shortcut help.
 
 SteamGridDB results render explicit game titles. The themed selector is verified with a simulated API response; this does not diagnose an unseen network error or screenshot.

@@ -22,8 +22,8 @@ Precedência: **instrução explícita do usuário → regras NÚCLEO do guia �
 - `HarborRefinements.cs` & `CompactInterface.cs`: Ajustes de densidade, cabeçalhos curtos com ícones Fluent, divisores (`GridSplitter`) e organização em duas/três colunas sem rolagem desnecessária em `1024×700` DIPs.
 - `MotionInterface.cs`: Movimento (`Motion`, 120/180/400 ms, desligado em `TestMode` e quando o Windows reduz animações) e painéis `HarborColumns`/`BarBelow`. O XAML guarda o estado final; o código só interpola até ele.
 - `PagesInterface.cs`: Construção de Components, Install, Library e Logs, níveis de layout (`ArrangeForSize`: normal, amplo ≥ 1500, ultrawide ≥ 2200 DIPs), estados vazios, `Facts`, `StatusLine` e `OptionCards`.
-- `NavigationInterface.cs`: Painel lateral inspirado no Windows `NavigationView` (`240` px expandido, `72` px compacto abaixo de `1120` DIPs, alternável via botão hambúrguer ou `Ctrl+B`), grupos `Games` e `Tools`, `Settings` no rodapé e navegação por teclado (`Tab`, setas, `Home`/`End`, `Enter`).
-- `Interface.cs`: Construção principal das 5 páginas (Components sem item visível na sidebar; aberta por Settings e `Alt+2`) (`Installed games`, `Components`, `Install a game`, `Configuration`, `Activity logs`), telas de ação por jogo (`Manage game`) e métodos de teste integrados.
+- `NavigationInterface.cs`: Painel lateral inspirado no Windows `NavigationView` (`240` px expandido, `72` px compacto abaixo de `1120` DIPs, alternável via botão hambúrguer ou `Ctrl+B`), grupos `Library` e `OptiScaler`, `Settings` no rodapé e navegação por teclado (`Tab`, setas, `Home`/`End`, `Enter`).
+- `Interface.cs`: Construção principal das 6 páginas (Components sem item visível na sidebar; aberta por Settings e `Alt+2`) (`Games`, `Components`, `Add a game`, `INI editor`, `Activity`, `Changelog`), telas de ação por jogo (`Manage game`) e métodos de teste integrados.
 - `ApplicationSettingsInterface.cs`, `ArtworkInterface.cs`, `GameTitleInterface.cs`, `KeyboardInterface.cs` & `RayRegenerationInterface.cs`: Central `Settings`, galeria assíncrona SteamGridDB com thumbs/cache, identificação de títulos, atalhos globais e controles `[FSR-RR]`.
 
 ## 2. Regras Críticas de WPF no Projeto
@@ -31,15 +31,17 @@ Precedência: **instrução explícita do usuário → regras NÚCLEO do guia �
 1. **Nunca congelar nem compartilhar instâncias mutáveis em templates estáticos sem referência dinâmica**:
    - Em WPF, `ControlTemplate` e `Style.Setters` podem congelar (`Freeze`) `SolidColorBrush` compartilhados e disparar exceção de somente leitura ao abrir a janela ou trocar de tema com biblioteca preenchida.
    - Use sempre `SetResourceReference(...)` em código C# e `{DynamicResource ...}` em `Theme.xaml` para cores e pincéis controlados por `ApplyHarborTheme()`.
-2. **Paleta neutra e superfícies sólidas**:
-   - Telas operacionais (`Components`, `Install a game`, `Configuration`, `Activity logs`, `Settings`, `Manage game`) usam superfícies sólidas neutras e ação primária neutra de alto contraste (`HarborPrimaryForeground`).
-   - Apenas a área hero de `Installed games` exibe arte paisagem real em opacidade total, separada do painel sólido de detalhes (sem lavagem cinza, blur ou gradiente artificial sobre a arte).
+2. **Mica dirigido, superfícies opacas e um acento**:
+   - O Mica aparece só na barra de título e na sidebar, que não têm fundo próprio; `contentLayer` e tudo dentro dela são opacos. Não voltar a usar tokens translúcidos em conteúdo.
+   - `Accent`, `AccentText` e `AccentSoft` seguem a cor de destaque do Windows (`UpdateAccent`, contraste ≥ 4,5:1) e servem para ação primária, seleção, progresso, links e ícones de seção.
+   - Telas operacionais (`Components`, `Add a game`, `Changelog`, `INI editor`, `Activity`, `Settings`, `Manage game`) usam superfícies sólidas neutras.
+   - Apenas a área hero de `Games` exibe arte paisagem real em opacidade total, separada do painel sólido de detalhes (sem lavagem cinza, blur ou gradiente artificial sobre a arte).
 3. **Atalhos e Acessibilidade (`AutomationProperties`)**:
    - Todo botão de ícone (ex.: expandir/recolher menu, atalhos em `Settings`, ações rápidas de card) **deve** definir `AutomationProperties.SetName(...)` e `ToolTip` em inglês.
    - Preservar todos os atalhos existentes:
-     - `Alt+1`..`Alt+5`: `Installed games`, `Components`, `Install a game`, `Configuration`, `Activity logs`.
+     - `Alt+1`..`Alt+6`: `Games`, `Components`, `Add a game`, `INI editor`, `Activity`, `Changelog`.
      - `Ctrl+B`: alternar sidebar expandida/compacta.
-     - `/` ou `Ctrl+F` (`Esc` limpa a busca com texto): focar busca (`Installed games`, `Configuration`, `Activity logs`).
+     - `/` ou `Ctrl+F` (`Esc` limpa a busca com texto): focar busca (`Games`, `Changelog`, `INI editor`, `Activity`).
      - `Ctrl+S`: salvar alterações no editor `.ini`.
      - `Esc`: voltar de tela de ação do jogo para a biblioteca.
      - `F1`: exibir ajuda de atalhos.

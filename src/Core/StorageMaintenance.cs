@@ -527,7 +527,7 @@ internal static partial class Program
         if (Directory.Exists(ArtworkRoot) && !IsReparse(ArtworkRoot))
             foreach (string thumb in Directory.GetFiles(ArtworkRoot, "preview-*.png"))
                 if (!IsReparse(thumb)) { try { s.CacheBytes += new FileInfo(thumb).Length; s.CacheFiles++; } catch { } }
-        foreach (string note in new[] { Path.Combine(DataRoot, "latest-release-notes.md"), Path.Combine(DataRoot, "latest-release-notes.json") })
+        foreach (string note in new[] { Path.Combine(DataRoot, "latest-release-notes.md"), Path.Combine(DataRoot, "latest-release-notes.json"), ChangelogPath })
             if (File.Exists(note) && !IsReparse(note)) { try { s.CacheBytes += new FileInfo(note).Length; s.CacheFiles++; } catch { } }
         if (Directory.Exists(DataRoot) && !IsReparse(DataRoot))
         {
@@ -609,7 +609,7 @@ internal static partial class Program
             foreach (string thumb in Directory.GetFiles(ArtworkRoot, "preview-*.png"))
                 SafeDeleteFile(thumb, ArtworkRoot, result);
         }
-        foreach (string note in new[] { Path.Combine(DataRoot, "latest-release-notes.md"), Path.Combine(DataRoot, "latest-release-notes.json") })
+        foreach (string note in new[] { Path.Combine(DataRoot, "latest-release-notes.md"), Path.Combine(DataRoot, "latest-release-notes.json"), ChangelogPath })
             SafeDeleteFile(note, DataRoot, result);
         if (Directory.Exists(DataRoot) && !IsReparse(DataRoot))
         {

@@ -6,23 +6,27 @@
   <CornerRadius x:Key="RadiusPill">19</CornerRadius>
   <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
   <PopupAnimation x:Key="HarborPopupAnimation">Fade</PopupAnimation>
-  <SolidColorBrush x:Key="BgHover" Color="#B32D3033"/>
-  <SolidColorBrush x:Key="Transparent" Color="#00101114"/>
-  <SolidColorBrush x:Key="TextMuted" Color="#B0B5BC"/>
-  <SolidColorBrush x:Key="TextPrimary" Color="#F5F5F5"/>
-  <SolidColorBrush x:Key="BorderSubtle" Color="#26FFFFFF"/>
-  <SolidColorBrush x:Key="BgPopup" Color="#F21E2025"/>
-  <SolidColorBrush x:Key="Success" Color="#5CC98A"/>
-  <SolidColorBrush x:Key="Warning" Color="#E5B449"/>
-  <SolidColorBrush x:Key="Error" Color="#F0716B"/>
-  <SolidColorBrush x:Key="Info" Color="#6FB1E8"/>
-  <SolidColorBrush x:Key="BgElevated" Color="#BD272A30"/>
-  <SolidColorBrush x:Key="BgSidebar" Color="#4A0D0E10"/>
-  <SolidColorBrush x:Key="BgSurface" Color="#9E1A1C20"/>
-  <SolidColorBrush x:Key="BgPrimary" Color="#28101114"/>
+  <SolidColorBrush x:Key="BgHover" Color="#34383E"/>
+  <SolidColorBrush x:Key="Transparent" Color="#0017181B"/>
+  <SolidColorBrush x:Key="TextMuted" Color="#B4BAC4"/>
+  <SolidColorBrush x:Key="TextPrimary" Color="#F4F5F7"/>
+  <SolidColorBrush x:Key="BorderSubtle" Color="#34373D"/>
+  <SolidColorBrush x:Key="BgPopup" Color="#26292E"/>
+  <SolidColorBrush x:Key="Success" Color="#62D394"/>
+  <SolidColorBrush x:Key="Warning" Color="#F0BE55"/>
+  <SolidColorBrush x:Key="Error" Color="#FF8A80"/>
+  <SolidColorBrush x:Key="Info" Color="#7CBDF2"/>
+  <SolidColorBrush x:Key="BgElevated" Color="#2B2E33"/>
+  <SolidColorBrush x:Key="BgSidebar" Color="#202124"/>
+  <SolidColorBrush x:Key="BgSurface" Color="#202226"/>
+  <SolidColorBrush x:Key="BgPrimary" Color="#17181B"/>
   <SolidColorBrush x:Key="Ink" Color="#ECECEC"/>
   <SolidColorBrush x:Key="Muted" Color="#B0B5BC"/>
-  <SolidColorBrush x:Key="Accent" Color="#E73340"/>
+  <SolidColorBrush x:Key="Accent" Color="#60CDFF"/>
+  <SolidColorBrush x:Key="AccentText" Color="#101112"/>
+  <SolidColorBrush x:Key="AccentSoft" Color="#2A3D49"/>
+  <SolidColorBrush x:Key="NavHover" Color="#12FFFFFF"/>
+  <SolidColorBrush x:Key="NavSelected" Color="#1EFFFFFF"/>
   <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#2B2B2B"/>
   <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#ECECEC"/>
   <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#2B2B2B"/>
@@ -70,7 +74,7 @@
     <Style.Triggers><Trigger Property="Orientation" Value="Horizontal"><Setter Property="Width" Value="Auto"/><Setter Property="Height" Value="10"/></Trigger></Style.Triggers>
   </Style>
   <Style TargetType="ProgressBar">
-    <Setter Property="Height" Value="3"/><Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/><Setter Property="Background" Value="{DynamicResource BgElevated}"/>
+    <Setter Property="Height" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Background" Value="{DynamicResource BgElevated}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ProgressBar">
       <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="1.5" ClipToBounds="True">
         <Grid>
@@ -118,8 +122,8 @@
     </Setter>
   </Style>
   <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="Background" Value="{DynamicResource TextPrimary}"/><Setter Property="Foreground" Value="{DynamicResource HarborPrimaryForeground}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource TextPrimary}"/><Setter Property="Padding" Value="22,10"/>
+    <Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource HarborPrimaryForeground}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter Property="Padding" Value="22,10"/>
     <Setter Property="Template">
       <Setter.Value><ControlTemplate TargetType="Button">
         <Grid x:Name="Press" RenderTransformOrigin="0.5,0.5">
@@ -222,7 +226,7 @@
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
       <Border x:Name="Item" Background="Transparent" CornerRadius="{StaticResource RadiusSm}" Padding="{TemplateBinding Padding}">
         <DockPanel>
-          <TextBlock x:Name="Tick" DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Hidden"/>
+          <TextBlock x:Name="Tick" DockPanel.Dock="Right" Text="&#xE73E;" Foreground="{DynamicResource Accent}" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Hidden"/>
           <ContentPresenter/>
         </DockPanel>
       </Border>
@@ -289,8 +293,8 @@
       </StackPanel>
       <ControlTemplate.Triggers>
         <Trigger Property="IsChecked" Value="True">
-          <Setter TargetName="Box" Property="Background" Value="{DynamicResource TextPrimary}"/>
-          <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextPrimary}"/>
+          <Setter TargetName="Box" Property="Background" Value="{DynamicResource Accent}"/>
+          <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/>
           <Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/>
         </Trigger>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.25"/></Trigger>
@@ -312,23 +316,22 @@
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="MinHeight" Value="42"/>
     <Setter Property="Margin" Value="0,2"/>
-    <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
       <Grid x:Name="Press" Background="Transparent" RenderTransformOrigin="0.5,0.5">
-        <Border x:Name="Hover" Background="{DynamicResource BgHover}" CornerRadius="{StaticResource RadiusMd}" Opacity="0"/>
-        <Border x:Name="Selection" Background="{DynamicResource BgElevated}" CornerRadius="{StaticResource RadiusMd}" Opacity="0"/>
+        <Border x:Name="Hover" Background="{DynamicResource NavHover}" CornerRadius="{StaticResource RadiusSm}" Opacity="0"/>
+        <Border x:Name="Selection" Background="{DynamicResource NavSelected}" CornerRadius="{StaticResource RadiusSm}" Opacity="0"/>
+        <Border x:Name="Marker" Width="3" Height="18" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{DynamicResource Accent}" Visibility="Hidden"/>
         <ContentPresenter VerticalAlignment="Center"/>
         <Border x:Name="FocusRing" BorderThickness="2" CornerRadius="{StaticResource RadiusMd}" IsHitTestVisible="False"/>
       </Grid>
       <ControlTemplate.Triggers>
         <Trigger Property="IsMouseOver" Value="True">
-          <Setter TargetName="Hover" Property="Opacity" Value="0.6"/>
-          <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+          <Setter TargetName="Hover" Property="Opacity" Value="1"/>
         </Trigger>
         <Trigger Property="IsChecked" Value="True">
-          <Setter TargetName="Selection" Property="Opacity" Value="1"/>
-          <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+          <Setter TargetName="Selection" Property="Opacity" Value="1"/><Setter TargetName="Marker" Property="Visibility" Value="Visible"/>
           <Setter Property="FontWeight" Value="Medium"/>
         </Trigger>
         <Trigger Property="IsKeyboardFocused" Value="True">
@@ -342,12 +345,9 @@
     <Setter Property="MinHeight" Value="42"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-    <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-    <Style.Triggers>
-      <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/></Trigger>
-    </Style.Triggers>
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
   </Style>
-  <!-- Tabs: a neutral 2 px indicator marks the current section. -->
+  <!-- Tabs: a 2 px accent indicator marks the current section. -->
   <Style x:Key="EditorTab" TargetType="RadioButton">
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/><Setter Property="Cursor" Value="Hand"/>
@@ -357,7 +357,7 @@
       <Grid Background="Transparent">
         <Border x:Name="Hover" Background="{DynamicResource BgHover}" CornerRadius="{StaticResource RadiusMd}" Margin="0,0,0,4" Opacity="0"/>
         <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
-        <Border x:Name="Indicator" Height="2" CornerRadius="1" Margin="14,0" VerticalAlignment="Bottom" Background="{DynamicResource TextPrimary}" RenderTransformOrigin="0.5,0.5" Visibility="Hidden"/>
+        <Border x:Name="Indicator" Height="2" CornerRadius="1" Margin="14,0" VerticalAlignment="Bottom" Background="{DynamicResource Accent}" RenderTransformOrigin="0.5,0.5" Visibility="Hidden"/>
         <Border x:Name="FocusRing" BorderBrush="{DynamicResource TextPrimary}" BorderThickness="2" CornerRadius="{StaticResource RadiusMd}" Margin="0,0,0,4" IsHitTestVisible="False" Visibility="Collapsed"/>
       </Grid>
       <ControlTemplate.Triggers>
@@ -379,7 +379,7 @@
             <Border x:Name="Selection" Background="{DynamicResource BgElevated}" CornerRadius="9" Opacity="0"/>
             <Border x:Name="Hover" Background="{DynamicResource BgHover}" CornerRadius="9" Opacity="0"/>
             <DockPanel Margin="{TemplateBinding Padding}">
-              <TextBlock x:Name="CheckMark" DockPanel.Dock="Right" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="8,1,0,0" VerticalAlignment="Top" Visibility="Hidden"/>
+              <TextBlock x:Name="CheckMark" DockPanel.Dock="Right" Text="&#xE73E;" Foreground="{DynamicResource Accent}" FontFamily="{StaticResource IconFont}" FontSize="14" Margin="8,1,0,0" VerticalAlignment="Top" Visibility="Hidden"/>
               <ContentPresenter/>
             </DockPanel>
           </Grid>
@@ -388,7 +388,7 @@
       </Grid>
       <ControlTemplate.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.6"/></Trigger>
-        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Selection" Property="Opacity" Value="1"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextPrimary}"/><Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Selection" Property="Opacity" Value="1"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/></Trigger>
         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/></Trigger>
         <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
       </ControlTemplate.Triggers>
@@ -405,6 +405,25 @@
         </ScrollViewer>
       </Border>
       <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.6"/></Trigger></ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <!-- Command menu for actions that would otherwise be unlabelled icons. -->
+  <Style TargetType="ContextMenu">
+    <Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/><Setter Property="HasDropShadow" Value="False"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
+      <Border Background="{DynamicResource BgPopup}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="{StaticResource RadiusMd}" Padding="4" MinWidth="220"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/></Border>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType="MenuItem">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
+      <Border x:Name="Item" Background="Transparent" CornerRadius="{StaticResource RadiusSm}" Padding="10,8,16,8">
+        <DockPanel><TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="15" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/><ContentPresenter ContentSource="Header" VerticalAlignment="Center"/></DockPanel>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource BgHover}"/></Trigger>
+        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Item" Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <!-- One tile of a selectable list (games, artwork). -->
@@ -425,7 +444,7 @@
       </Grid>
       <ControlTemplate.Triggers>
         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hover" Property="Opacity" Value="0.6"/></Trigger>
-        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Selection" Property="Opacity" Value="1"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextMuted}"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Selection" Property="Opacity" Value="1"/><Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/></Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
@@ -457,9 +476,8 @@
     <DataTemplate.Triggers>
       <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource FindAncestor, AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="HoverActions" Property="Visibility" Value="Visible"/></DataTrigger>
       <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource FindAncestor, AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="HoverActions" Property="Visibility" Value="Visible"/></DataTrigger>
-      <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource FindAncestor, AncestorType=ListBoxItem}}" Value="True"><Setter TargetName="HoverActions" Property="Visibility" Value="Visible"/></DataTrigger>
       <DataTrigger Binding="{Binding UpdateAvailable}" Value="True">
-        <Setter TargetName="StatusDot" Property="Fill" Value="{DynamicResource Info}"/><Setter TargetName="GameStatus" Property="Foreground" Value="{DynamicResource TextPrimary}"/><Setter TargetName="GameStatus" Property="FontWeight" Value="Medium"/>
+        <Setter TargetName="StatusDot" Property="Fill" Value="{DynamicResource Accent}"/><Setter TargetName="GameStatus" Property="Foreground" Value="{DynamicResource TextPrimary}"/><Setter TargetName="GameStatus" Property="FontWeight" Value="Medium"/>
       </DataTrigger>
       <DataTrigger Binding="{Binding NeedsAttention}" Value="True">
         <Setter TargetName="StatusDot" Property="Fill" Value="{DynamicResource Warning}"/><Setter TargetName="GameStatus" Property="Foreground" Value="{DynamicResource TextPrimary}"/><Setter TargetName="GameStatus" Property="FontWeight" Value="Medium"/>

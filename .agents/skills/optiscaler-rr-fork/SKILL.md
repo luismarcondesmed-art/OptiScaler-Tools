@@ -26,7 +26,7 @@ O `OptiScaler-Tools.exe` descobre pacotes Path Tracing automaticamente nas pasta
 1. `cp2077_rrfork/output/<pacote>`
 2. `output/path-tracing/<pacote>`
 
-Requisitos para um pacote aparecer no seletor **OptiScaler package** (`Install` e `Installed games → Update`):
+Requisitos para um pacote aparecer no seletor **OptiScaler package** (`Add a game → Advanced options` e `Games → Update`):
 - Conter `OptiScaler.dll`, `OptiScaler.ini` (e dependências completas próprias do pacote) + `instalacao.json`.
 - Em `instalacao.json`, declarar:
   ```json
@@ -44,7 +44,7 @@ Requisitos para um pacote aparecer no seletor **OptiScaler package** (`Install` 
 
 - **Seção `[FSR-RR]` no `OptiScaler.ini`**:
   - `Enabled=true|false`: Ativa/desativa o redirecionamento DLSS-RR → FSR Ray Regeneration 1.1 (requer DX12 e suporte FP8 na GPU AMD).
-  - `Diagnostics=true|false` (**Record detailed RR diagnostics** em `Configuration → Quick controls`): Gera log dedicado com rotação de 512 KiB em:
+  - `Diagnostics=true|false` (**Record detailed RR diagnostics** em `INI editor → Quick controls`): Gera log dedicado com rotação de 512 KiB em:
     `<pasta-do-executavel>\OptiScaler\log\OptiScaler-FSR-RR.log`
   - Eventos chave no log dedicado: `CAPABILITY`, `REQUEST` (`ngx_feature=13 backend=FSR Ray Regeneration`), `COVERAGE`, `CALIBRATION`, `BUFFER`, `CAMERA`, `DENOISE`, `COMPOSE`, `EVAL`, `MFG_PROVIDER`, `MFG_OPTIONS`, `MFG_EVAL` e `MFG_PRESENT`.
   - O botão **Open RR log** em `src/RayRegenerationInterface.cs` resolve esse caminho a partir da instalação selecionada no editor.

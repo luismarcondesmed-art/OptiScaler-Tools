@@ -15,7 +15,7 @@ internal static partial class Program {
         sealed class ActionText:TextBlock {public string Label;public override string ToString(){return Label;}}
         object ActionLabel(string label){
             string key=label.ToLowerInvariant();
-            string glyph=key.Contains("hide")?"\uE700":key.Contains("config")||key.Contains("settings")?"\uE713":key.Contains("update")||key.Contains("refresh")||key.Contains("reload")?"\uE72C":key.Contains("background")||key.Contains("artwork")||key.Contains("icon")?"\uEB9F":key.Contains("folder")?"\uE8B7":key.Contains("save")?"\uE74E":key.Contains("remove")?"\uE74D":key.Contains("back")?"\uE72B":key.Contains("search")?"\uE721":key.Contains("install")?"\uE896":"\uE8A7";
+            string glyph=key.Contains("hide")?"\uE700":key.Contains("config")||key.Contains("settings")?"\uE713":key.Contains("update")?"\uE895":key.Contains("refresh")||key.Contains("reload")?"\uE72C":key.Contains("background")||key.Contains("artwork")||key.Contains("icon")?"\uEB9F":key.Contains("folder")?"\uE8B7":key.Contains("save")?"\uE74E":key.Contains("remove")?"\uE74D":key.Contains("back")?"\uE72B":key.Contains("search")?"\uE721":key.Contains("install")?"\uE896":"\uE8A7";
             if(key=="quick controls")glyph="\uE945";
             else if(key=="models & profiles")glyph="\uE950";
             else if(key=="prepare nightly")glyph="\uE896";
@@ -29,24 +29,27 @@ internal static partial class Program {
             else if(key.Contains("local"))glyph="\uE8B5";
             else if(key.Contains("forget"))glyph="\uE894";
             else if(key.Contains("profile"))glyph="\uE8A5";
-            else if(key=="installed games"||key.Contains("installed games"))glyph="\uE8F1";
+            else if(key.Contains("installed games"))glyph="\uE7FC";
+            else if(key=="add a game")glyph="\uE710";
+            else if(key=="see what's new")glyph="\uE789";
+            else if(key=="show older versions")glyph="\uE81C";
             else if(key.Contains("optimize"))glyph="\uE945";
             else if(key.Contains("old files"))glyph="\uE823";
             else if(key.Contains("clear cache")||key.Contains("remove missing")||key.Contains("remove entry"))glyph="\uE74D";
             else if(key.Contains("repair"))glyph="\uE90F";
             else if(key.Contains("locate"))glyph="\uE721";
-            else if(key.Contains("logs"))glyph="\uE9D9";
+            else if(key.Contains("logs")||key=="activity")glyph="\uE81C";
             // Verbs win over the noun they act on.
             if(key.StartsWith("save "))glyph="\uE74E";
             else if(key.StartsWith("revert"))glyph="\uE7A7";
             else if(key.StartsWith("retry")||key=="try again")glyph="\uE72C";
             else if(key.StartsWith("apply")||key.StartsWith("use selected"))glyph="\uE73E";
-            else if(key.StartsWith("edit ini"))glyph="\uE70F";
+            else if(key.StartsWith("edit ini")||key=="all settings")glyph="\uE9E9";
             else if(key.StartsWith("manage"))glyph="\uE76C";
             else if(key=="steamgriddb"||key=="get key"||key=="get api key"||key=="identify online"||key.StartsWith("select game in"))glyph="\uE774";
             else if(key=="clear search")glyph="\uE711";
             else if(key=="change load method")glyph="\uE8AB";
-            else if(key=="components")glyph="\uE7B8";
+            else if(key=="components")glyph="\uE74C";
             else if(key=="detect from steam")glyph="\uE721";
             var text=new ActionText{Label=label,VerticalAlignment=VerticalAlignment.Center};
             text.SetBinding(TextBlock.ForegroundProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(Control),1)});
@@ -70,8 +73,10 @@ internal static partial class Program {
         struct DwmMargins { public int Left, Right, Top, Bottom; }
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
         static extern int DwmExtendFrameIntoClientArea(IntPtr handle,ref DwmMargins margins);
+        // Mica is the material Windows 11 paints behind long-lived windows. Windows itself tints it with the wallpaper and
+        // turns it into a solid colour when the window is inactive or transparency effects are off.
         static bool ApplyWindowChrome(Window window){
-            try{
+            if(!SystemParameters.HighContrast)try{
                 IntPtr handle=new WindowInteropHelper(window).Handle;
                 if(handle==IntPtr.Zero)return false;
                 int dark=harborLight?0:1;
@@ -94,10 +99,9 @@ internal static partial class Program {
                     }
                 }
             }catch(System.Runtime.InteropServices.ExternalException){}
-            window.Background=Token("BgPrimary");
+            window.Background=Token("BgSidebar");
             return false;
         }
-        bool ApplyHarborBackdrop(){return ApplyWindowChrome(this);}
         void ManualConfig(){
             if(!File.Exists(editedIni)){status.Text="Select a configuration first.";return;}
             if(!CanDiscard())return;
@@ -108,7 +112,7 @@ internal static partial class Program {
         async void OpenArtworkGallery(InstalledGame game,bool icon){
             if(busy)return;
             if(string.IsNullOrWhiteSpace(ArtworkToken())){OpenArtworkSettings(game);status.Text="Configure a SteamGridDB API key, then choose artwork from the library.";return;}
-            var dialog=new Window{Owner=this,Title=icon?"Choose SteamGridDB game icon":"Choose SteamGridDB background",Width=960,Height=680,MinWidth=600,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=harborMica?Brushes.Transparent:Token("BgPrimary"),Foreground=Token("TextPrimary"),FontFamily=FontFamily,FontSize=14};
+            var dialog=new Window{Owner=this,Title=icon?"Choose SteamGridDB game icon":"Choose SteamGridDB background",Width=960,Height=680,MinWidth=600,MinHeight=480,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Token("BgPrimary"),Foreground=Token("TextPrimary"),FontFamily=FontFamily,FontSize=14};
             TextOptions.SetTextFormattingMode(dialog,TextFormattingMode.Ideal);
             TextOptions.SetTextRenderingMode(dialog,TextRenderingMode.Auto);
             dialog.SourceInitialized+=(s,e)=>ApplyWindowChrome(dialog);

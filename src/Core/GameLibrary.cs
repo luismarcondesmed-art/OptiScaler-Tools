@@ -31,7 +31,9 @@ internal static partial class Program
             string result=LastResult??"Installed";
             // A newer online nightly only replaces a successful state; failures stay visible.
             if((result=="Installed"||result=="Updated")&&GameUpdateAvailable(this))return "Update available";
-            return result;
+            // "Updated" named the last operation, which says nothing about being current.
+            if((result=="Installed"||result=="Updated")&&NightlyStamp(LatestKnownNightly()??"")!=null&&NightlyStamp(OptiScaler??"")!=null)return "Up to date";
+            return result=="Updated"?"Installed":result;
         }}
         [System.Web.Script.Serialization.ScriptIgnore]
         public bool UpdateAvailable {get{return Status=="Update available";}}

@@ -21,12 +21,12 @@ entidades_principais: [jogos, pacotes-nightly, instalacoes, configuracoes-ini, p
 dados_visuais: true
 densidade: "media"
 navegacao_itens:
-  - "Installed games"
-  - "Update OptiScaler"
-  - "Install"
-  - "Edit .ini"
-  - "Logs / setup"
-acento_de_marca: null
+  - "Games"
+  - "Add a game"
+  - "Changelog"
+  - "INI editor"
+  - "Activity"
+acento_de_marca: "cor de destaque do Windows, ajustada para contraste >= 4,5:1; azul do sistema como fallback"
 temas: "escuro+claro"
 restricoes_tecnicas:
   - "Preservar aplicativo Windows portátil e contratos do executável único/CLI."

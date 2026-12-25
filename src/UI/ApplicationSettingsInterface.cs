@@ -16,8 +16,8 @@ internal static partial class Program
         void OpenApplicationSettings()
         {
             if(settingsDialog!=null){settingsDialog.Activate();return;}
-            var dialog=new Window{Owner=this,Title="Application settings",Width=880,Height=620,MinWidth=720,MinHeight=560,
-                WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=harborMica?System.Windows.Media.Brushes.Transparent:Token("BgPrimary"),
+            var dialog=new Window{Owner=this,Title="Application settings",Width=880,Height=680,MinWidth=720,MinHeight=560,
+                WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Token("BgPrimary"),
                 Foreground=Token("TextPrimary"),FontFamily=FontFamily,FontSize=14,Resources=Resources};
             System.Windows.Media.TextOptions.SetTextFormattingMode(dialog,System.Windows.Media.TextFormattingMode.Ideal);
             System.Windows.Media.TextOptions.SetTextRenderingMode(dialog,System.Windows.Media.TextRenderingMode.Auto);
@@ -27,22 +27,10 @@ internal static partial class Program
             var frame=new Border{Padding=new Thickness(24),Background=Token("BgPrimary"),Child=layout};
             var title=SectionHeading("Settings","\uE713",22);
             var result=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(0,6,0,0)};
-            // App version and a manual GitHub check share the title row, so the dialog does not grow.
-            var titleRow=new DockPanel{Margin=new Thickness(0,0,0,12),LastChildFill=true};
-            // A text link keeps the title row at the heading's height (the dialog must fit without scrolling).
-            var checkApp=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("Check for updates")){ToolTip="Check GitHub for a newer OptiScaler Tools release"};
-            checkApp.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty,"TextPrimary");
-            AutomationProperties.SetName(checkApp,"Check for OptiScaler Tools updates");
-            bool checkingApp=false;
-            checkApp.Click+=async(s,e)=>{if(checkingApp)return;checkingApp=true;result.Text="Checking GitHub…";try{result.Text=await CheckForAppUpdate(true);}catch(Exception ex){result.Text=DescribeException(ex);}finally{checkingApp=false;}};
-            var appVersion=new TextBlock{FontSize=12.5,VerticalAlignment=VerticalAlignment.Center};
-            appVersion.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");
-            appVersion.Inlines.Add(new System.Windows.Documents.Run("Version "+Normalize(CurrentAppVersion)+"  ·  "));appVersion.Inlines.Add(checkApp);
-            DockPanel.SetDock(appVersion,Dock.Right);
-            titleRow.Children.Add(appVersion);titleRow.Children.Add(title);
-            DockPanel.SetDock(titleRow,Dock.Top);layout.Children.Add(titleRow);
+            title.Margin=new Thickness(0,0,0,12);DockPanel.SetDock(title,Dock.Top);layout.Children.Add(title);
             DockPanel.SetDock(result,Dock.Bottom);layout.Children.Add(result);
             var body=Column();
+            Action releaseAppUpdateCard;body.Children.Add(BuildAppUpdateCard(()=>dialog.Close(),out releaseAppUpdateCard));
             var columns=new Grid();
             columns.ColumnDefinitions.Add(new ColumnDefinition());
             columns.ColumnDefinitions.Add(new ColumnDefinition());
@@ -57,8 +45,8 @@ internal static partial class Program
             var themes=new ComboBox{Margin=new Thickness(0,8,0,0),ItemsSource=new[]{"System","Dark","Light"},
                 SelectedIndex=harborPreference=="dark"?1:harborPreference=="light"?2:0};
             UseCompactCombo(themes,"Application theme");
-            SelectionChangedEventHandler syncFromSidebar=(s,e)=>{if(themes.SelectedIndex!=harborThemePicker.SelectedIndex)themes.SelectedIndex=harborThemePicker.SelectedIndex;};
-            if(harborThemePicker!=null)harborThemePicker.SelectionChanged+=syncFromSidebar;
+            SelectionChangedEventHandler syncFromPreference=(s,e)=>{if(themes.SelectedIndex!=harborThemePicker.SelectedIndex)themes.SelectedIndex=harborThemePicker.SelectedIndex;};
+            if(harborThemePicker!=null)harborThemePicker.SelectionChanged+=syncFromPreference;
             themes.SelectionChanged+=(s,e)=>{if(harborThemePicker!=null&&harborThemePicker.SelectedIndex!=themes.SelectedIndex)harborThemePicker.SelectedIndex=themes.SelectedIndex;};
             var appearanceCard=Card(appearance,new Thickness(16));appearanceCard.Margin=new Thickness(0,0,0,12);appearance.Children.Add(themes);preferences.Children.Add(appearanceCard);
 
@@ -69,7 +57,7 @@ internal static partial class Program
             var gui=new CheckBox{Content="Open graphical interface",IsChecked=useGui.IsChecked,Margin=new Thickness(0,8,0,6)};
             var folder=new CheckBox{Content="Open folder on completion",IsChecked=openAfter.IsChecked};
             var checkUpdates=new CheckBox{Content="Check for updates on launch",IsChecked=Settings.Bool("app.check_updates"),
-                ToolTip="Checks GitHub for a newer nightly when the window opens and marks games that can be updated."};
+                ToolTip="Checks GitHub for a newer OptiScaler nightly and a newer version of this app when the window opens."};
             var download=new CheckBox{Content="Download again (next operation)",IsChecked=force.IsChecked,ToolTip="Bypass cached downloads for the next operation. Not saved."};
             gui.Click+=(s,e)=>autosave(()=>{useGui.IsChecked=gui.IsChecked;SavePreferences();});startup.Children.Add(gui);
             folder.Click+=(s,e)=>autosave(()=>{openAfter.IsChecked=folder.IsChecked;SavePreferences();});startup.Children.Add(folder);
@@ -79,7 +67,7 @@ internal static partial class Program
             string preparedPackage=LatestBuild(),knownNightly=LatestKnownNightly();
             string preparedName=preparedPackage==null?null:Path.GetFileName(preparedPackage);
             var componentRow=new DockPanel{Margin=new Thickness(0,8,0,0)};
-            var openComponents=LabelledCommand("Components","Open components","\uE896",()=>{dialog.Close();SelectPage(0);});
+            var openComponents=LabelledCommand("Components","Open components","\uE74C",()=>{dialog.Close();SelectPage(0);});
             openComponents.Margin=new Thickness(8,0,0,0);openComponents.ToolTip="Prepare, refresh or replace OptiScaler, Streamline and DLSS Enabler manually";
             DockPanel.SetDock(openComponents,Dock.Right);componentRow.Children.Add(openComponents);
             var componentInfo=new TextBlock{FontSize=12.5,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,
@@ -113,14 +101,14 @@ internal static partial class Program
             artworkActions.Children.Add(account);artwork.Children.Add(artworkActions);
             var artworkCard=Card(artwork,new Thickness(16));artworkCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(artworkCard);
 
-            var advanced=Column();advanced.Children.Add(SectionHeading("Advanced","\uE713"));
+            var advanced=Column();advanced.Children.Add(SectionHeading("Advanced","\uE90F"));
             var tools=new WrapPanel{Margin=new Thickness(0,8,0,0)};
             var openToml=LabelledCommand("Settings file","Open settings file","\uE8A5",()=>{string toml=Path.Combine(AppRoot,"OptiScaler-Tools.toml");if(!File.Exists(toml)){Settings.FilePath=toml;Settings.Save();}Shell(toml);});
             var clear=LabelledCommand("Clear Streamline","Clear Streamline cache","\uE74D",async()=>{if(busy)return;
                 // Unlike the storage actions above, this removed downloaded files without asking.
                 if(!ConfirmAction("Clear Streamline cache?","The downloaded Streamline SDK files are deleted. Prepared packages and game installations are kept, and the next Prepare or Update downloads Streamline again.","Clear Streamline",true))return;
                 dialog.Close();SelectPage(3);await Execute("clear");});
-            var logsLink=LabelledCommand("Activity logs","View activity logs","\uE9D9",()=>{dialog.Close();SelectPage(3);});
+            var logsLink=LabelledCommand("Activity","View activity logs","\uE81C",()=>{dialog.Close();SelectPage(3);});
             tools.Children.Add(openToml);tools.Children.Add(clear);tools.Children.Add(logsLink);advanced.Children.Add(tools);
             var advancedCard=Card(advanced,new Thickness(16));advancedCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(advancedCard);
 
@@ -130,7 +118,7 @@ internal static partial class Program
             Typography.SetNumeralAlignment(storageInfo,FontNumeralAlignment.Tabular);
             storage.Children.Add(storageInfo);
             var storageActions=new WrapPanel();
-            var optimizeButton=new Button{Content=ActionLabel("Optimize"),Style=(Style)FindResource("Primary"),Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,8,0),
+            var optimizeButton=new Button{Content=ActionLabel("Optimize"),Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,8,0),
                 ToolTip="Remove cache, old packages, old logs, unreferenced files and deduplicate package DLLs. Keeps the latest package, profiles, credentials and rollback backups."};
             AutomationProperties.SetName(optimizeButton,"Optimize storage");
             var clearCacheButton=new Button{Content=ActionLabel("Clear cache"),Padding=new Thickness(12,7,12,7),Margin=new Thickness(0,0,8,0),
@@ -221,8 +209,8 @@ internal static partial class Program
             actions.Add(optimizeButton);actions.Add(clearCacheButton);actions.Add(deleteOldButton);
             dialog.Closing+=(s,e)=>persistKey();
             dialog.Closed+=(s,e)=>{
-                settingsOpen=false;
-                if(harborThemePicker!=null)harborThemePicker.SelectionChanged-=syncFromSidebar;
+                settingsOpen=false;releaseAppUpdateCard();
+                if(harborThemePicker!=null)harborThemePicker.SelectionChanged-=syncFromPreference;
                 plain.Clear();secret.Clear();settingsDialog=null;
                 foreach(var action in new[]{openToml,clear,logsLink,optimizeButton,clearCacheButton,deleteOldButton})actions.Remove(action);
             };

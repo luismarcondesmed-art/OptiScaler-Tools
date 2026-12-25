@@ -37,7 +37,7 @@ internal static partial class Program
             var header=new DockPanel();
             var icon=new TextBlock {Text=glyph,FontFamily=SidebarIconFont,FontSize=size,Margin=new Thickness(0,0,8,0),
                 VerticalAlignment=VerticalAlignment.Center};
-            icon.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");
+            icon.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
             header.Children.Add(icon);
             var title=new TextBlock {Text=label,FontSize=size,FontWeight=FontWeights.Medium,
                 VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap};

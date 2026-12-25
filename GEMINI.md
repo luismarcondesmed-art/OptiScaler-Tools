@@ -8,8 +8,8 @@ Aplicativo Windows portátil em **C# / WPF sobre .NET Framework 4.8** (`OptiScal
 
 - **Raiz do projeto**: `C:\HUB\Dev\Projects\Project_Optiscaler`.
 - **Código-fonte e testes (`src/`)**:
-  - `src/Core/`: Motor principal (`Program.cs`, `Desktop.cs`, `Configuration.cs`, `EditorWorkflow.cs`, `IniDefaults.cs`, `DlssEnabler.cs`, `GameInstaller.cs`, `PreparedPackages.cs`, `Storage.cs`, `StorageMaintenance.cs`, `GameLibrary.cs`, `GameManagement.cs`, `UserProfile.cs`, `GameTitles.cs`, `SteamGridArtwork.cs`, `ArtworkCache.cs`, `ReleaseNotes.cs`, `Automation.cs`, `Logging.cs`, `AssemblyInfo.cs`).
-  - `src/UI/`: Shell WPF com navegação lateral Fluent (`Expanded` 240 px / `Compact` 72 px abaixo de 1120 DIPs), tokens dinâmicos Harbor (`System` / `Dark` / `Light`) e páginas compactas (`Interface.cs`, `Theme.xaml`, `HarborTheme.cs`, `HarborRefinements.cs`, `NavigationInterface.cs`, `CompactInterface.cs`, `ApplicationSettingsInterface.cs`, `ConfirmationInterface.cs`, `ArtworkInterface.cs`, `GameConfigurationInterface.cs`, `GamePageInterface.cs`, `GameTitleInterface.cs`, `KeyboardInterface.cs`, `RayRegenerationInterface.cs`, `ReferenceInterface.cs`).
+  - `src/Core/`: Motor principal (`Program.cs`, `Desktop.cs`, `Configuration.cs`, `EditorWorkflow.cs`, `IniDefaults.cs`, `DlssEnabler.cs`, `GameInstaller.cs`, `PreparedPackages.cs`, `Storage.cs`, `StorageMaintenance.cs`, `GameLibrary.cs`, `GameManagement.cs`, `UserProfile.cs`, `GameTitles.cs`, `SteamGridArtwork.cs`, `ArtworkCache.cs`, `ReleaseNotes.cs`, `Changelog.cs`, `Automation.cs`, `Logging.cs`, `AssemblyInfo.cs`).
+  - `src/UI/`: Shell WPF com navegação lateral Fluent (`Expanded` 240 px / `Compact` 72 px abaixo de 1120 DIPs), tokens dinâmicos Harbor (`System` / `Dark` / `Light`) e páginas compactas (`Interface.cs`, `Theme.xaml`, `HarborTheme.cs`, `HarborRefinements.cs`, `NavigationInterface.cs`, `CompactInterface.cs`, `ApplicationSettingsInterface.cs`, `ChangelogInterface.cs`, `ConfirmationInterface.cs`, `ArtworkInterface.cs`, `GameConfigurationInterface.cs`, `GamePageInterface.cs`, `GameTitleInterface.cs`, `KeyboardInterface.cs`, `RayRegenerationInterface.cs`, `ReferenceInterface.cs`).
   - `src/Tests/`: Suíte automatizada de lógica e interface WPF (`*Tests.cs`, executada contra fixtures e diretórios temporários isolados).
   - `src/Build.ps1` & `src/Export-GitHub.ps1`: Compilação via `csc.exe` do Windows (.NET Framework 4.8) com execução automática de `--self-test`, e exportação limpa de código-fonte com manifesto SHA-256 (`dist/OptiScaler-Tools-GitHub-source.zip`).
 - **Recursos locais e saídas (fora do controle de versão)**:
@@ -38,9 +38,9 @@ Aplicativo Windows portátil em **C# / WPF sobre .NET Framework 4.8** (`OptiScal
 
 ## 3. Padrões de Interface Harbor v2.1 + Fluent WPF
 
-- **Quatro destinos de primeiro nível** na sidebar (`Games`: `Installed games` `Alt+1`, `Install a game` `Alt+3`; `Tools`: `Configuration` `Alt+4`, `Activity logs` `Alt+5`). A página `Components` (pacotes nightly, Streamline, DLSS Enabler; `Alt+2`) saiu da sidebar e é aberta por Settings → Startup & downloads + `Settings` no rodapé e alternância do painel via botão ou `Ctrl+B`.
+- **Cinco destinos de primeiro nível** na sidebar (`Library`: `Games` `Alt+1`, `Add a game` `Alt+3`; `OptiScaler`: `Changelog` `Alt+6`, `INI editor` `Alt+4`, `Activity` `Alt+5`). A página `Components` (pacotes nightly, Streamline, DLSS Enabler; `Alt+2`) saiu da sidebar e é aberta por Settings → Startup & downloads + `Settings` no rodapé e alternância do painel via botão ou `Ctrl+B`.
 - **Temas dinâmicos**: Suportar `System`, `Dark` e `Light` sem congelar brushes compartilhados em templates WPF (usar `SetResourceReference` / `DynamicResource` para evitar exceções de `Freezable` somente leitura).
-- **Superfícies e contraste**: Superfícies estruturais sólidas e neutras nas telas operacionais; arte real sem lavagem cinza/blur na biblioteca de jogos; ação primária neutra de alto contraste; janela mínima `1024×700` DIPs.
+- **Superfícies e contraste**: Mica nativo só na barra de título e na sidebar; conteúdo, cartões, popups e diálogos opacos e neutros; arte real sem lavagem cinza/blur na biblioteca de jogos; acento único vindo do Windows (`Accent`, `AccentText`, `AccentSoft`) em ação primária, seleção, progresso, links e ícones de seção; janela mínima `1024×700` DIPs.
 - **Evidência honesta**: Atualizar `docs/DESIGN-DECISIONS.md` com resultados reais e limitações explícitas; nunca declarar verificações não executadas como aprovadas.
 
 ## 4. Skills do Workspace (`.agents/skills/`)

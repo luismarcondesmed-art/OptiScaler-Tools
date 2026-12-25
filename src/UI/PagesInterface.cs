@@ -133,44 +133,34 @@ internal static partial class Program
             prepared.Children.Add(preparedTitle);prepared.Children.Add(components);
             var packageCard=Card(prepared,new Thickness(16));packageCard.VerticalAlignment=VerticalAlignment.Top;
 
-            var notes=new DockPanel();
-            var notesHeader=new DockPanel{Margin=new Thickness(0,0,0,4)};
-            refreshNotes=IconCommand("Refresh release notes","\uE72C",async()=>await LoadLatestNotes());
-            refreshNotes.Margin=new Thickness(0);DockPanel.SetDock(refreshNotes,Dock.Right);notesHeader.Children.Add(refreshNotes);
-            notesHeader.Children.Add(SectionHeading("Release notes","\uE8A5"));
-            DockPanel.SetDock(notesHeader,Dock.Top);notes.Children.Add(notesHeader);
-            notesStatus.FontSize=13;notesStatus.Margin=new Thickness(0,0,0,8);notesStatus.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");DockPanel.SetDock(notesStatus,Dock.Top);notes.Children.Add(notesStatus);
             var activityBody=new DockPanel();
-            var activityTitle=SectionHeading("Activity","\uE9D9");activityTitle.MinHeight=36;activityTitle.Margin=new Thickness(0,0,0,4);
+            var activityTitle=SectionHeading("Activity","\uE81C");activityTitle.MinHeight=36;activityTitle.Margin=new Thickness(0,0,0,4);
             DockPanel.SetDock(activityTitle,Dock.Top);activityBody.Children.Add(activityTitle);
-            foreach(var box in new[]{releaseNotes,activity})
-            {
-                box.Style=(Style)FindResource("FlatText");box.IsReadOnly=true;box.VerticalContentAlignment=VerticalAlignment.Top;box.TextWrapping=TextWrapping.Wrap;box.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
-            }
-            AutomationProperties.SetName(releaseNotes,"Release notes");AutomationProperties.SetName(activity,"Activity");activity.Tag="Operations you run appear here.";
+            activity.Style=(Style)FindResource("FlatText");activity.IsReadOnly=true;activity.VerticalContentAlignment=VerticalAlignment.Top;activity.TextWrapping=TextWrapping.Wrap;activity.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+            AutomationProperties.SetName(activity,"Activity");activity.Tag="Operations you run appear here.";
             activity.FontFamily=new FontFamily("Cascadia Mono, Consolas");activity.FontSize=13;
-            notes.Children.Add(releaseNotes);activityBody.Children.Add(activity);
-            var notesCard=Card(notes,new Thickness(16,12,12,12));var activityCard=Card(activityBody,new Thickness(16,12,12,12));
+            activityBody.Children.Add(activity);
+            var activityCard=Card(activityBody,new Thickness(16,12,12,12));
 
             var layout=new Grid();layout.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});layout.RowDefinitions.Add(new RowDefinition());
-            foreach(var card in new[]{packageCard,notesCard,activityCard})layout.Children.Add(card);
+            foreach(var card in new[]{packageCard,activityCard})layout.Children.Add(card);
             arrangeComponents=level=>{bool wide=level>0;
-                // Narrow: package on top, notes and activity below. Wide: three columns that use the full height.
+                // Narrow: package on top, activity below. Wide: two columns that use the full height.
                 layout.ColumnDefinitions.Clear();
                 if(wide)layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(380)});
-                layout.ColumnDefinitions.Add(new ColumnDefinition());layout.ColumnDefinitions.Add(new ColumnDefinition());
-                Grid.SetColumnSpan(packageCard,wide?1:2);Grid.SetRowSpan(packageCard,wide?2:1);
-                Grid.SetRow(notesCard,wide?0:1);Grid.SetRow(activityCard,wide?0:1);Grid.SetRowSpan(notesCard,wide?2:1);Grid.SetRowSpan(activityCard,wide?2:1);
-                Grid.SetColumn(notesCard,wide?1:0);Grid.SetColumn(activityCard,wide?2:1);
-                packageCard.Margin=wide?new Thickness(0,0,12,0):new Thickness(0,0,0,12);notesCard.Margin=new Thickness(0,0,6,0);activityCard.Margin=new Thickness(6,0,0,0);
+                layout.ColumnDefinitions.Add(new ColumnDefinition());
+                Grid.SetRowSpan(packageCard,wide?2:1);
+                Grid.SetRow(activityCard,wide?0:1);Grid.SetRowSpan(activityCard,wide?2:1);Grid.SetColumn(activityCard,wide?1:0);
+                packageCard.Margin=wide?new Thickness(0,0,12,0):new Thickness(0,0,0,12);activityCard.Margin=new Thickness(0);
             };
             arrangeComponents(0);AddBody(page,layout);
         }
 
-        HarborColumns proxyOptions;readonly StackPanel installChecks=new StackPanel();
+        HarborColumns proxyOptions,installOptions;Button installOptionsToggle;readonly StackPanel installChecks=new StackPanel();
         void BuildInstallPage(){
-            var page=Page("Install a game","Choose the game executable, the package and how OptiScaler loads.");
-            var game=Column();game.Children.Add(SectionHeading("Game executable","\uE7FC"));
+            var page=Page("Add a game","Choose the game and install. The recommended options are already set.");
+            var game=Column();game.Children.Add(SectionHeading("Game","\uE7FC"));
+            var gameHint=MutedText("Select the game's .exe file. For Unreal Engine games it is usually the one inside Binaries\\Win64.");gameHint.Margin=new Thickness(0,4,0,0);game.Children.Add(gameHint);
             var gameRow=new Grid{Margin=new Thickness(0,12,0,0)};
             gameRow.ColumnDefinitions.Add(new ColumnDefinition());gameRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             gamePath.IsReadOnly=true;gamePath.Text=Settings.Get("game.executable");gamePath.Tag="Choose the game executable";
@@ -198,13 +188,27 @@ internal static partial class Program
             installChecks.Margin=new Thickness(0,10,0,0);review.Children.Add(installChecks);
             var note=MutedText("Files that are replaced are backed up first. Installation stops without changes if the game is running.");note.Margin=new Thickness(0,8,0,0);review.Children.Add(note);
 
-            var columns=Columns(400,4,Card(game,new Thickness(16)),Card(package,new Thickness(16)),Card(loader,new Thickness(16)),Card(review,new Thickness(16)));
+            installOptions=Columns(400,2,Card(package,new Thickness(16)),Card(loader,new Thickness(16)));
+            installOptionsToggle=MakeButton("Advanced options",()=>ShowInstallOptions(installOptions.Visibility!=Visibility.Visible),"Quiet");
+            installOptionsToggle.HorizontalAlignment=HorizontalAlignment.Left;installOptionsToggle.Margin=new Thickness(0,8,0,8);installOptionsToggle.Padding=new Thickness(10,7,14,7);
+            var columns=Column();columns.Children.Add(Columns(400,2,Card(game,new Thickness(16)),Card(review,new Thickness(16))));columns.Children.Add(installOptionsToggle);columns.Children.Add(installOptions);
             install=MakeButton("Install",async()=>await Execute("game"),"Primary");install.Margin=new Thickness(0,0,8,0);
             var bar=ActionBar(install,
-                IconCommand("Open game folder","\uE8B7",()=>{if(File.Exists(gamePath.Text))Shell(System.IO.Path.GetDirectoryName(gamePath.Text));else status.Text="Choose a valid game executable first.";}),
-                IconCommand("Open game configuration","\uE70F",OpenGameIni),
-                IconCommand("Installed games","\uE8F1",()=>{SelectPage(4);RefreshGames();}),new Border());
+                LabelledCommand("Game folder","Open game folder","\uE8B7",()=>{if(File.Exists(gamePath.Text))Shell(System.IO.Path.GetDirectoryName(gamePath.Text));else status.Text="Choose a valid game executable first.";}),
+                LabelledCommand("Open INI","Open game configuration","\uE8A5",OpenGameIni),new Border());
+            foreach(var tool in ((Panel)bar.Child).Children.OfType<Button>().Skip(1)){tool.Margin=new Thickness(0,0,4,0);tool.VerticalAlignment=VerticalAlignment.Center;}
             AddBody(page,new BarBelow(Scroll(columns),bar));
+            ShowInstallOptions(Selected(proxies)!="auto");
+        }
+        // Package, OptiPatcher and load method have good defaults, so they stay folded unless one was changed before.
+        void ShowInstallOptions(bool open)
+        {
+            installOptions.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+            var label=Row();var chevron=new TextBlock{Text=open?"\uE70E":"\uE70D",FontFamily=SidebarIconFont,FontSize=12,Margin=new Thickness(0,1,10,0),VerticalAlignment=VerticalAlignment.Center};
+            label.Children.Add(chevron);label.Children.Add(new TextBlock{Text="Advanced options",FontSize=14,VerticalAlignment=VerticalAlignment.Center});installOptionsToggle.Content=label;
+            installOptionsToggle.ToolTip="Package version, OptiPatcher and load method";
+            AutomationProperties.SetName(installOptionsToggle,"Advanced options");AutomationProperties.SetItemStatus(installOptionsToggle,open?"Expanded":"Collapsed");
+            if(open&&IsLoaded)Motion.Enter(installOptions,6);
         }
 
         // What Install will do with the current choices, so a disabled button always has a visible reason.
@@ -226,7 +230,7 @@ internal static partial class Program
         }
 
         void BuildLibraryPage(){
-            var page=Page("Installed games","Select a game to update it, edit its configuration, or manage its installation.");
+            var page=Page("Games","Select a game to update or configure it.");
             libraryHeading=(FrameworkElement)page.Children[0];
             var home=new Grid();libraryHome=home;
             home.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=280,MaxWidth=560});
@@ -242,11 +246,17 @@ internal static partial class Program
             // Library-wide commands stay with the list, so they never sit on top of the game's artwork.
             var commands=new DockPanel{Margin=new Thickness(0,8,0,6)};DockPanel.SetDock(commands,Dock.Top);pane.Children.Add(commands);
             var icons=Row();DockPanel.SetDock(icons,Dock.Right);commands.Children.Add(icons);
-            icons.Children.Add(IconCommand("Import installed","\uE8B5",ImportInstalled));
-            removeMissing=IconCommand("Remove missing","\uE74D",()=>{int n=RemoveMissingGames();RefreshGames();status.Text=n==0?"No missing games found.":"Removed "+n+" missing game entr"+(n==1?"y.":"ies.");});
-            removeMissing.ToolTip="Remove registered games whose executable is no longer on disk.";icons.Children.Add(removeMissing);
-            icons.Children.Add(IconCommand("Refresh","\uE72C",()=>{using(var gate=AcquireLock(2000))DiscoverGames();RefreshGames();}));
-            foreach(Button icon in icons.Children)icon.Margin=new Thickness(2,0,0,0);
+            // Occasional commands live in one labelled menu instead of a row of icons.
+            var menu=new ContextMenu{Style=(Style)FindResource(typeof(ContextMenu))};
+            Func<string,string,Action,MenuItem> entry=(label,glyph,run)=>{
+                var item=new MenuItem{Header=label,Tag=glyph,Style=(Style)FindResource(typeof(MenuItem))};AutomationProperties.SetName(item,label);
+                item.Click+=(s,e)=>{try{run();}catch(Exception ex){ShowError(ex);}};menu.Items.Add(item);Watch(item);return item;};
+            entry("Scan for games again","\uE72C",()=>{using(var gate=AcquireLock(2000))DiscoverGames();RefreshGames();});
+            entry("Import installed game\u2026","\uE8B5",ImportInstalled).ToolTip="Register a game where OptiScaler Tools already installed OptiScaler.";
+            removeMissing=entry("Remove missing games","\uE74D",()=>{int n=RemoveMissingGames();RefreshGames();status.Text=n==0?"No missing games found.":"Removed "+n+" missing game entr"+(n==1?"y.":"ies.");});
+            removeMissing.ToolTip="Remove registered games whose executable is no longer on disk.";
+            Button more=null;more=LabelledCommand("More","More library actions","\uE712",()=>{menu.PlacementTarget=more;menu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;menu.IsOpen=true;});
+            more.Margin=new Thickness(0);more.ContextMenu=menu;icons.Children.Add(more);
             updateAll=MakeButton("Update all",async()=>await Execute("all"));updateAll.FontSize=13.5;updateAll.Padding=new Thickness(12,7,14,7);updateAll.HorizontalAlignment=HorizontalAlignment.Left;updateAll.Margin=new Thickness(0);commands.Children.Add(updateAll);
             gameCount.Margin=new Thickness(2,0,0,8);gameCount.FontSize=13;gameCount.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");DockPanel.SetDock(gameCount,Dock.Top);pane.Children.Add(gameCount);
 
@@ -262,7 +272,7 @@ internal static partial class Program
         }
 
         void BuildLogsPage(){
-            var page=Page("Activity logs","Inspect recent operations, filter events, or load a saved session.");
+            var page=Page("Activity","What the app did, step by step. Useful when something goes wrong.");
             useGui.IsChecked=Settings.Bool("app.gui");
             openAfter.IsChecked=Settings.Bool("app.open_output");
             var body=new Grid();body.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});body.RowDefinitions.Add(new RowDefinition());
@@ -284,7 +294,7 @@ internal static partial class Program
             levels.SelectedIndex=0;levels.Margin=new Thickness(0,0,8,0);Grid.SetColumn(levels,3);filters.Children.Add(levels);
             var links=Row();
             links.Children.Add(IconCommand("Open logs folder","\uE8B7",()=>{Directory.CreateDirectory(LogsRoot);Shell(LogsRoot);}));
-            links.Children.Add(IconCommand("Open last result","\uE9D9",()=>{string p=System.IO.Path.Combine(LogsRoot,"latest-run.json");if(File.Exists(p))Shell(p);else status.Text="No completed session summary is available yet.";}));
+            links.Children.Add(IconCommand("Open last result","\uF0E3",()=>{string p=System.IO.Path.Combine(LogsRoot,"latest-run.json");if(File.Exists(p))Shell(p);else status.Text="No completed session summary is available yet.";}));
             // Summary of the local usage journal (output/.logs/usage) for planning optimisations.
             var usageReport=IconCommand("Open usage report","\uE9D2",()=>{try{string report=WriteUsageReport(30);SetStatus("Usage report saved: "+System.IO.Path.GetFileName(report),"success");if(!TestMode)Shell(report);}catch(Exception ex){SetStatus(DescribeException(ex),"error");}});
             usageReport.ToolTip=UsageEnabled||TestMode?"Open usage report (last 30 days)":"Usage diagnostics are off (app.usage_log = false in OptiScaler-Tools.toml)";
@@ -301,7 +311,7 @@ internal static partial class Program
             var logArea=new Grid();logArea.Children.Add(logs);
             emptyLog.Text="No events yet. Run an operation or load a session.";
             loadLastLog=MakeButton("Load latest session",()=>{if(logFiles.Items.Count>0){logFiles.SelectedIndex=0;LoadLog();}});loadLastLog.Margin=new Thickness(0);
-            emptyLogs=EmptyState("\uE9D9",emptyLog,loadLastLog);logArea.Children.Add(emptyLogs);
+            emptyLogs=EmptyState("\uE81C",emptyLog,loadLastLog);logArea.Children.Add(emptyLogs);
             var card=Card(logArea,new Thickness(6));card.Margin=new Thickness(0);Grid.SetRow(card,1);body.Children.Add(card);AddBody(page,body);
         }
         StackPanel emptyLogs;Button loadLastLog;

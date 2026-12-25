@@ -14,18 +14,17 @@ internal static partial class Program
         const double ExpandedSidebarWidth = 240;
         const double CompactSidebarWidth = 72;
         const double CompactSidebarThreshold = 1120;
-        static readonly int[] SidebarOrder = { 4, 1, 0, 2, 3 };
+        static readonly int[] SidebarOrder = { 4, 1, 5, 2, 3, 0 };
         // Components (page 0) lives in Settings and Alt+2; its sidebar item stays in the radio group but is hidden.
-        static readonly int[] SidebarKeyboardOrder = { 4, 1, 2, 3 };
-        static readonly string[] SidebarLabels = { "Components", "Install a game", "Configuration", "Activity logs", "Installed games" };
-        static readonly string[] SidebarGlyphs = { "\uE896", "\uE710", "\uE70F", "\uE9D9", "\uE8F1" };
-        static readonly string[] SidebarShortcuts = { "Alt+2", "Alt+3", "Alt+4", "Alt+5", "Alt+1" };
+        static readonly int[] SidebarKeyboardOrder = { 4, 1, 5, 2, 3 };
+        static readonly string[] SidebarLabels = { "Components", "Add a game", "INI editor", "Activity", "Games", "Changelog" };
+        static readonly string[] SidebarGlyphs = { "\uE74C", "\uE710", "\uE9E9", "\uE81C", "\uE7FC", "\uE789" };
+        static readonly string[] SidebarShortcuts = { "Alt+2", "Alt+3", "Alt+4", "Alt+5", "Alt+1", "Alt+6" };
         static readonly FontFamily SidebarIconFont = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-        readonly StackPanel harborFooter = new StackPanel();
         readonly StackPanel sidebarSections = new StackPanel();
-        readonly TextBlock sidebarBrand = new TextBlock();
-        readonly TextBlock[] sidebarLabels = new TextBlock[5];
+        readonly TextBlock[] sidebarLabels = new TextBlock[6];
+        Border navigationPane;
         readonly TextBlock[] sidebarHeadings = new TextBlock[2];
         Button harborCollapse;
         TextBlock sidebarSettingsLabel;
@@ -38,11 +37,11 @@ internal static partial class Program
             canvas.ColumnDefinitions.Add(new ColumnDefinition());
             canvas.RowDefinitions[0].Height = new GridLength(0);
 
-            var pane = new Grid { Margin = new Thickness(12, 14, 12, 14) };
+            var pane = new Grid { Margin = new Thickness(8, 2, 8, 10) };
             pane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             pane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             pane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
+            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10), LastChildFill = false };
             harborCollapse = new Button
             {
                 Content = SidebarGlyph("\uE700"),
@@ -53,13 +52,6 @@ internal static partial class Program
             harborCollapse.Click += (s,e) => ToggleSidebar();
             DockPanel.SetDock(harborCollapse, Dock.Left);
             header.Children.Add(harborCollapse);
-            sidebarBrand.Text = "OptiScaler Tools";
-            sidebarBrand.FontSize = 16;
-            sidebarBrand.FontWeight = FontWeights.Medium;
-            sidebarBrand.VerticalAlignment = VerticalAlignment.Center;
-            sidebarBrand.Margin = new Thickness(6,0,0,0);
-            sidebarBrand.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
-            header.Children.Add(sidebarBrand);
             pane.Children.Add(header);
 
             for (int i = 0; i < SidebarLabels.Length; i++)
@@ -80,24 +72,16 @@ internal static partial class Program
                 item.Click += (s,e) =>
                 {
                     if (index == 4 && gameAction != null && !busy) ShowGameLibrary();
+                    if (index == 2 && !busy) OpenEditorForSelectedGame();
                 };
                 navigation.Add(item);
             }
-            AddSidebarGroup(0, "Games", 0, 2);
-            AddSidebarGroup(1, "Tools", 2, 3);
+            AddSidebarGroup(0, "Library", 0, 2);
+            AddSidebarGroup(1, "OptiScaler", 2, 4);
             navigation[0].Visibility = Visibility.Collapsed;
             sidebarSections.PreviewKeyDown += NavigateSidebar;
 
             var footer = new StackPanel();
-            var themeLabel = new TextBlock
-            {
-                Text = "Theme", FontSize = 12, FontWeight = FontWeights.Medium,
-                Margin = new Thickness(12, 0, 0, 6)
-            };
-            themeLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
-            harborFooter.Children.Add(themeLabel);
-            harborFooter.Margin = new Thickness(0, 0, 0, 8);
-            footer.Children.Add(harborFooter);
             footer.Children.Add(BuildAppUpdateButton());
             var settings = MakeButton("Settings", OpenApplicationSettings, "SidebarAction");
             settings.Content = SidebarItemContent("\uE713", "Settings", out sidebarSettingsLabel);
@@ -116,11 +100,10 @@ internal static partial class Program
             Grid.SetRow(footer, 2);
             pane.Children.Add(footer);
 
-            var border = new Border { Child = pane, BorderThickness = new Thickness(0, 0, 1, 0) };
-            border.SetResourceReference(Border.BackgroundProperty, "BgSidebar");
-            border.SetResourceReference(Border.BorderBrushProperty, "BorderSubtle");
-            Grid.SetRow(border, 1);
-            canvas.Children.Add(border);
+            // Unpainted on purpose: the pane shows the window material (Mica, or the solid fallback).
+            navigationPane = new Border { Child = pane };
+            Grid.SetRow(navigationPane, 1);
+            canvas.Children.Add(navigationPane);
             SizeChanged += (s,e) => ApplySidebarMode();
             ApplySidebarMode();
         }
@@ -130,8 +113,8 @@ internal static partial class Program
             var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
             var heading = new TextBlock
             {
-                Text = title, FontSize = 12, FontWeight = FontWeights.Medium,
-                Margin = new Thickness(12, 0, 0, 6)
+                Text = title, FontSize = 12.5, FontWeight = FontWeights.Medium,
+                Margin = new Thickness(14, 0, 0, 6)
             };
             heading.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
             sidebarHeadings[group] = heading;
@@ -145,7 +128,7 @@ internal static partial class Program
         {
             var icon = new TextBlock
             {
-                Text = glyph, FontFamily = SidebarIconFont, FontSize = 16,
+                Text = glyph, FontFamily = SidebarIconFont, FontSize = 17,
                 TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             icon.SetBinding(TextBlock.ForegroundProperty, SidebarForeground());
@@ -185,7 +168,7 @@ internal static partial class Program
         {
             sidebarOverride = !sidebarCollapsed;
             ApplySidebarMode();
-            if (!sidebarCollapsed) foreach (var label in sidebarLabels.Concat(sidebarHeadings).Concat(new[] { sidebarBrand, sidebarSettingsLabel })) Motion.Fade(label, Motion.Normal);
+            if (!sidebarCollapsed) foreach (var label in sidebarLabels.Concat(sidebarHeadings).Concat(new[] { sidebarSettingsLabel })) Motion.Fade(label, Motion.Normal);
         }
 
         void ApplySidebarMode()
@@ -193,7 +176,7 @@ internal static partial class Program
             sidebarCollapsed = sidebarOverride ?? (ActualWidth > 0 && ActualWidth < CompactSidebarThreshold);
             canvas.ColumnDefinitions[0].Width = new GridLength(sidebarCollapsed ? CompactSidebarWidth : ExpandedSidebarWidth);
             var visibility = sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
-            sidebarBrand.Visibility = harborFooter.Visibility = sidebarSettingsLabel.Visibility = visibility;
+            sidebarSettingsLabel.Visibility = visibility;
             foreach (var heading in sidebarHeadings) heading.Visibility = visibility;
             foreach (var label in sidebarLabels) label.Visibility = visibility;
             if (sidebarAppUpdateLabel != null) sidebarAppUpdateLabel.Visibility = visibility;
@@ -246,8 +229,8 @@ internal static partial class Program
             string originalTheme = harborPreference;
             try
             {
-                Check(sidebarHeadings[0].Text == "Games" && sidebarHeadings[1].Text == "Tools"
-                    && navigation.Count == 5 && navigation[0].Visibility == Visibility.Collapsed && navigation.Count(x=>x.Visibility==Visibility.Visible) == 4, "Fluent navigation shows four game and tool destinations; Components moved to Settings");
+                Check(sidebarHeadings[0].Text == "Library" && sidebarHeadings[1].Text == "OptiScaler"
+                    && navigation.Count == 6 && navigation[0].Visibility == Visibility.Collapsed && navigation.Count(x=>x.Visibility==Visibility.Visible) == 5, "Navigation shows two library and three OptiScaler destinations; Components stays in Settings");
                 for (int i = 0; i < navigation.Count; i++)
                 {
                     var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(navigation[i]);
@@ -286,11 +269,17 @@ internal static partial class Program
 
                 Height=MinHeight;
                 SelectPage(0);UpdateLayout();PumpDispatcher();
-                Check(FitsClient(update)&&FitsClient(releaseNotes)&&FitsClient(activity),
-                      "Package actions, notes and activity fit together at the minimum window size");
+                Check(FitsClient(update)&&FitsClient(activity),
+                      "Package actions and activity fit together at the minimum window size");
+                SelectPage(ChangelogPage);UpdateLayout();
+                Check(changelogList.ActualWidth>500,"The changelog has its full width the first time it opens");
                 SelectPage(1);UpdateLayout();PumpDispatcher();
+                Check(FitsClient(gamePath)&&FitsClient(install)&&!packages.IsVisible&&!proxyOptions.IsVisible,
+                      "Adding a game asks only for the game; the other choices have defaults");
+                ShowInstallOptions(true);UpdateLayout();PumpDispatcher();
                 Check(FitsClient(packages)&&FitsClient(proxyOptions)&&FitsClient(install),
-                      "The installer presents package, proxy and primary action without page scrolling");
+                      "Advanced options show package and load method without page scrolling");
+                ShowInstallOptions(false);
                 SelectPage(2);quickView.IsChecked=true;UpdateLayout();PumpDispatcher();
                 Check(quickPane.ScrollableHeight<1&&FitsClient(saveIni)&&FitsClient(iniSubject),
                       "Quick configuration and its fixed actions fit at the minimum window size");
@@ -316,7 +305,7 @@ internal static partial class Program
                     foreach (var size in new[] { new Size(3440,1440), new Size(1920,1080), new Size(1440,900), new Size(1024,768) })
                     {
                         Width = size.Width;Height = size.Height;
-                        foreach (int page in new[] { 4, 0, 1, 2, 3 })
+                        foreach (int page in new[] { 4, 0, 1, 2, 3, 5 })
                         {
                             SelectPage(page);
                             UpdateLayout();PumpDispatcher();

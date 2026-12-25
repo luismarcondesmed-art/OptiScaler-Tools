@@ -9,7 +9,7 @@ O app grava um diário de uso e desempenho em `output/.logs/usage/usage-AAAA-MM.
 
 ## Relatório
 
-- Na interface: **Activity logs → Open usage report** (ícone de gráfico). O relatório cobre os últimos 30 dias e é aberto em `usage-report.md`.
+- Na interface: **Activity → Open usage report** (ícone de gráfico). O relatório cobre os últimos 30 dias e é aberto em `usage-report.md`.
 - Na linha de comando:
   ```powershell
   .\OptiScaler-Tools.exe --usage-report --days 30

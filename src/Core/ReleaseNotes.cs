@@ -8,7 +8,7 @@ internal static partial class Program {
     static string ExtractChanges(string body) {
         string normalized=NormalizeNotes(body);
         if(normalized.Length==0)return "No release description was provided by GitHub.";
-        var heading=Regex.Match(normalized,@"(?im)^\s*(#{1,6})\s*Changes in the Last \d+ Hours[^\n]*(?:\n|$)");
+        var heading=Regex.Match(normalized,@"(?im)^\s*(#{1,6})\s*Changes (?:in the Last \d+ Hours|Since the Last Nightly)[^\n]*(?:\n|$)");
         // Some releases use 48 hours or a plain 'No changes' message. Keep upstream text.
         if(!heading.Success)return normalized;
         string remainder=normalized.Substring(heading.Index+heading.Length);
@@ -27,7 +27,8 @@ internal static partial class Program {
     }
     static async Task<Release> RefreshReleaseNotes() {
         // /latest excludes nightly pre-releases. Use the same release collection as downloads.
-        var release=await ReleaseFor("optiscaler/OptiScaler-nightly");
+        var releases=await ReleasesFor("optiscaler/OptiScaler-nightly");var release=releases[0];
+        CacheChangelog(releases);
         CacheReleaseNotes(release);
         WriteEvent("INFO","LATEST_RELEASE_NOTES","Fetched latest release notes: "+release.tag_name,new{version=release.tag_name,url=release.html_url});
         return release;

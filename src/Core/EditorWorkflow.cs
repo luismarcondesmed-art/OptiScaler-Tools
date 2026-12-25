@@ -15,9 +15,9 @@ internal static partial class Program
         ScrollViewer quickPane;
         void BuildEditorPage()
         {
-            var page=Page("Configuration","Edit the selected game's or package's OptiScaler.ini.");
+            var page=Page("INI editor","Every OptiScaler.ini setting, for one game or for the package used in new installations.");
             var dock=new DockPanel();
-            resetIni=IconCommand("Reset to defaults","\uE777",StageFactoryDefaults);
+            resetIni=LabelledCommand("Reset to defaults","Reset to defaults","\uE777",StageFactoryDefaults);resetIni.Margin=new Thickness(0,0,8,0);resetIni.VerticalAlignment=VerticalAlignment.Center;
             saveIni=MakeButton("Save changes",async()=>await Execute("ini"),"Primary");saveIni.Margin=new Thickness(0,0,8,0);
             changes.VerticalAlignment=VerticalAlignment.Center;changes.Margin=new Thickness(4,0,8,0);
             var actionsBar=ActionBar(saveIni,resetIni,changes);
@@ -28,17 +28,18 @@ internal static partial class Program
             source.ColumnDefinitions.Add(new ColumnDefinition{MaxWidth=720});
             source.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             UseCompactCombo(iniTarget,"Configuration source");
-            iniTarget.Items.Add("OptiScaler package");iniTarget.Items.Add("Installed application");iniTarget.SelectedIndex=0;
+            iniTarget.Items.Add("Package defaults");iniTarget.Items.Add("Installed game");iniTarget.SelectedIndex=0;
             iniTarget.Margin=new Thickness(0,0,6,0);source.Children.Add(iniTarget);Watch(iniTarget);
             UseCompactCombo(iniSubject,"Configuration file");
             iniSubject.Tag="Choose a configuration";iniSubject.Margin=new Thickness(0,0,6,0);
             Grid.SetColumn(iniSubject,1);source.Children.Add(iniSubject);Watch(iniSubject);
             var sourceActions=Row();
-            iniBrowse=IconCommand("Browse for an installed executable","\uE8B7",BrowseEditorApplication);
+            iniBrowse=LabelledCommand("Browse","Browse for an installed executable","\uE8B7",BrowseEditorApplication);
             iniBrowse.Visibility=Visibility.Collapsed;
             sourceActions.Children.Add(iniBrowse);
-            sourceActions.Children.Add(IconCommand("Reload configuration","\uE72C",RefreshConfig));
-            sourceActions.Children.Add(IconCommand("Open INI in text editor","\uE70F",ManualConfig));
+            sourceActions.Children.Add(LabelledCommand("Reload","Reload configuration","\uE72C",RefreshConfig));
+            sourceActions.Children.Add(LabelledCommand("Open file","Open INI in text editor","\uE8A5",ManualConfig));
+            foreach(Button tool in sourceActions.Children)tool.Margin=new Thickness(0);
             Grid.SetColumn(sourceActions,2);source.Children.Add(sourceActions);
             DockPanel.SetDock(source,Dock.Top);dock.Children.Add(source);
             iniTarget.SelectionChanged+=(s,e)=>{
@@ -103,6 +104,14 @@ internal static partial class Program
             arrangeEditor(0);
             quickView.Checked+=(s,e)=>changeView();modelsView.Checked+=(s,e)=>changeView();fullView.Checked+=(s,e)=>changeView();
             quickView.IsChecked=true;dock.Children.Add(content);AddBody(page,dock);UpdateDirty();
+        }
+        // The first visit opens the game selected in the library; the package defaults are rarely what people want to edit.
+        bool editorOpened;
+        void OpenEditorForSelectedGame()
+        {
+            if(editorOpened)return;editorOpened=true;
+            var game=gameList.SelectedItem as InstalledGame;
+            if(game!=null&&iniTarget.SelectedIndex==0&&dirty.Count==0)SelectApplicationIni(FilePath.Combine(game.Folder,"OptiScaler.ini"));
         }
         void SetSubject(string path){iniSubject.SelectedItem=iniSubject.Items.OfType<Choice>().FirstOrDefault(x=>string.Equals(x.Value,path,StringComparison.OrdinalIgnoreCase));}
         void RefreshIniSubjects(string preferred=null){

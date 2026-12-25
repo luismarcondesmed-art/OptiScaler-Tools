@@ -214,7 +214,7 @@ internal static partial class Program
             var lmbMissing=larp?LmbMissingFeatures(Path.Combine(package,"OptiScaler.ini")):new List<string>();
             string patcher=await AddPatcher(executable,staging,patcherMode);
             var manifest=new GameManifest {executable=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,patcherMode=patcherMode,pathTracing=pathTracing,lmbOverrides=previous==null?null:previous.lmbOverrides,updatedUtc=DateTime.UtcNow.ToString("o"),backup=backup,files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)};
-            foreach(string file in SafeFiles(staging))manifest.files[file.Substring(staging.Length+1)]=Hash(file);
+            foreach(string file in StagedFiles(staging))manifest.files[file.Substring(staging.Length+1)]=Hash(file);
             // Prevent overwriting executable files or unrelated existing proxy names before any write.
             foreach(string relative in manifest.files.Keys) {
                 string target=Contained(game,relative);
@@ -240,6 +240,9 @@ internal static partial class Program
             Log("The game was not launched; runtime compatibility has not been verified.");
         } finally {DeleteScratch(work);}
     }
+    // Saving an INI makes Windows leave "<name>~RF<hex>.TMP" behind for a moment while antivirus software holds the old file.
+    // It is not part of the package and may disappear before it can be read.
+    static IEnumerable<string> StagedFiles(string staging) {return SafeFiles(staging).Where(x=>!System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(x),@"~RF[0-9a-f]+\.TMP$",System.Text.RegularExpressions.RegexOptions.IgnoreCase));}
     static string QuoteArgument(string value) {
         if(value==null)value="";var text=new StringBuilder("\"");int slash=0;
         foreach(char c in value) {if(c=='\\'){slash++;continue;}if(c=='\"'){text.Append('\\',slash*2+1);text.Append(c);}else{text.Append('\\',slash);text.Append(c);}slash=0;}

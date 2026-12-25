@@ -154,7 +154,9 @@ internal static partial class Program
     }
     internal sealed class Asset { public long id {get;set;} public string name {get;set;} public long size {get;set;} public string digest {get;set;} public string browser_download_url {get;set;} }
     internal sealed class Release { public string tag_name {get;set;} public string published_at {get;set;} public string body {get;set;} public string html_url {get;set;} public bool draft {get;set;} public Asset[] assets {get;set;} }
-    static async Task<Release> ReleaseFor(string repo) {
+    static async Task<Release> ReleaseFor(string repo) { return (await ReleasesFor(repo))[0]; }
+    // Published releases that have a package, newest first; never empty.
+    static async Task<List<Release>> ReleasesFor(string repo) {
         Log("Checking GitHub: "+repo);
         string body=await Retry(async delegate {
             using(var cts=new CancellationTokenSource(TimeSpan.FromSeconds(30)))
@@ -164,9 +166,9 @@ internal static partial class Program
             }
         });
         var releases=Json.Deserialize<Release[]>(body);
-        var result=releases.Where(x=>!x.draft && x.assets!=null && x.assets.Any(a=>IsArchive(a.name))).OrderByDescending(x=>x.published_at??"").FirstOrDefault();
-        if(result==null) throw new Exception("No release with a downloadable package was found: "+repo);
-        Log("Version: "+result.tag_name); return result;
+        var result=releases.Where(x=>!x.draft && x.assets!=null && x.assets.Any(a=>IsArchive(a.name))).OrderByDescending(x=>x.published_at??"").ToList();
+        if(result.Count==0) throw new Exception("No release with a downloadable package was found: "+repo);
+        Log("Version: "+result[0].tag_name); return result;
     }
     static bool IsArchive(string s) { return Regex.IsMatch(s,@"\.(zip|7z)$",RegexOptions.IgnoreCase); }
     static Asset Select(Release r,bool zipOnly) {

@@ -12,7 +12,7 @@ using System.Windows.Threading;
 // shortcuts used, UI-thread stalls with the action that preceded them, and periodic memory samples.
 internal static partial class Program {
     sealed partial class MainWindow {
-        static readonly string[] UsagePageNames={"Components","Install a game","Configuration","Activity logs","Installed games"};
+        static readonly string[] UsagePageNames={"Components","Add a game","INI editor","Activity","Games","Changelog"};
         static bool usageClickHandlerRegistered;
         static readonly Stopwatch usageActionClock=new Stopwatch();
         DispatcherTimer usageTimer;Stopwatch usageTicks;double usageLastTick,usageLastMemory;
