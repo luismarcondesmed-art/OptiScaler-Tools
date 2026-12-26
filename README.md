@@ -160,6 +160,17 @@ Values already in `lmb.toml` are kept, and the previous file is saved as `lmb.to
 
 Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiScaler turns on for this frame-generation input. The app corrects it the next time its window opens or the installation is updated.
 
+### Darner
+
+Select `native\darner.exe`. The `darner.exe` in the folder above only prepares and starts the game, so the app refuses it and names the right file. The app applies its own profile:
+
+- GPU spoofing and fakenvapi are turned off. Darner chooses its shader workarounds and prepared pipelines by the GPU vendor it detects.
+- The package's NVIDIA frame-generation input is set back to automatic, because Darner has its own FSR upscaling and frame generation.
+
+The profile is applied again on every OptiScaler version. Automatic values are corrected and explicit choices are kept, with `W_DARNER_SPOOFING` when DXGI spoofing was enabled by hand. The app does not edit Darner's own settings. OptiScaler inside Darner has not been tested in the game.
+
+On ultrawide displays, `hud_placement = screen edges` in Darner's `settings.ini` moves only the radar. The rest of the interface stays in a centred 16:9 area in v2026.12.25.01; Darner's author has announced an **Ultrawide compatibility** option (F1) for the next version.
+
 ## Games and Update all
 
 **Games** in the sidebar maintains a persistent list of installations managed by this app. Successful installs are added automatically, with the executable path, OptiScaler and Streamline versions, loader, OptiPatcher preference, last update time, and per-game result code. Installations from earlier versions are recovered from successful session logs and the configured game when their installation manifests are still available. **Import installed** adds another existing installation by selecting its game executable and verifying its OptiScaler Tools manifest.

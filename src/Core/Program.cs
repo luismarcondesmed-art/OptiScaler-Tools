@@ -446,6 +446,7 @@ internal static partial class Program
             AutomationTests(Path.Combine(dir,"automation"));
             DlssEnablerTests(Path.Combine(dir,"dlss-enabler"));
             LarpMoreBetterTests(Path.Combine(dir,"larp-more-better"));
+            DarnerTests(Path.Combine(dir,"darner"));
             Console.WriteLine("All tests passed.");
         } finally { Root=savedRoot; try { if(Directory.Exists(dir)) Directory.Delete(dir,true); } catch { } }
     }

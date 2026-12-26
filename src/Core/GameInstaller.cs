@@ -180,6 +180,7 @@ internal static partial class Program
     }
     static async Task InstallGame(string executable,string package,string requested,string patcherMode,bool preserveIni=false) {
         if(string.IsNullOrWhiteSpace(executable) || !File.Exists(executable) || !executable.EndsWith(".exe",StringComparison.OrdinalIgnoreCase) || !IsAmd64(executable))throw new AppError("E_GAME_EXE",50,"Choose the actual Windows x64 game executable. Unreal games usually keep it in Binaries/Win64.");
+        if(IsDarnerLauncher(executable))throw new AppError("E_GAME_EXE",50,"This darner.exe only starts the game. Choose native\\darner.exe in the same folder, which is the program that renders.");
         if(string.IsNullOrEmpty(package) || !Directory.Exists(package) || !File.Exists(Path.Combine(package,"OptiScaler.dll")) || !File.Exists(Path.Combine(package,"OptiScaler.ini")))throw new AppError("E_PACKAGE",30,"Prepare a complete package before installing it into a game.");
         executable=Path.GetFullPath(executable);package=Path.GetFullPath(package);string game=Path.GetDirectoryName(executable);
         string packagePrefix=package.TrimEnd('\\')+"\\";
@@ -211,6 +212,7 @@ internal static partial class Program
             if(proxy=="asi")File.Copy(Path.Combine(SourceRoot,"asi_loader","asiloader.dll"),Path.Combine(staging,"version.dll"));
             if(preserveIni)PreserveGameSettings(game,staging,executable);
             bool larp=IsLarpMoreBetter(executable);if(larp)ApplyLarpMoreBetterProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni);
+            if(IsDarner(executable))ApplyDarnerProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni);
             var lmbMissing=larp?LmbMissingFeatures(Path.Combine(package,"OptiScaler.ini")):new List<string>();
             string patcher=await AddPatcher(executable,staging,patcherMode);
             var manifest=new GameManifest {executable=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,patcherMode=patcherMode,pathTracing=pathTracing,lmbOverrides=previous==null?null:previous.lmbOverrides,updatedUtc=DateTime.UtcNow.ToString("o"),backup=backup,files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)};
@@ -240,9 +242,9 @@ internal static partial class Program
             Log("The game was not launched; runtime compatibility has not been verified.");
         } finally {DeleteScratch(work);}
     }
-    // Saving an INI makes Windows leave "<name>~RF<hex>.TMP" behind for a moment while antivirus software holds the old file.
+    // Saving an INI makes Windows leave "<name>~RF<hex>.TMP" (sometimes with another ".tmp") behind for a moment while antivirus software holds the old file.
     // It is not part of the package and may disappear before it can be read.
-    static IEnumerable<string> StagedFiles(string staging) {return SafeFiles(staging).Where(x=>!System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(x),@"~RF[0-9a-f]+\.TMP$",System.Text.RegularExpressions.RegexOptions.IgnoreCase));}
+    static IEnumerable<string> StagedFiles(string staging) {return SafeFiles(staging).Where(x=>!System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(x),@"~RF[0-9a-f]+\.TMP(\.tmp)*$",System.Text.RegularExpressions.RegexOptions.IgnoreCase));}
     static string QuoteArgument(string value) {
         if(value==null)value="";var text=new StringBuilder("\"");int slash=0;
         foreach(char c in value) {if(c=='\\'){slash++;continue;}if(c=='\"'){text.Append('\\',slash*2+1);text.Append(c);}else{text.Append('\\',slash);text.Append(c);}slash=0;}

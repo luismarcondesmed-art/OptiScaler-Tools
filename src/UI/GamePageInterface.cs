@@ -147,6 +147,7 @@ internal static partial class Program
         {
             string target=GameUpdateTarget(game),text=target==null?"Install the selected package. This game's INI, loader and OptiPatcher preference are kept.":"A newer version is available: "+target+". Updating keeps this game's INI, loader and OptiPatcher preference.";
             if(IsLarpMoreBetter(game.Executable))text+=" The larp-more-better profile is applied again on every version.";
+            else if(IsDarner(game.Executable))text+=" The Darner profile is applied again on every version.";
             else if(UsesPathTracingPackage(ReadGameManifest(game.Folder)))text+=" This game uses a Path Tracing package. Official nightlies can be newer, but they do not include FSR Ray Regeneration.";
             return text;
         }

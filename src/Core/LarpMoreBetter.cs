@@ -38,7 +38,7 @@ internal static partial class Program
             foreach(string key in SpoofingKeys)if(IsAutomatic(ini.Get("Spoofing",key)))ini.Set("Spoofing",key,"false");
         } else ApplySpoofing(ini,"off");
         ApplyLmbLowLatency(ini,keepExplicit);
-        bool packageDefault=SameValue(ini.Get("FrameGen","FGInput"),"nvngxfg")&&SameValue(ini.Get("FrameGen","FGOutput"),"fsrfg")&&SameValue(ini.Get("FrameGen","FGNvngxReplacement"),"Combo");
+        bool packageDefault=IsPackageFrameGeneration(ini);
         if(packageDefault||new[]{"FGInput","FGOutput","FGNvngxReplacement"}.All(x=>IsAutomatic(ini.Get("FrameGen",x)))) {
             // DLSS Enabler answers larp-more-better's native NGX frame generation; no spoofing is involved.
             ini.Set("FrameGen","FGInput",enabler?"nvngxfg":"auto");ini.Set("FrameGen","FGOutput","auto");ini.Set("FrameGen","FGNvngxReplacement",enabler?LmbProvider:"auto");

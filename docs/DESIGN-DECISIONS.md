@@ -402,3 +402,12 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
 - **Falha intermitente de instalação** (`FileNotFoundException`, vista em 22/12 e hoje): a pilha aponta para o hash dos arquivos em preparação, antes de tocar no jogo. Causa provável, não reproduzida de propósito: o temporário `~RFxxxx.TMP` que o Windows cria ao salvar o INI entrava na lista e sumia. Esses arquivos agora são ignorados.
 - **Evidências**: 245 `--self-test` (8 novas) e 277 `--ui-test` (32 a mais). Seis acentos extremos testados nos dois temas. Janela real capturada no Windows 11 com perfil isolado: backdrop do DWM = 2 (Mica) nos dois temas. Changelog conferido com as 10 notas reais do GitHub e editor com um `OptiScaler.ini` real (377 chaves). Esse teste revelou a lista com largura zero na primeira abertura, corrigida e coberta por teste. Capturas em `work/dev/v24-before/src` e `work/dev/v24/src`.
 - **Limitações**: revisão visual por amostragem. Leitor de tela real, DPI acima de 100%, alto contraste e troca da cor do Windows com o app aberto não foram exercitados.
+
+## 26/12/2026 — perfil do Darner e temporários do Windows (2.5.0)
+
+- **Reconhecimento**: `darner.exe` com `darner_native.dll` ao lado é o processo que renderiza (`native\darner.exe`). O `darner.exe` da pasta acima é só o iniciador e é recusado com `E_GAME_EXE`, que indica o arquivo certo.
+- **Perfil**: spoofing e fakenvapi em `false`; o FG padrão do pacote (nvngxfg/fsrfg/Combo) volta para `auto`. Motivo: o Darner escolhe correções e pipelines pelo fabricante da GPU e tem upscaling e FG FSR próprios. Escolhas explícitas são mantidas na atualização.
+- **Não portado do LMB**: adaptador do DLSS Enabler, LatencyFleX 2, linhas no arquivo de configuração e reparo ao abrir a janela.
+- **HUD ultrawide**: `hud_placement` move só o radar. `DARNER_EXPERIMENTAL_VIRTUAL_HUD` está na documentação do Darner, mas não nos binários da v2026.12.25.01. A correção completa ("Ultrawide compatibility", F1) foi anunciada para a próxima versão no issue 1211. O app não edita as configurações do Darner.
+- **Temporários do Windows**: o self-test falhou uma vez com `FileNotFoundException` em `InstallGame`. Uma reprodução isolada (1305 iterações de `File.Replace` + listagem) mostrou 2 nomes `~RF<hex>.TMP.tmp`, que o filtro da 2.4.0 não cobria. `StagedFiles` agora ignora também essa forma.
+- **Limitações**: o OptiScaler dentro do Darner não foi testado no jogo; o ajuste do radar também não foi confirmado no jogo.
