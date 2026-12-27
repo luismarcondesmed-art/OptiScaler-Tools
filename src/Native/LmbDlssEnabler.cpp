@@ -38,6 +38,10 @@ struct Parameters
     virtual void Reset() = 0;
 };
 
+#ifdef CORRECT_GUIDES
+#include "DarnerGuides.h"
+#endif
+
 static HMODULE self;
 static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
 static HMODULE enabler;
@@ -77,7 +81,16 @@ FORWARD(Shutdown, (), ())
 FORWARD(Shutdown1, (void* device), (device))
 FORWARD(GetScratchBufferSize, (int feature, const Parameters* parameters, size_t* size), (feature, parameters, size))
 FORWARD(CreateFeature, (void* list, int feature, Parameters* parameters, void** handle), (list, feature, parameters, handle))
+#ifndef CORRECT_GUIDES
 FORWARD(ReleaseFeature, (void* handle), (handle))
+#else
+extern "C" __declspec(dllexport) Result NVSDK_NGX_D3D12_ReleaseFeature(void* handle)
+{
+    static auto real = Forward<Result (*)(void*)>("DLSSG_NVSDK_NGX_D3D12_ReleaseFeature");
+    Guides::Free();
+    return real != nullptr ? real(handle) : Fail;
+}
+#endif
 FORWARD(GetFeatureRequirements, (void* adapter, const void* discovery, void* supported), (adapter, discovery, supported))
 
 extern "C" __declspec(dllexport) Result NVSDK_NGX_D3D12_PopulateParameters_Impl(Parameters* parameters)
@@ -132,6 +145,9 @@ extern "C" __declspec(dllexport) Result NVSDK_NGX_D3D12_EvaluateFeature(void* li
         parameters->Set("DLSSG.MvecScaleX", x * (float) width);
         parameters->Set("DLSSG.MvecScaleY", y * (float) height);
     }
+#ifdef CORRECT_GUIDES
+    Guides::Swap guides(self, list, parameters, index, resetGroup);
+#endif
     Result result = real(list, handle, parameters, callback);
     if (scaled)
     {
