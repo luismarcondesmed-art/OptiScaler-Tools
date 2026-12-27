@@ -56,8 +56,11 @@ internal static partial class Program
     }
     // OptiScaler loads custom\<name>\dlssg. The adapter (src/Native) corrects the NGX parameters larp-more-better sends.
     static void StageLmbProvider(string folder) {
-        string file=Path.Combine(folder,LmbAdapterFile);Directory.CreateDirectory(Path.GetDirectoryName(file));
-        using(var resource=typeof(Program).Assembly.GetManifestResourceStream("LmbDlssEnabler.dll"))using(var target=File.Create(file))resource.CopyTo(target);
+        WriteResource("LmbDlssEnabler.dll",Path.Combine(folder,LmbAdapterFile));
+    }
+    static void WriteResource(string name,string file) {
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        using(var resource=typeof(Program).Assembly.GetManifestResourceStream(name))using(var target=File.Create(file))resource.CopyTo(target);
     }
     static bool IsAutomatic(string value) {return string.IsNullOrWhiteSpace(value)||SameValue(value,"auto");}
     static bool SameValue(string a,string b) {return string.Equals(a,b,StringComparison.OrdinalIgnoreCase);}
@@ -70,43 +73,52 @@ internal static partial class Program
         return SameValue(ini.Get("FrameGen","FGInput"),"nvngxfg")&&SameValue(ini.Get("FrameGen","FGNvngxReplacement"),LmbProvider);
     }
 
-    // OptiScaler's own menu and older app versions can undo parts of the profile between updates. Automatic values and the adapter
-    // are corrected with a backup; explicit choices and lmb.toml are not touched. Returns whether anything changed.
-    static bool RepairLarpMoreBetter(string executable) {
+    // OptiScaler's own menu, older app versions and updates of the game itself can undo parts of a profile. Automatic values and this
+    // tool's own files are corrected with a backup; explicit choices and the game's settings are not touched. Returns whether anything changed.
+    static bool RepairInstallation(string executable,string tag,Action<IniDocument> profile,Action<string,IniDocument> stage) {
         executable=Path.GetFullPath(executable);
         string folder=Path.GetDirectoryName(executable),file=Path.Combine(folder,"OptiScaler.ini");
         var manifest=ReadGameManifest(folder);
-        if(!IsLarpMoreBetter(executable)||!File.Exists(file)||manifest==null||manifest.files==null||string.IsNullOrEmpty(manifest.executable)||!SameExecutable(manifest.executable,executable))return false;
+        if(!File.Exists(file)||manifest==null||manifest.files==null||string.IsNullOrEmpty(manifest.executable)||!SameExecutable(manifest.executable,executable))return false;
         if(RunningProcessIn(folder)!=null)return false;
-        var ini=new IniDocument(file);string before=IniValues(ini);
-        SetLmbProfile(ini,true,File.Exists(Path.Combine(folder,"OptiScaler","dlss-enabler-headless.dll")));
+        var ini=new IniDocument(file);string before=IniValues(ini);profile(ini);
         bool settings=IniValues(ini)!=before;
-        string work=Path.Combine(DataRoot,"lmb-"+Guid.NewGuid().ToString("N")),adapter=Path.Combine(work,LmbAdapterFile),installed=Path.Combine(folder,LmbAdapterFile);
+        string work=Path.Combine(DataRoot,tag+"-"+Guid.NewGuid().ToString("N")),files=Path.Combine(work,"files");
         try {
-            StageLmbProvider(work);
-            bool provider=SameValue(ini.Get("FrameGen","FGNvngxReplacement"),LmbProvider)&&(!File.Exists(installed)||Hash(installed)!=Hash(adapter));
-            if(!settings&&!provider)return false;
-            string backup=Path.Combine(BackupRoot,DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-lmb-"+Guid.NewGuid().ToString("N")),next=Path.Combine(work,"OptiScaler.ini"),record=Path.Combine(work,"install.json");
+            Directory.CreateDirectory(files);stage(files,ini);
+            var changed=SafeFiles(files).Select(x=>x.Substring(files.Length+1)).Where(x=>!File.Exists(Path.Combine(folder,x))||Hash(Path.Combine(folder,x))!=Hash(Path.Combine(files,x))).ToList();
+            if(!settings&&changed.Count==0)return false;
+            string backup=Path.Combine(BackupRoot,DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+tag+"-"+Guid.NewGuid().ToString("N")),next=Path.Combine(work,"OptiScaler.ini"),record=Path.Combine(work,"install.json");
             using(var gameLock=LockGameFolder(folder))
             using(var transaction=new FileTransaction(folder,backup)) {
-                if(settings){File.Copy(file,next);var fixedIni=new IniDocument(next);SetLmbProfile(fixedIni,true,File.Exists(Path.Combine(folder,"OptiScaler","dlss-enabler-headless.dll")));fixedIni.Save(false);transaction.Put(next,"OptiScaler.ini");}
-                if(provider){transaction.Put(adapter,LmbAdapterFile);manifest.files[LmbAdapterFile]=Hash(adapter);File.WriteAllText(record,Json.Serialize(manifest));transaction.Put(record,"OptiScaler-Tools.install.json");}
+                if(settings){File.Copy(file,next);var fixedIni=new IniDocument(next);profile(fixedIni);fixedIni.Save(false);transaction.Put(next,"OptiScaler.ini");}
+                foreach(string relative in changed){transaction.Put(Path.Combine(files,relative),relative);manifest.files[relative]=Hash(Path.Combine(files,relative));}
+                if(changed.Count>0){File.WriteAllText(record,Json.Serialize(manifest));transaction.Put(record,"OptiScaler-Tools.install.json");}
                 transaction.Commit();
             }
             SnapshotEditedGame(file);
-            WriteEvent("INFO","LMB_REPAIRED","Corrected the larp-more-better installation: "+(settings&&provider?"automatic INI values and the DLSS Enabler adapter":settings?"automatic INI values":"the DLSS Enabler adapter")+". Explicit choices were kept.",new{executable=executable,backup=backup});
+            WriteEvent("INFO",tag.ToUpperInvariant()+"_REPAIRED","Corrected the "+(tag=="lmb"?"larp-more-better":"Darner")+" installation: "+string.Join(", ",(settings?new[]{"automatic INI values"}:new string[0]).Concat(changed.Select(x=>x.Replace('\\','/'))))+". Explicit choices were kept.",new{executable=executable,backup=backup});
             return true;
         } finally {DeleteScratch(work);}
     }
+    static bool RepairLarpMoreBetter(string executable) {
+        string folder=Path.GetDirectoryName(Path.GetFullPath(executable));
+        return IsLarpMoreBetter(executable)&&RepairInstallation(executable,"lmb",ini=>SetLmbProfile(ini,true,HasDlssEnabler(folder)),(work,ini)=>{if(SameValue(ini.Get("FrameGen","FGNvngxReplacement"),LmbProvider))StageLmbProvider(work);});
+    }
     static string IniValues(IniDocument ini) {return string.Join("\n",ini.Entries().Select(x=>x.Id+"="+x.Value));}
-    static int RepairLarpMoreBetterGames() {
+    // Games with a profile of their own. They are updated often, by programs that know nothing of OptiScaler.
+    static bool IsAdaptedGame(string executable) {return IsLarpMoreBetter(executable)||IsDarner(executable);}
+    static int RepairAdaptedGames() {
         int repaired=0;
-        foreach(var game in ReadLibrary().games)if(IsLarpMoreBetter(game.Executable))
-            try{if(RepairLarpMoreBetter(game.Executable))repaired++;}
-            catch(Exception e){WriteEvent("WARN","W_LMB_REPAIR","Could not check the larp-more-better installation. Update it to apply its profile again.",new{executable=game.Executable,code=ErrorCode(e),error=DescribeException(e)});}
+        foreach(var game in ReadLibrary().games)if(IsAdaptedGame(game.Executable)) {
+            bool darner=IsDarner(game.Executable);
+            try{if(darner?RepairDarner(game.Executable):RepairLarpMoreBetter(game.Executable))repaired++;if(darner)WarnDarnerMods(game.Executable);}
+            catch(Exception e){WriteEvent("WARN",darner?"W_DARNER_REPAIR":"W_LMB_REPAIR","Could not check the "+(darner?"Darner":"larp-more-better")+" installation. Update it to apply its profile again.",new{executable=game.Executable,code=ErrorCode(e),error=DescribeException(e)});}
+        }
         return repaired;
     }
 
+    const string CustomProviders="custom frame-generation providers";
     // Newer nightlies can rename what the profile depends on. The options' own descriptions in the package INI tell.
     static List<string> LmbMissingFeatures(string packageIni) {
         var missing=new List<string>();var entries=new IniDocument(packageIni).Entries();
@@ -114,7 +126,7 @@ internal static partial class Program
             var entry=entries.FirstOrDefault(x=>SameValue(x.Section,section)&&SameValue(x.Key,key));
             if(entry!=null&&!string.IsNullOrWhiteSpace(entry.Description)&&entry.Description.IndexOf(text,StringComparison.OrdinalIgnoreCase)<0)missing.Add(name);
         };
-        need("FrameGen","FGNvngxReplacement","custom","custom frame-generation providers");
+        need("FrameGen","FGNvngxReplacement","custom",CustomProviders);
         need("fakenvapi","LowLatencyOutput","8 - LatencyFleX 2","LatencyFleX 2 as low-latency output 8");
         return missing;
     }

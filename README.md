@@ -130,6 +130,10 @@ OptiPatcher uses a positive executable-name match from the official `dllmain.cpp
 
 Source: https://github.com/optiscaler/OptiPatcher
 
+### DLSS Ray Reconstruction plugin
+
+The app does not download or configure a Ray Reconstruction plugin. If you install OtterRR yourself (`OptiScaler/plugins/OtterRR.asi` in the game folder), installing, updating and removing OptiScaler leave it untouched, and the game page lists it under **Ray Reconstruction plugin**.
+
 The helper does not start the game. On the Install page the default package is **Latest official nightly · prepared automatically**: the newest nightly is downloaded and prepared as part of the installation, so a separate Update step is not required. If GitHub cannot be reached and a prepared package already exists, that package is used and `W_PACKAGE_FALLBACK` is logged. Selecting a specific prepared package installs it as-is without checking online. **Edit OptiScaler.ini** on the Install page opens the game's actual INI directly.
 
 Install, Update, Change proxy, OptiPatcher refresh, and Uninstall check whether any program is running from the game folder before touching files. If one is, the operation stops with `E_GAME_RUNNING` / exit code 50 and nothing is changed; close the game and try again.
@@ -164,14 +168,20 @@ Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiSca
 
 Select `native\darner.exe`. The `darner.exe` in the folder above only prepares and starts the game, so the app refuses it and names the right file. The app applies its own profile:
 
-- GPU spoofing and fakenvapi are turned off. Darner chooses its shader workarounds and prepared pipelines by the GPU vendor it detects.
-- The package's NVIDIA frame-generation input is set back to automatic, because Darner has its own FSR upscaling and frame generation.
+- GPU spoofing is turned off. Darner chooses its shader workarounds and prepared pipelines by the GPU vendor it detects.
+- Without an NVIDIA driver, DLSS can be selected in Darner (F1) and goes to OptiScaler. The app installs `mods\DarnerDlssInput.dll`, which tells Darner where OptiScaler answers DLSS, and copies NVIDIA's `nvngx_dlss.dll` and `nvngx_dlssg.dll` from the package to `native\dlss` if they are not there.
+- With DLSS Enabler in the package, Darner's DLSS frame generation uses it through a small adapter (`FGInput=nvngxfg`, `FGNvngxReplacement=DarnerDlssEnabler`), with up to 4x tested outside the game.
+- `mods\DarnerReflex.dll` makes Darner's Reflex setting available. Darner then holds frames back by its own timing, which does not need NVIDIA. fakenvapi is on with LatencyFleX 1 as output; LatencyFleX 2 lost the graphics device in a test with as many submissions a frame as this game makes.
 
-The profile is applied again on every OptiScaler version. Automatic values are corrected and explicit choices are kept, with `W_DARNER_SPOOFING` when DXGI spoofing was enabled by hand. The app does not edit Darner's own settings. OptiScaler inside Darner has not been tested in the game.
+No executable is changed. Darner reads these libraries from `native\mods`, a folder its updates leave alone, and they find their places by what the code does, not by addresses. They were checked against v2026.12.25.01 and v2026.12.26.01. If a later Darner changes that code, they change nothing and `W_DARNER_MOD` reports it at the next app start.
 
-On ultrawide displays, `hud_placement = screen edges` in Darner's `settings.ini` moves only the radar. The rest of the interface stays in a centred 16:9 area in v2026.12.25.01; Darner's author has announced an **Ultrawide compatibility** option (F1) for the next version.
+The profile is applied again on every OptiScaler version. Automatic values are corrected and explicit choices are kept, with `W_DARNER_SPOOFING` when DXGI spoofing was enabled by hand. When the window opens, the app also restores missing or old libraries, with a backup, if the game is closed (`DARNER_REPAIRED`). The app does not edit Darner's own settings: select DLSS as upscaler and as frame generation type in F1. DLSS and 3x frame generation ran in the game on an RX 9070 XT with v2026.12.25.01; Reflex and v2026.12.26.01 have not been tested in the game.
+
+Darner v2026.12.26.01 and later fit the interface to ultrawide displays themselves.
 
 ## Games and Update all
+
+larp-more-better and Darner are updated often, by their own updaters. If such an update removed OptiScaler, **Update all** installs it again and keeps the game's saved settings. Other games without an installation are only reported.
 
 **Games** in the sidebar maintains a persistent list of installations managed by this app. Successful installs are added automatically, with the executable path, OptiScaler and Streamline versions, loader, OptiPatcher preference, last update time, and per-game result code. Installations from earlier versions are recovered from successful session logs and the configured game when their installation manifests are still available. **Import installed** adds another existing installation by selecting its game executable and verifying its OptiScaler Tools manifest.
 

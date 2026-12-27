@@ -118,7 +118,12 @@ extern "C" __declspec(dllexport) Result NVSDK_NGX_D3D12_EvaluateFeature(void* li
     if (repeated) parameters->Set("DLSSG.Reset", 1);
     float x = 0, y = 0;
     unsigned int width = 0, height = 0;
-    const bool scaled = parameters != nullptr && Succeeded(parameters->Get("DLSSG.MvecScaleX", &x)) &&
+#ifdef MVEC_SCALE_IN_PIXELS
+    const bool wanted = false;
+#else
+    const bool wanted = true;
+#endif
+    const bool scaled = wanted && parameters != nullptr && Succeeded(parameters->Get("DLSSG.MvecScaleX", &x)) &&
                         Succeeded(parameters->Get("DLSSG.MvecScaleY", &y)) &&
                         Succeeded(parameters->Get("DLSSG.MVecsSubrectWidth", &width)) &&
                         Succeeded(parameters->Get("DLSSG.MVecsSubrectHeight", &height)) && width != 0 && height != 0;

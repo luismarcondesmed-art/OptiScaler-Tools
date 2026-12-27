@@ -411,3 +411,22 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
 - **HUD ultrawide**: `hud_placement` move só o radar. `DARNER_EXPERIMENTAL_VIRTUAL_HUD` está na documentação do Darner, mas não nos binários da v2026.12.25.01. A correção completa ("Ultrawide compatibility", F1) foi anunciada para a próxima versão no issue 1211. O app não edita as configurações do Darner.
 - **Temporários do Windows**: o self-test falhou uma vez com `FileNotFoundException` em `InstallGame`. Uma reprodução isolada (1305 iterações de `File.Replace` + listagem) mostrou 2 nomes `~RF<hex>.TMP.tmp`, que o filtro da 2.4.0 não cobria. `StagedFiles` agora ignora também essa forma.
 - **Limitações**: o OptiScaler dentro do Darner não foi testado no jogo; o ajuste do radar também não foi confirmado no jogo.
+
+## 27/12/2026 — Darner e LMB acompanham atualizações dos jogos (2.6.0)
+
+- **Pedido**: os dois jogos são atualizados com frequência; o atualizador deve manter o OptiScaler neles, sem alterar executáveis.
+- **DLLs gerenciadas**: `DarnerDlssInput.dll` e `DarnerReflex.dll` vão para `native\mods`, que o Darner lê e não limpa. Entram no manifesto, com backup e desinstalação. O adaptador do DLSS Enabler segue o modelo do LMB. Em placas NVIDIA nada disso é instalado.
+- **Sem endereços fixos**: a verificação de placa é achada pelo texto de erro a que ela leva; a variável do FG, pelo código que a consulta. Só a instrução que grava a variável é desligada. Se algo não for encontrado exatamente uma vez, nada muda e o app avisa (`W_DARNER_MOD`).
+- **LatencyFleX 2 rejeitado no Darner**: num teste com 28 envios por quadro, derrubou a RX 9070 XT (`DEVICE_REMOVED`); com 5 envios, mediu tempos invertidos. Com a mesma carga: sem Reflex 44 ms, LatencyFleX 1 37 ms, cálculo do Darner transcrito no teste 18 ms. O perfil do LMB continua com LatencyFleX 2 e não foi testado com essa carga.
+- **Update all**: reinstala o OptiScaler nos dois jogos quando o manifesto sumiu; nos demais, só relata.
+- **HUD ultrawide**: a DLL própria foi abandonada, pois a v2026.12.26.01 traz a correção.
+- **Evidência**: 8 verificações nativas do Reflex e 3 da entrada DLSS em cada uma das versões v2026.12.25.01 e v2026.12.26.01 (biblioteca extraída do `darner.exe` oficial, só mapeada), `--self-test` e `--ui-test` aprovados. No jogo, DLSS e FG 3x rodaram na v2026.12.25.01.
+- **Limitações**: Reflex e v2026.12.26.01 não foram testados no jogo. O LMB não foi testado depois da última atualização dele.
+
+## 27/12/2026 — Plugin de Ray Reconstruction do usuário (2.6.0)
+
+- **Pedido**: usar o DLSS Ray Reconstruction em placas AMD com o OtterRR.
+- **Decisão**: o usuário instala o OtterRR; o app não o baixa nem integra, porque o NOTICE do projeto não concede permissão ao Claude nem ao Claude Code. Uma integração automática do OpenRR foi feita e retirada antes de publicar, a pedido do usuário.
+- **No app**: `OptiScaler\plugins\OtterRR.asi` aparece na página do jogo (*Ray Reconstruction plugin*) e é mantido ao instalar, atualizar e remover o OptiScaler.
+- **Evidência**: teste com arquivo sintético; `--self-test` e `--ui-test` aprovados.
+- **Limitações**: não testado com o OtterRR real nem em jogo.

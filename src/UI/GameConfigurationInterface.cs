@@ -88,6 +88,7 @@ internal static partial class Program
                 new KeyValuePair<string,string>("Streamline",manifest==null||string.IsNullOrWhiteSpace(manifest.streamline)?"Not recorded":manifest.streamline),
                 new KeyValuePair<string,string>("Load method",ProxyLabel(manifest==null?game.Proxy:manifest.proxy)),
                 new KeyValuePair<string,string>("OptiPatcher",manifest==null||string.IsNullOrWhiteSpace(manifest.patcher)?"Not recorded":manifest.patcher),
+                new KeyValuePair<string,string>("Ray Reconstruction plugin",RayReconstructionPlugin(game.Executable)??"None"),
                 new KeyValuePair<string,string>("Updated",when)};
         }
 

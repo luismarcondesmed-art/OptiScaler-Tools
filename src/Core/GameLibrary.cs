@@ -167,7 +167,8 @@ internal static partial class Program
                 if(!File.Exists(game.Executable)){result.Missing++;RecordGameResult(game.Executable,"Missing","E_GAME_MISSING");WriteEvent("WARN","E_GAME_MISSING","Skipping a missing game or installation: "+game.Executable,null);continue;}
                 var manifest=ReadGameManifest(game.Folder);
                 if(manifest==null){
-                    if(!repairMissing){result.Missing++;RecordGameResult(game.Executable,"Missing","E_GAME_MISSING");WriteEvent("WARN","E_GAME_MISSING","Skipping a missing game or installation: "+game.Executable,null);continue;}
+                    // The game's own updater can replace the whole folder. Such games are expected to need OptiScaler again.
+                    if(!repairMissing&&!IsAdaptedGame(game.Executable)){result.Missing++;RecordGameResult(game.Executable,"Missing","E_GAME_MISSING");WriteEvent("WARN","E_GAME_MISSING","Skipping a missing game or installation: "+game.Executable,null);continue;}
                     await UpdateOneGame(game.Executable,false,helper,null,true);
                     result.Updated++;continue;
                 }

@@ -53,10 +53,10 @@ internal static partial class Program
 
             // Between updates, OptiScaler's menu can save automatic values and files can go missing.
             RegisterGame(ReadGameManifest(bin));
-            Check(RepairLarpMoreBetterGames()==0,"A healthy larp-more-better installation is not changed");
+            Check(RepairAdaptedGames()==0,"A healthy larp-more-better installation is not changed");
             ini=new IniDocument(installed);ini.Set("Spoofing","SpoofHAGS","auto");ini.Set("Upscalers","Dx12Upscaler","xess");ini.Save(false);File.WriteAllText(adapter,"old adapter");
             string untouched=File.ReadAllText(toml);
-            Check(RepairLarpMoreBetterGames()==1&&RepairLarpMoreBetterGames()==0,"A drifted larp-more-better installation is corrected once");
+            Check(RepairAdaptedGames()==1&&RepairAdaptedGames()==0,"A drifted larp-more-better installation is corrected once");
             ini=new IniDocument(installed);
             Check(ini.Get("Spoofing","SpoofHAGS")=="false"&&ini.Get("Upscalers","Dx12Upscaler")=="xess"&&File.ReadAllText(installed).Contains("; Keep this comment")&&IsAmd64(adapter)&&ReadGameManifest(bin).files[LmbAdapterFile]==Hash(adapter)&&File.ReadAllText(toml)==untouched,"The automatic correction restores the profile and adapter and keeps choices, comments and lmb.toml");
             Check(File.ReadAllText(Path.Combine(GameProfileDirectory(exe),"OptiScaler.ini"))==File.ReadAllText(installed),"The corrected INI is saved to the game's profile");
