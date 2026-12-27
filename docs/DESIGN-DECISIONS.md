@@ -435,5 +435,14 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
 
 - **Pedido**: o usuário instala o OtterRR à mão; o app deve funcionar com ele.
 - **Mudança**: `nvngx_dlssd.dll` do pacote também vai para `native\dlss`. O log do Darner v2026.12.27.01 apontava a falta desse arquivo. `LoadAsiPlugins` e `RRUpscaler` ficam em automático, que já aceita um plugin de RR.
-- **Evidência**: 271 `--self-test` e 277 `--ui-test` aprovados. No jogo (RX 9070 XT, Darner v2026.12.27.01, 3440x1440 Quality, Beer RR), o log do Darner confirma o RR gerando a imagem com o OtterRR instalado pelo usuário.
+- **Evidência**: 271 `--self-test` e 277 `--ui-test` aprovados. No jogo (RX 9070 XT, Darner v2026.12.27.01, 3440x1440 Quality, Beer RR), o log do Darner dizia que o RR gerava a imagem. **Corrigido na 2.6.2**: isso não provava nada. O OptiScaler troca um RR que falha pelo FSR 2.1.2 e responde sucesso ao jogo.
 - **Limitações**: depois de desligar e religar o RR várias vezes em jogo, o FPS caiu de cerca de 42 para 18 e não voltou até o fim da sessão; causa não identificada.
+
+## 27/12/2026 — Segunda cópia do modelo de Ray Reconstruction (2.6.2)
+
+- **Problema**: com o OtterRR carregado, o OptiScaler avisava "Custom DLSSD failed" e usava o FSR 2.1.2, sem limpar os reflexos crus do Darner.
+- **Hipótese testada**: segundo a instrução do plugin citada pelo usuário, ele procura `nvngx_dlssd.dll` (310.9.1.0 ou 310.9.16.0) na pasta do jogo ou em `OtterRR/`. O app só copiava para `native\dlss`.
+- **Mudança**: no Darner, sem driver NVIDIA e com `OtterRR.asi` instalado, o arquivo também vai para o lado do `darner.exe`. Um arquivo que o app não instalou nunca é trocado nem entra no manifesto.
+- **Evidência**: 277 `--self-test` e 277 `--ui-test` aprovados, com arquivos sintéticos.
+- **Resultado no jogo**: a cópia sozinha não resolveu (`BAD0000B`). A causa era a pasta `OtterRR` do pacote do plugin, que não tinha sido copiada para `native`. Com ela, o OptiScaler criou o RR sem erro (RX 9070 XT, driver 26.12.1, `nightly-20261227`), a cerca de 5,4 ms por quadro, usando o `nvngx_dlssd.dll` ao lado do `darner.exe`.
+- **Limitações**: não foi testado se o plugin também acharia o arquivo só em `native\dlss`. O app reconhece o plugin pelo `.asi` e não percebe se a pasta `OtterRR` falta. Um rastro de sombra sob carros em movimento segue em aberto; há relato parecido no Darner (issue 1296).

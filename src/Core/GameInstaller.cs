@@ -212,7 +212,7 @@ internal static partial class Program
             if(proxy=="asi")File.Copy(Path.Combine(SourceRoot,"asi_loader","asiloader.dll"),Path.Combine(staging,"version.dll"));
             if(preserveIni)PreserveGameSettings(game,staging,executable);
             bool larp=IsLarpMoreBetter(executable);if(larp)ApplyLarpMoreBetterProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni);
-            bool darner=IsDarner(executable);if(darner)ApplyDarnerProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni);
+            bool darner=IsDarner(executable);if(darner)ApplyDarnerProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni,executable);
             var lmbMissing=larp?LmbMissingFeatures(Path.Combine(package,"OptiScaler.ini")):new List<string>();
             string patcher=await AddPatcher(executable,staging,patcherMode);
             var manifest=new GameManifest {executable=executable,optiscaler=SessionOpti,streamline=SessionStream,proxy=proxy,patcher=patcher,patcherMode=patcherMode,pathTracing=pathTracing,lmbOverrides=previous==null?null:previous.lmbOverrides,updatedUtc=DateTime.UtcNow.ToString("o"),backup=backup,files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)};

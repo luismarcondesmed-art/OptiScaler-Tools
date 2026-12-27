@@ -25,9 +25,9 @@ internal static partial class Program
     }
 
     // With keepExplicit, only automatic values and this tool's own defaults change.
-    static void ApplyDarnerProfile(string iniPath,bool keepExplicit) {
+    static void ApplyDarnerProfile(string iniPath,bool keepExplicit,string executable) {
         string folder=Path.GetDirectoryName(iniPath);var ini=new IniDocument(iniPath);
-        SetDarnerProfile(ini,keepExplicit,HasDlssEnabler(folder));StageDarnerFiles(folder,folder,ini);ini.Save(false);
+        SetDarnerProfile(ini,keepExplicit,HasDlssEnabler(folder));StageDarnerFiles(folder,folder,ini);StageRayReconstructionModel(executable,folder,folder,true);ini.Save(false);
         WriteEvent("INFO","DARNER_PROFILE",LmbHasNvidia()?"Applied the Darner profile: GPU spoofing off, Darner's own DLSS, Reflex and frame generation.":"Applied the Darner profile: GPU spoofing off, DLSS input, Reflex, and DLSS Enabler frame generation when available.",null);
         if(SameValue(ini.Get("Spoofing","Dxgi"),"true"))
             WriteEvent("WARN","W_DARNER_SPOOFING","DXGI spoofing is enabled explicitly for Darner. On AMD or Intel GPUs it selects NVIDIA paths and can corrupt the image; set GPU spoofing to Off.",null);
@@ -60,7 +60,7 @@ internal static partial class Program
     }
     static bool RepairDarner(string executable) {
         string folder=Path.GetDirectoryName(Path.GetFullPath(executable));
-        return IsDarner(executable)&&RepairInstallation(executable,"darner",ini=>SetDarnerProfile(ini,true,HasDlssEnabler(folder)),(work,ini)=>StageDarnerFiles(folder,work,ini));
+        return IsDarner(executable)&&RepairInstallation(executable,"darner",ini=>SetDarnerProfile(ini,true,HasDlssEnabler(folder)),(work,ini)=>{StageDarnerFiles(folder,work,ini);StageRayReconstructionModel(executable,folder,work,false);});
     }
     // A new Darner can change what a library looks for. It then changes nothing and says so in its log.
     static List<string> DarnerUnsupportedMods(string executable) {

@@ -55,9 +55,16 @@ internal static partial class Program
             Check(File.ReadAllText(installed)==choices&&File.ReadAllText(Path.Combine(native,own[3]))=="chosen by the user","The correction keeps explicit choices and an NVIDIA file that is already there");
 
             string rrPlugin=Path.Combine(native,"OptiScaler","plugins","OtterRR.asi");Directory.CreateDirectory(Path.GetDirectoryName(rrPlugin));File.WriteAllText(rrPlugin,"user plugin");File.Delete(Path.Combine(native,own[5]));
-            Check(RepairAdaptedGames()==1&&RepairAdaptedGames()==0&&File.ReadAllText(Path.Combine(native,own[5]))=="fixture nvngx_dlssd.dll"&&File.ReadAllText(rrPlugin)=="user plugin","A missing Ray Reconstruction model is restored and the user's plugin is kept");
+            string rrModel=Path.Combine(native,"nvngx_dlssd.dll");
+            Check(!File.Exists(rrModel),"Without a Ray Reconstruction plugin no model is put beside Darner");
+            Check(RepairAdaptedGames()==1&&RepairAdaptedGames()==0&&File.ReadAllText(rrModel)=="fixture nvngx_dlssd.dll"&&File.ReadAllText(Path.Combine(native,own[5]))=="fixture nvngx_dlssd.dll"&&File.ReadAllText(rrPlugin)=="user plugin","A missing Ray Reconstruction model is restored and the user's plugin is kept");
             InstallGame(exe,package,"dxgi","off",true).GetAwaiter().GetResult();ini=new IniDocument(installed);
             Check(File.ReadAllText(rrPlugin)=="user plugin"&&RayReconstructionPlugin(exe)=="OtterRR.asi","Updating Darner keeps the user's Ray Reconstruction plugin");
+            Check(File.ReadAllText(rrModel)=="fixture nvngx_dlssd.dll"&&ReadGameManifest(native).files.ContainsKey("nvngx_dlssd.dll"),"With a Ray Reconstruction plugin its model is beside Darner and stays managed after an update");
+            File.WriteAllText(rrModel,"chosen by the user");
+            Check(RepairAdaptedGames()==0,"A Ray Reconstruction model that is already there is not corrected");
+            InstallGame(exe,package,"dxgi","off",true).GetAwaiter().GetResult();
+            Check(File.ReadAllText(rrModel)=="chosen by the user"&&!ReadGameManifest(native).files.ContainsKey("nvngx_dlssd.dll"),"Updating Darner keeps a Ray Reconstruction model of the user's");
 
             // Darner writes its own files anew when it is updated; the installed OptiScaler stays managed.
             File.WriteAllText(Path.Combine(native,"darner_native.dll"),"newer fixture");
@@ -72,8 +79,10 @@ internal static partial class Program
 
             // A game updater can also replace the whole folder.
             foreach(string file in new[]{"OptiScaler-Tools.install.json","OptiScaler.ini","dxgi.dll"})File.Delete(Path.Combine(native,file));foreach(string folder in new[]{"mods","dlss","OptiScaler"})Directory.Delete(Path.Combine(native,folder),true);
+            File.Delete(rrModel);Directory.CreateDirectory(Path.GetDirectoryName(rrPlugin));File.WriteAllText(rrPlugin,"user plugin");
             var batch=UpdateAllGames(false,false).GetAwaiter().GetResult();
             Check(batch.Updated==1&&batch.Missing==0&&batch.Failed==0&&File.Exists(Path.Combine(native,"dxgi.dll"))&&own.All(x=>File.Exists(Path.Combine(native,x)))&&new IniDocument(installed).Get("Upscalers","Dx12Upscaler")=="xess","Update all installs OptiScaler again after a Darner update removed it and keeps the game's settings");
+            Check(File.ReadAllText(rrModel)=="fixture nvngx_dlssd.dll","Update all brings a missing Ray Reconstruction model back");
             string plain=Path.Combine(dir,"plain"),plainExe=Path.Combine(plain,"Game.exe");Directory.CreateDirectory(plain);File.WriteAllBytes(plainExe,PeFixture());
             InstallGame(plainExe,package,"dxgi","off").GetAwaiter().GetResult();File.Delete(Path.Combine(plain,"OptiScaler-Tools.install.json"));
             batch=UpdateAllGames(false,false,true).GetAwaiter().GetResult();
@@ -81,6 +90,7 @@ internal static partial class Program
 
             UninstallGame(exe,true);
             Check(own.Take(3).All(x=>!File.Exists(Path.Combine(native,x)))&&!File.Exists(Path.Combine(native,"dxgi.dll"))&&File.Exists(exe)&&File.ReadAllText(Path.Combine(native,"darner_native.dll"))=="newer fixture","Removing OptiScaler takes Darner's libraries back and leaves Darner");
+            Check(!File.Exists(rrModel)&&File.ReadAllText(rrPlugin)=="user plugin","Removing OptiScaler takes the app's Ray Reconstruction model back and keeps the plugin");
             LmbNvapiPresent=true;string nvidia=Path.Combine(dir,"nvidia","native"),nvidiaExe=Path.Combine(nvidia,"darner.exe");Directory.CreateDirectory(nvidia);File.WriteAllBytes(nvidiaExe,PeFixture());File.WriteAllText(Path.Combine(nvidia,"darner_native.dll"),"fixture");
             InstallGame(nvidiaExe,package,"dxgi","off").GetAwaiter().GetResult();ini=new IniDocument(Path.Combine(nvidia,"OptiScaler.ini"));
             Check(ini.Get("fakenvapi","UseFakenvapi")=="false"&&ini.Get("FrameGen","FGInput")=="auto"&&!Directory.Exists(Path.Combine(nvidia,"mods"))&&!Directory.Exists(Path.Combine(nvidia,"dlss")),"NVIDIA GPUs keep Darner's own DLSS and Reflex");
