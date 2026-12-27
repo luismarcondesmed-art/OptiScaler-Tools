@@ -5,7 +5,7 @@
 //   Depth:   what stands still gets its distance from the previous camera.
 //   Vectors: where the picture contradicts the road's motion and agrees with that of a moving object nearby, the latter is used.
 // The defect and both remedies were first described by Darner for its own FSR path (native/docs/PC_RENDER.md, GPL-3.0-or-later).
-#define ROOT "RootConstants(num32BitConstants=24,b0),DescriptorTable(SRV(t0,numDescriptors=6),UAV(u0,numDescriptors=4)),StaticSampler(s0,filter=FILTER_MIN_MAG_LINEAR_MIP_POINT,addressU=TEXTURE_ADDRESS_CLAMP,addressV=TEXTURE_ADDRESS_CLAMP)"
+#define ROOT "RootConstants(num32BitConstants=24,b0),DescriptorTable(SRV(t0,numDescriptors=8),UAV(u0,numDescriptors=6)),StaticSampler(s0,filter=FILTER_MIN_MAG_LINEAR_MIP_POINT,addressU=TEXTURE_ADDRESS_CLAMP,addressV=TEXTURE_ADDRESS_CLAMP)"
 cbuffer Frame : register(b0)
 {
     row_major float4x4 toPrevious;
@@ -21,10 +21,14 @@ Texture2D<float4> picture : register(t2);
 Texture2D<float> now : register(t3);
 Texture2D<float> before : register(t4);
 Texture2D<uint> travels : register(t5);
+Texture2D<uint> movers : register(t6);  // a moving point of each tile, packed; 0: none
+Texture2D<uint> nearest : register(t7); // the nearest of them in each direction, side by side for each tile
 RWTexture2D<float> depthOut : register(u0);
 RWTexture2D<float2> vectorsOut : register(u1);
 RWTexture2D<float> brightness : register(u2);
 RWTexture2D<uint> travelsOut : register(u3); // 1: follows a moving object although it lies on something still
+RWTexture2D<uint> moversOut : register(u4);
+RWTexture2D<uint> nearestOut : register(u5);
 SamplerState linearClamp : register(s0);
 
 [RootSignature(ROOT)]
@@ -48,8 +52,6 @@ bool StandsStill(int2 at, float2 motion, out float previousDepth)
     return p.w > 0 && distance(expected, motion) < 1 + 0.05 * length(expected);
 }
 
-static const int Reach = 30; // hundredths of the picture's height
-
 // Relative difference between the surroundings now and in the previous picture. Relative, so that it also works at night.
 float Mismatch(int2 at, float2 motion)
 {
@@ -68,6 +70,47 @@ float Mismatch(int2 at, float2 motion)
     return difference / sum;
 }
 
+static const uint Tile = 16, Directions = 6;
+
+// Moving objects are looked for once per tile. With a ray-traced picture's noise nearly every pixel contradicts its motion, and a search of its own
+// for each cost more than a millisecond.
+[RootSignature(ROOT)]
+[numthreads(8, 8, 1)]
+void Movers(uint3 id : SV_DispatchThreadID)
+{
+    uint found = 0;
+    [loop] for (int i = 0; i < 16 && found == 0; i++)
+    {
+        int2 at = id.xy * Tile + int2(i & 3, i >> 2) * 4 + 2;
+        float ignored;
+        if (all(at < (int2) size) && !StandsStill(at, Motion(at), ignored)) found = (at.y << 16 | at.x) + 1;
+    }
+    moversOut[id.xy] = found;
+}
+
+[RootSignature(ROOT)]
+[numthreads(8, 8, 1)]
+void Nearest(uint3 id : SV_DispatchThreadID)
+{
+    static const int2 directions[Directions] = { int2(0, -1), int2(-1, -1), int2(1, -1), int2(-1, 0), int2(1, 0), int2(0, 1) };
+    int2 tiles = ((uint2) size + Tile - 1) / Tile;
+    int reach = (uint) (size.y * 0.3) / Tile + 1; // up to 0.3 of the picture's height
+    for (uint d = 0; d < Directions; d++)
+    {
+        uint found = 0;
+        [loop] for (int i = d == 0 ? 0 : 1; i <= reach && found == 0; i++)
+        {
+            int2 there = (int2) id.xy + directions[d] * i;
+            if (any(there < 0) || any(there >= tiles)) break;
+            found = movers.Load(int3(there, 0));
+        }
+        nearestOut[int2(id.x * Directions + d, id.y)] = found;
+    }
+}
+
+int2 Point(uint packed) { return int2((packed - 1) & 0xffff, (packed - 1) >> 16); }
+uint NearestMover(int2 at, int direction) { uint2 tile = (uint2) at / Tile; return nearest.Load(int3(tile.x * Directions + direction, tile.y, 0)); }
+
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void Correct(uint3 id : SV_DispatchThreadID)
@@ -77,32 +120,38 @@ void Correct(uint3 id : SV_DispatchThreadID)
     float depth = depthIn.Load(int3(at, 0)), previousDepth;
     float2 vector_ = vectorsIn.Load(int3(at, 0)), motion = vector_ * toPixels;
     bool still = StandsStill(at, motion, previousDepth);
-    depthOut[at] = still ? previousDepth : depth;
-    vectorsOut[at] = vector_;
-    travelsOut[at] = 0;
-    if (!still || hasPrevious == 0 || dot(motion, motion) < 4) return;
-    float own = Mismatch(at, motion);
-    if (own < 0.03) return;
-    static const int2 directions[6] = { int2(0, -1), int2(-1, -1), int2(1, -1), int2(-1, 0), int2(1, 0), int2(0, 1) };
-    float pace = max(size.y / 100, 1), best = own * 0.45;
-    [loop] for (int d = 0; d < 6; d++)
-        [loop] for (int i = 1; i <= Reach; i++)
+    float depthThen = still ? previousDepth : depth;
+    uint travelling = 0;
+    [branch] if (still && hasPrevious != 0 && dot(motion, motion) >= 4)
+    {
+        float best = -1;
+        float2 tried = 1e9;
+        [loop] for (uint d = 0; d < Directions; d++)
         {
-            int2 there = at + directions[d] * (int) (i * pace);
-            if (any(there < 0) || any(there >= (int2) size)) break;
-            float ignored;
-            float2 moves = Motion(there);
-            if (StandsStill(there, moves, ignored)) continue;
+            uint packed = NearestMover(at, d);
+            if (packed == 0) continue;
+            float2 its = vectorsIn.Load(int3(Point(packed), 0)), moves = its * toPixels;
+            if (distance(moves, tried) < 0.5) continue; // the same object once more
+            tried = moves;
+            if (best < 0)
+            {
+                float own = Mismatch(at, motion);
+                if (own < 0.03) break;
+                best = own * 0.45;
+            }
             float with = Mismatch(at, moves);
             if (with < best)
             {
                 best = with;
-                depthOut[at] = depth;
-                vectorsOut[at] = vectorsIn.Load(int3(there, 0));
-                travelsOut[at] = 1;
+                depthThen = depth;
+                vector_ = its;
+                travelling = 1;
             }
-            break;
         }
+    }
+    depthOut[at] = depthThen;
+    vectorsOut[at] = vector_;
+    travelsOut[at] = travelling;
 }
 
 // The inside of a shadow is too even to tell its motion. What lies between a moving object and a travelling edge below it travels, too.
@@ -112,21 +161,17 @@ void Fill(uint3 id : SV_DispatchThreadID)
 {
     if (any(id.xy >= (uint2) size) || hasPrevious == 0) return;
     int2 at = id.xy;
+    uint above = NearestMover(at, 0);
+    if (above == 0 || travels.Load(int3(at, 0)) != 0) return;
     float ignored;
     float2 motion = Motion(at);
-    if (travels.Load(int3(at, 0)) != 0 || dot(motion, motion) < 4 || !StandsStill(at, motion, ignored)) return;
+    if (dot(motion, motion) < 4 || !StandsStill(at, motion, ignored)) return;
     int pace = max((int) (size.y / 100), 1);
-    bool edge = false;
-    [loop] for (int down = 1; down <= Reach && !edge; down++)
-        edge = travels.Load(int3(at + int2(0, down * pace), 0)) != 0;
-    if (!edge) return;
-    [loop] for (int up = 1; up <= Reach; up++)
-    {
-        int2 there = at - int2(0, up * pace);
-        if (there.y < 0) return;
-        if (StandsStill(there, Motion(there), ignored)) continue;
-        depthOut[at] = depthIn.Load(int3(at, 0));
-        vectorsOut[at] = vectorsIn.Load(int3(there, 0));
-        return;
-    }
+    [loop] for (int down = 1; down <= 30; down++)
+        if (travels.Load(int3(at + int2(0, down * pace), 0)) != 0)
+        {
+            depthOut[at] = depthIn.Load(int3(at, 0));
+            vectorsOut[at] = vectorsIn.Load(int3(Point(above), 0));
+            return;
+        }
 }

@@ -6,17 +6,19 @@
 #include "DarnerGuidesBrightness.h"
 #include "DarnerGuidesCorrect.h"
 #include "DarnerGuidesFill.h"
+#include "DarnerGuidesMovers.h"
+#include "DarnerGuidesNearest.h"
 
 namespace Guides
 {
-static const UINT Uses = 16, Descriptors = 10;
+static const UINT Uses = 16, Descriptors = 14, Tile = 16, Directions = 6;
 static const D3D12_RESOURCE_STATES Readable = (D3D12_RESOURCE_STATES) (D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 static const D3D12_RESOURCE_STATES Writable = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-enum { Depth, Vectors, BrightnessA, BrightnessB, Travels, Textures };
+enum { Depth, Vectors, BrightnessA, BrightnessB, Travels, Movers, Nearest, Textures };
 
 static SRWLOCK lock = SRWLOCK_INIT;
 static ID3D12RootSignature* root;
-static ID3D12PipelineState *brightness, *correct, *fill;
+static ID3D12PipelineState *brightness, *correct, *fill, *movers, *nearest;
 static ID3D12DescriptorHeap* heap;
 static ID3D12Resource* textures[Textures];
 static UINT64 width;
@@ -54,7 +56,7 @@ static void Free()
 {
     AcquireSRWLockExclusive(&lock);
     for (auto& texture : textures) Drop(texture);
-    Drop(heap); Drop(brightness); Drop(correct); Drop(fill); Drop(root);
+    Drop(heap); Drop(brightness); Drop(correct); Drop(fill); Drop(movers); Drop(nearest); Drop(root);
     previous = ready = failed = false;
     ReleaseSRWLockExclusive(&lock);
 }
@@ -100,21 +102,25 @@ static bool Make(ID3D12Device* device)
     if (FAILED(device->CreateRootSignature(0, g_Correct, sizeof g_Correct, IID_PPV_ARGS(&root)))) return false;
     D3D12_COMPUTE_PIPELINE_STATE_DESC pipeline = {};
     pipeline.pRootSignature = root;
-    pipeline.CS = { g_Brightness, sizeof g_Brightness };
-    if (FAILED(device->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(&brightness)))) return false;
-    pipeline.CS = { g_Correct, sizeof g_Correct };
-    if (FAILED(device->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(&correct)))) return false;
-    pipeline.CS = { g_Fill, sizeof g_Fill };
-    if (FAILED(device->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(&fill)))) return false;
+    const struct { const BYTE* code; SIZE_T size; ID3D12PipelineState** into; } programs[] = {
+        { g_Brightness, sizeof g_Brightness, &brightness }, { g_Movers, sizeof g_Movers, &movers }, { g_Nearest, sizeof g_Nearest, &nearest },
+        { g_Correct, sizeof g_Correct, &correct }, { g_Fill, sizeof g_Fill, &fill } };
+    for (const auto& program : programs)
+    {
+        pipeline.CS = { program.code, program.size };
+        if (FAILED(device->CreateComputePipelineState(&pipeline, IID_PPV_ARGS(program.into)))) return false;
+    }
     D3D12_DESCRIPTOR_HEAP_DESC descriptors = { D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, Uses * Descriptors, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0 };
     if (FAILED(device->CreateDescriptorHeap(&descriptors, IID_PPV_ARGS(&heap)))) return false;
-    static const DXGI_FORMAT formats[Textures] = { DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R8_UINT };
+    static const DXGI_FORMAT formats[Textures] = { DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R16G16_FLOAT, DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R16_FLOAT, DXGI_FORMAT_R8_UINT, DXGI_FORMAT_R32_UINT, DXGI_FORMAT_R32_UINT };
     for (int i = 0; i < Textures; i++)
     {
         D3D12_HEAP_PROPERTIES where = { D3D12_HEAP_TYPE_DEFAULT };
         D3D12_RESOURCE_DESC desc = {};
         desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-        desc.Width = width; desc.Height = height; desc.DepthOrArraySize = 1; desc.MipLevels = 1;
+        desc.Width = i < Movers ? width : (width + Tile - 1) / Tile * (i == Nearest ? Directions : 1);
+        desc.Height = i < Movers ? height : (height + Tile - 1) / Tile;
+        desc.DepthOrArraySize = 1; desc.MipLevels = 1;
         desc.Format = formats[i]; desc.SampleDesc.Count = 1; desc.Flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
         if (FAILED(device->CreateCommittedResource(&where, D3D12_HEAP_FLAG_NONE, &desc, Readable, nullptr, IID_PPV_ARGS(&textures[i])))) return false;
     }
@@ -169,18 +175,18 @@ static bool Record(ID3D12GraphicsCommandList* list, Parameters* p, ID3D12Resourc
     D3D12_GPU_DESCRIPTOR_HANDLE gpu = heap->GetGPUDescriptorHandleForHeapStart();
     cpu.ptr += (SIZE_T) first * step;
     gpu.ptr += (UINT64) first * step;
-    ID3D12Resource* const reads[6] = { depth, vectors, picture, textures[BrightnessA + current], textures[BrightnessA + latest], textures[Travels] };
-    for (int i = 0; i < 6; i++, cpu.ptr += step)
+    ID3D12Resource* const reads[8] = { depth, vectors, picture, textures[BrightnessA + current], textures[BrightnessA + latest], textures[Travels], textures[Movers], textures[Nearest] };
+    for (int i = 0; i < 8; i++, cpu.ptr += step)
     {
         D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
-        view.Format = i < 3 ? views[i] : i < 5 ? DXGI_FORMAT_R16_FLOAT : DXGI_FORMAT_R8_UINT;
+        view.Format = i < 3 ? views[i] : i < 5 ? DXGI_FORMAT_R16_FLOAT : i == 5 ? DXGI_FORMAT_R8_UINT : DXGI_FORMAT_R32_UINT;
         view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
         view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         view.Texture2D.MipLevels = 1;
         device->CreateShaderResourceView(reads[i], &view, cpu);
     }
-    ID3D12Resource* const writes[4] = { textures[Depth], textures[Vectors], textures[BrightnessA + current], textures[Travels] };
-    for (int i = 0; i < 4; i++, cpu.ptr += step) device->CreateUnorderedAccessView(writes[i], nullptr, nullptr, cpu);
+    ID3D12Resource* const writes[6] = { textures[Depth], textures[Vectors], textures[BrightnessA + current], textures[Travels], textures[Movers], textures[Nearest] };
+    for (int i = 0; i < 6; i++, cpu.ptr += step) device->CreateUnorderedAccessView(writes[i], nullptr, nullptr, cpu);
     device->Release();
 
     struct { float matrix[16], size[2], toPixels[2], pictureScale[2]; UINT hasPrevious, unused; } frame = {};
@@ -201,9 +207,16 @@ static bool Record(ID3D12GraphicsCommandList* list, Parameters* p, ID3D12Resourc
     list->SetComputeRoot32BitConstants(0, sizeof frame / 4, &frame, 0);
     list->SetComputeRootDescriptorTable(1, gpu);
     const UINT x = (part[0] + 7) / 8, y = (part[1] + 7) / 8;
-    Turn(list, writes, 4, Readable, Writable);
+    Turn(list, writes, 6, Readable, Writable);
     list->SetPipelineState(brightness);
     list->Dispatch(x, y, 1);
+    list->SetPipelineState(movers);
+    const UINT tilesX = (part[0] + Tile * 8 - 1) / (Tile * 8), tilesY = (part[1] + Tile * 8 - 1) / (Tile * 8);
+    list->Dispatch(tilesX, tilesY, 1);
+    Turn(list, &writes[4], 1, Writable, Readable);
+    list->SetPipelineState(nearest);
+    list->Dispatch(tilesX, tilesY, 1);
+    Turn(list, &writes[5], 1, Writable, Readable);
     Turn(list, &writes[2], 1, Writable, Readable);
     list->SetPipelineState(correct);
     list->Dispatch(x, y, 1);

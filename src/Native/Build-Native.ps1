@@ -9,8 +9,8 @@ $env:PATH="$(Split-Path $where);$env:PATH"
 $work=Join-Path ([IO.Path]::GetTempPath()) ('lmb-native-'+[guid]::NewGuid().ToString('N'));New-Item -ItemType Directory $work|Out-Null
 try {
     $dll=Join-Path $PSScriptRoot "$Name.dll"
-    # DarnerDlssEnabler carries three compiled shaders.
-    $shaders=if($Name -eq 'DarnerDlssEnabler'){('Brightness','Correct','Fill'|ForEach-Object{'fxc /nologo /T cs_5_1 /O3 /E {0} /Vn g_{0} /Fh DarnerGuides{0}.h "{1}\DarnerGuides.hlsl" >nul && ' -f $_,$PSScriptRoot}) -join ''}else{''}
+    # DarnerDlssEnabler carries compiled shaders.
+    $shaders=if($Name -eq 'DarnerDlssEnabler'){('Brightness','Movers','Nearest','Correct','Fill'|ForEach-Object{'fxc /nologo /T cs_5_1 /O3 /E {0} /Vn g_{0} /Fh DarnerGuides{0}.h "{1}\DarnerGuides.hlsl" >nul && ' -f $_,$PSScriptRoot}) -join ''}else{''}
     $command='call "{0}\VC\Auxiliary\Build\vcvars64.bat" >nul && cd /d "{1}" && {5}cl /nologo /LD /O2 /MT /W4 /I "{1}" /EHs-c- /GR- "{2}\{4}.cpp" /link /Brepro /OUT:"{3}"' -f $vs,$work,$PSScriptRoot,$dll,$Name,$shaders
     $script=Join-Path $work 'build.cmd';[IO.File]::WriteAllText($script,"@echo off`r`n$command`r`n")
     & cmd.exe /d /c $script
