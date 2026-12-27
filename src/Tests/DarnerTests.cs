@@ -14,7 +14,7 @@ internal static partial class Program
             File.WriteAllBytes(Path.Combine(package,"OptiScaler.dll"),PeFixture());
             File.WriteAllText(Path.Combine(package,"instalacao.json"),"{\"optiscaler\":\"nightly-darner\",\"streamline\":\"test\"}");
             Directory.CreateDirectory(Path.Combine(package,"OptiScaler","streamline"));File.WriteAllBytes(Path.Combine(package,"OptiScaler","dlss-enabler-headless.dll"),PeFixture());
-            foreach(string name in new[]{"nvngx_dlss.dll","nvngx_dlssg.dll"})File.WriteAllText(Path.Combine(package,"OptiScaler","streamline",name),"fixture "+name);
+            foreach(string name in new[]{"nvngx_dlss.dll","nvngx_dlssg.dll","nvngx_dlssd.dll"})File.WriteAllText(Path.Combine(package,"OptiScaler","streamline",name),"fixture "+name);
             const string packageIni="[Upscalers]\nDx12Upscaler=auto\n[FrameGen]\nFGInput=nvngxfg\nFGOutput=fsrfg\nFGNvngxReplacement=Combo\n[Spoofing]\n; Keep this comment\nDxgi=auto\nStreamlineSpoofing=auto\n[fakenvapi]\nUseFakenvapi=auto\nLowLatencyOutput=auto\n";
             File.WriteAllText(Path.Combine(package,"OptiScaler.ini"),packageIni);
 
@@ -32,7 +32,7 @@ internal static partial class Program
             string installed=Path.Combine(native,"OptiScaler.ini");var ini=new IniDocument(installed);
             Check(SpoofingKeys.All(x=>ini.Get("Spoofing",x)=="false")&&ini.Get("fakenvapi","UseFakenvapi")=="true"&&ini.Get("fakenvapi","LowLatencyOutput")=="2","Installing into Darner turns GPU spoofing off and gives it Reflex without LatencyFleX 2");
             Check(ini.Get("FrameGen","FGInput")=="nvngxfg"&&ini.Get("FrameGen","FGOutput")=="auto"&&ini.Get("FrameGen","FGNvngxReplacement")=="DarnerDlssEnabler"&&ini.Get("Upscalers","Dx12Upscaler")=="auto"&&File.ReadAllText(installed).Contains("; Keep this comment"),"The Darner profile selects its DLSS Enabler adapter and keeps comments");
-            var own=new[]{@"mods\DarnerDlssInput.dll",@"mods\DarnerReflex.dll",DarnerAdapterFile,@"dlss\nvngx_dlss.dll",@"dlss\nvngx_dlssg.dll"};
+            var own=new[]{@"mods\DarnerDlssInput.dll",@"mods\DarnerReflex.dll",DarnerAdapterFile,@"dlss\nvngx_dlss.dll",@"dlss\nvngx_dlssg.dll",@"dlss\nvngx_dlssd.dll"};
             Check(own.All(x=>File.Exists(Path.Combine(native,x))&&ReadGameManifest(native).files.ContainsKey(x))&&own.Take(3).All(x=>IsAmd64(Path.Combine(native,x))),"Darner's libraries are installed as managed files");
             Check(File.ReadAllBytes(launcher).SequenceEqual(PeFixture())&&File.ReadAllBytes(exe).SequenceEqual(PeFixture())&&File.ReadAllText(Path.Combine(native,"darner_native.dll"))=="fixture","No file of Darner's own is changed");
 
@@ -53,6 +53,11 @@ internal static partial class Program
             File.Delete(Path.Combine(native,own[0]));File.WriteAllText(Path.Combine(native,own[1]),"old");File.WriteAllText(Path.Combine(native,own[3]),"chosen by the user");File.Delete(Path.Combine(native,own[4]));
             Check(RepairAdaptedGames()==1&&RepairAdaptedGames()==0&&own.Take(3).All(x=>IsAmd64(Path.Combine(native,x))&&ReadGameManifest(native).files[x]==Hash(Path.Combine(native,x)))&&File.ReadAllText(Path.Combine(native,own[4]))=="fixture nvngx_dlssg.dll","Missing and old Darner libraries are restored");
             Check(File.ReadAllText(installed)==choices&&File.ReadAllText(Path.Combine(native,own[3]))=="chosen by the user","The correction keeps explicit choices and an NVIDIA file that is already there");
+
+            string rrPlugin=Path.Combine(native,"OptiScaler","plugins","OtterRR.asi");Directory.CreateDirectory(Path.GetDirectoryName(rrPlugin));File.WriteAllText(rrPlugin,"user plugin");File.Delete(Path.Combine(native,own[5]));
+            Check(RepairAdaptedGames()==1&&RepairAdaptedGames()==0&&File.ReadAllText(Path.Combine(native,own[5]))=="fixture nvngx_dlssd.dll"&&File.ReadAllText(rrPlugin)=="user plugin","A missing Ray Reconstruction model is restored and the user's plugin is kept");
+            InstallGame(exe,package,"dxgi","off",true).GetAwaiter().GetResult();ini=new IniDocument(installed);
+            Check(File.ReadAllText(rrPlugin)=="user plugin"&&RayReconstructionPlugin(exe)=="OtterRR.asi","Updating Darner keeps the user's Ray Reconstruction plugin");
 
             // Darner writes its own files anew when it is updated; the installed OptiScaler stays managed.
             File.WriteAllText(Path.Combine(native,"darner_native.dll"),"newer fixture");

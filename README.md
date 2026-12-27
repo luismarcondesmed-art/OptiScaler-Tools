@@ -132,7 +132,7 @@ Source: https://github.com/optiscaler/OptiPatcher
 
 ### DLSS Ray Reconstruction plugin
 
-The app does not download or configure a Ray Reconstruction plugin. If you install OtterRR yourself (`OptiScaler/plugins/OtterRR.asi` in the game folder), installing, updating and removing OptiScaler leave it untouched, and the game page lists it under **Ray Reconstruction plugin**.
+The app does not download or configure a Ray Reconstruction plugin. If you install OtterRR yourself (`OptiScaler/plugins/OtterRR.asi` in the game folder), installing, updating and removing OptiScaler leave it untouched, and the game page lists it under **Ray Reconstruction plugin**. For Darner on GPUs without an NVIDIA driver, the app also puts NVIDIA's `nvngx_dlssd.dll` in `native\dlss`, which Darner needs to offer Ray Reconstruction; the plugin is still yours to install.
 
 The helper does not start the game. On the Install page the default package is **Latest official nightly · prepared automatically**: the newest nightly is downloaded and prepared as part of the installation, so a separate Update step is not required. If GitHub cannot be reached and a prepared package already exists, that package is used and `W_PACKAGE_FALLBACK` is logged. Selecting a specific prepared package installs it as-is without checking online. **Edit OptiScaler.ini** on the Install page opens the game's actual INI directly.
 
@@ -169,7 +169,7 @@ Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiSca
 Select `native\darner.exe`. The `darner.exe` in the folder above only prepares and starts the game, so the app refuses it and names the right file. The app applies its own profile:
 
 - GPU spoofing is turned off. Darner chooses its shader workarounds and prepared pipelines by the GPU vendor it detects.
-- Without an NVIDIA driver, DLSS can be selected in Darner (F1) and goes to OptiScaler. The app installs `mods\DarnerDlssInput.dll`, which tells Darner where OptiScaler answers DLSS, and copies NVIDIA's `nvngx_dlss.dll` and `nvngx_dlssg.dll` from the package to `native\dlss` if they are not there.
+- Without an NVIDIA driver, DLSS can be selected in Darner (F1) and goes to OptiScaler. The app installs `mods\DarnerDlssInput.dll`, which tells Darner where OptiScaler answers DLSS, and copies NVIDIA's `nvngx_dlss.dll`, `nvngx_dlssg.dll` and `nvngx_dlssd.dll` from the package to `native\dlss` if they are not there.
 - With DLSS Enabler in the package, Darner's DLSS frame generation uses it through a small adapter (`FGInput=nvngxfg`, `FGNvngxReplacement=DarnerDlssEnabler`), with up to 4x tested outside the game.
 - `mods\DarnerReflex.dll` makes Darner's Reflex setting available. Darner then holds frames back by its own timing, which does not need NVIDIA. fakenvapi is on with LatencyFleX 1 as output; LatencyFleX 2 lost the graphics device in a test with as many submissions a frame as this game makes.
 

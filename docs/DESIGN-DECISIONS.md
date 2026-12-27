@@ -430,3 +430,10 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
 - **No app**: `OptiScaler\plugins\OtterRR.asi` aparece na página do jogo (*Ray Reconstruction plugin*) e é mantido ao instalar, atualizar e remover o OptiScaler.
 - **Evidência**: teste com arquivo sintético; `--self-test` e `--ui-test` aprovados.
 - **Limitações**: não testado com o OtterRR real nem em jogo.
+
+## 27/12/2026 — Darner preparado para Ray Reconstruction (2.6.1)
+
+- **Pedido**: o usuário instala o OtterRR à mão; o app deve funcionar com ele.
+- **Mudança**: `nvngx_dlssd.dll` do pacote também vai para `native\dlss`. O log do Darner v2026.12.27.01 apontava a falta desse arquivo. `LoadAsiPlugins` e `RRUpscaler` ficam em automático, que já aceita um plugin de RR.
+- **Evidência**: 271 `--self-test` e 277 `--ui-test` aprovados. No jogo (RX 9070 XT, Darner v2026.12.27.01, 3440x1440 Quality, Beer RR), o log do Darner confirma o RR gerando a imagem com o OtterRR instalado pelo usuário.
+- **Limitações**: depois de desligar e religar o RR várias vezes em jogo, o FPS caiu de cerca de 42 para 18 e não voltou até o fim da sessão; causa não identificada.

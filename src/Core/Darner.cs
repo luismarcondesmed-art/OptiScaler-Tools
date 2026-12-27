@@ -51,7 +51,8 @@ internal static partial class Program
         foreach(string name in DarnerMods)WriteResource(name,Path.Combine(target,"mods",name));
         if(SameValue(ini.Get("FrameGen","FGNvngxReplacement"),DarnerProvider))WriteResource("DarnerDlssEnabler.dll",Path.Combine(target,DarnerAdapterFile));
         // Darner offers DLSS only with NVIDIA's files in its own folder; the package brings them for Streamline.
-        foreach(string name in new[]{"nvngx_dlss.dll","nvngx_dlssg.dll"}) {
+        // Ray Reconstruction also needs a plugin that can run nvngx_dlssd.dll on this GPU, which the user installs.
+        foreach(string name in new[]{"nvngx_dlss.dll","nvngx_dlssg.dll","nvngx_dlssd.dll"}) {
             string source=Path.Combine(game,"OptiScaler","streamline",name),file=Path.Combine("dlss",name);
             if(!File.Exists(source)||File.Exists(Path.Combine(game,file)))continue;
             Directory.CreateDirectory(Path.Combine(target,"dlss"));File.Copy(source,Path.Combine(target,file));
