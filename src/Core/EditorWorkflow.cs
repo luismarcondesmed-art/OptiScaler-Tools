@@ -23,7 +23,7 @@ internal static partial class Program
             var actionsBar=ActionBar(saveIni,resetIni,changes);
             DockPanel.SetDock(actionsBar,Dock.Bottom);dock.Children.Add(actionsBar);
 
-            var source=new Grid{Margin=new Thickness(0,0,0,10)};
+            var source=new Grid{Margin=new Thickness(0,0,0,12)};
             source.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(212)});
             source.ColumnDefinitions.Add(new ColumnDefinition{MaxWidth=720});
             source.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -66,17 +66,17 @@ internal static partial class Program
             foreach(var option in new[]{new Choice("auto","Automatic"),new Choice("off","Disabled"),new Choice("streamline","Streamline only"),new Choice("full","Full spoofing"),new Choice("custom","Custom settings")})spoof.Items.Add(option);
             SetChoice(spoof,"auto");UseCompactCombo(spoof,"GPU spoofing");spoof.Margin=new Thickness(0,8,0,0);spoofBox.Children.Add(spoof);
             spoof.SelectionChanged+=(s,e)=>{if(!loadingIni){dirty.Add("spoofing");SyncRawFromQuick();}UpdateSpoofHint();UpdateDirty();};
-            Watch(spoof);quickSettings.Children.Add(flat(Card(spoofBox,new Thickness(14,12,14,14))));
+            Watch(spoof);quickSettings.Children.Add(flat(Card(spoofBox,new Thickness(16,12,16,16))));
             quickSettings.Children.Add(flat(BuildRayRegenerationCard()));
 
             var models=flat(FieldsCard("Models","\uE950",ProfileFields.Skip(7).ToArray(),2));
             var profileBox=Column();profileBox.Children.Add(SectionHeading("Profiles","\uE8A5"));
-            var profileHint=MutedText("Load a set of values into the editor, or keep the current ones as your default for new installations.");profileHint.Margin=new Thickness(0,4,0,10);profileBox.Children.Add(profileHint);
+            var profileHint=MutedText("Load a set of values into the editor, or keep the current ones as your default for new installations.");profileHint.Margin=new Thickness(0,4,0,12);profileBox.Children.Add(profileHint);
             var profiles=new WrapPanel();
             foreach(var button in new[]{MakeButton("Recommended profile",StageDefaults),MakeButton("Saved profile",StageSavedProfile),MakeButton("Save profile",SaveProfile)})
             {button.Margin=new Thickness(0,0,8,8);profiles.Children.Add(button);}
             profileBox.Children.Add(profiles);
-            var profileCard=flat(Card(profileBox,new Thickness(14,12,14,6)));
+            var profileCard=flat(Card(profileBox,new Thickness(16,12,16,8)));
             var advanced=Columns(380,2);
 
             var content=new Grid();content.ColumnDefinitions.Add(new ColumnDefinition());content.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(0)});

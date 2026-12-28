@@ -15,8 +15,8 @@ internal static partial class Program {
         void OpenGameIdentity(InstalledGame game){
             if(busy)return;OpenGameAction(game,"more");foreach(var control in gameActions)actions.Remove(control);gameActions.Clear();if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;gameWorkflow.Children.Clear();gameAction="identity";gameWorkflow.Width=FormWidth;gameWorkflow.HorizontalAlignment=HorizontalAlignment.Left;UpdateContentBackdrop();
             var back=WorkflowButton("Back to games",ShowGameLibrary,"Quiet");back.HorizontalAlignment=HorizontalAlignment.Left;gameWorkflow.Children.Add(back);
-            gameWorkflow.Children.Add(Text("Game name and identification",25));gameWorkflow.Children.Add(Text("Steam installation data and SteamGridDB identify the title. An explicit name always takes priority.",13,"#B4B4B4"));
-            var name=new TextBox{Text=game.Name,Margin=new Thickness(0,18,0,12)};System.Windows.Automation.AutomationProperties.SetName(name,"Game title");gameWorkflow.Children.Add(name);
+            gameWorkflow.Children.Add(Text("Game name and identification",24));gameWorkflow.Children.Add(Text("Steam installation data and SteamGridDB identify the title. An explicit name always takes priority.",13,"#B4B4B4"));
+            var name=new TextBox{Text=game.Name,Margin=new Thickness(0,16,0,12)};System.Windows.Automation.AutomationProperties.SetName(name,"Game title");gameWorkflow.Children.Add(name);
             var note=Text("Current source: "+(game.NameSource??"Local name estimate"),12,"#B4B4B4");gameWorkflow.Children.Add(note);
             var tools=new WrapPanel{Margin=new Thickness(0,16,0,0)};gameWorkflow.Children.Add(tools);
             tools.Children.Add(WorkflowButton("Save name",()=>{SaveGameTitle(game.Executable,name.Text,"Custom name",true);RefreshGames();ShowGameLibrary();},"Primary"));

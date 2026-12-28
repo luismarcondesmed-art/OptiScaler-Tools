@@ -83,7 +83,7 @@ internal static partial class Program
         new ProfileField("dx11_upscaler","Upscalers","Dx11Upscaler","DirectX 11","auto|Automatic","fsr22|FSR 2.2","fsr31|FSR 3.1","xess|XeSS (Arc)","xess_12|XeSS via DX12","fsr21_12|FSR 2.1 via DX12","fsr22_12|FSR 2.2 via DX12","ffx_12|FFX / FSR 4 via DX12","dlss|DLSS"),
         new ProfileField("dx12_upscaler","Upscalers","Dx12Upscaler","DirectX 12","auto|Automatic","xess|XeSS","fsr21|FSR 2.1","fsr22|FSR 2.2","ffx|FFX / FSR 3-4","dlss|DLSS"),
         new ProfileField("vulkan_upscaler","Upscalers","VulkanUpscaler","Vulkan","auto|Automatic","fsr21|FSR 2.1","fsr22|FSR 2.2","ffx|FFX / FSR 3","xess|XeSS","fsr21_12|FSR 2.1 via DX12","ffx_12|FFX / FSR 4 via DX12","dlss|DLSS"),
-        new ProfileField("fg_enabled","FrameGen","Enabled","Enabled","auto|Automatic","true|Enabled","false|Disabled"),
+        new ProfileField("fg_enabled","FrameGen","Enabled","Status","auto|Automatic","true|Enabled","false|Disabled"),
         new ProfileField("fg_input","FrameGen","FGInput","Source / input","auto|Automatic","nofg|Disabled","nvngxfg|NvngxFG","dlssg|DLSSG / Streamline","fsrfg|FSR FG","upscaler|Upscaler (OptiFG)","fsrfg30|FSR FG 3.0","xefg|XeFG"),
         new ProfileField("fg_output","FrameGen","FGOutput","Output engine","auto|Automatic","nofg|Disabled","fsrfg|FSR FG","xefg|XeFG","dlssg|DLSSG"),
         new ProfileField("fg_replacement","FrameGen","FGNvngxReplacement","FG replacement","auto|Automatic","None|No replacement","Nukems|Nukems","Arturs|DLSS Enabler","FFX|FFX","Combo|Combo"),

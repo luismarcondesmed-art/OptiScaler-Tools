@@ -92,7 +92,7 @@ internal static partial class Program
             }
             gameHeading=withArt?heading:null;gameWorkflow.Children.Add(heading);
 
-            var strip=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,14)};
+            var strip=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,16)};
             AutomationProperties.SetName(strip,"Game sections");
             RadioButton current=null;
             foreach(var entry in GameTabs)
@@ -138,7 +138,7 @@ internal static partial class Program
         {
             body=Column();
             var heading=SectionHeading(title,glyph);heading.Margin=new Thickness(0,0,0,4);body.Children.Add(heading);
-            if(description!=null){var text=MutedText(description);text.Margin=new Thickness(0,0,0,10);body.Children.Add(text);}
+            if(description!=null){var text=MutedText(description);text.Margin=new Thickness(0,0,0,12);body.Children.Add(text);}
             var card=Card(body,new Thickness(16));card.Margin=new Thickness(0,0,0,12);
             return card;
         }
@@ -163,9 +163,9 @@ internal static partial class Program
             body.Children.Add(PackageField(managedPackage));
             FillUpdatePackages(game);
             gameActions.Add(managedPackage);Watch(managedPackage);
-            body.Children.Add(MutedText("Close the game before continuing.",12.5));
+            body.Children.Add(MutedText("Close the game before continuing.",13));
             var run=WorkflowButton("Update this game",async()=>await RunGameOperation(game,"update",false),issue==null?"Primary":null);
-            run.HorizontalAlignment=HorizontalAlignment.Left;run.Margin=new Thickness(0,10,0,0);
+            run.HorizontalAlignment=HorizontalAlignment.Left;run.Margin=new Thickness(0,12,0,0);
             run.ToolTip="Install the selected package and keep this game's INI, loader and OptiPatcher preference.";
             body.Children.Add(run);
             section.Margin=new Thickness(0);columns.Children.Add(section);
@@ -175,7 +175,7 @@ internal static partial class Program
         FrameworkElement GameIssueBanner(InstalledGame game,string issue)
         {
             string title,detail;
-            var tools=new WrapPanel{Margin=new Thickness(0,10,0,0)};
+            var tools=new WrapPanel{Margin=new Thickness(0,12,0,0)};
             Func<string,Func<Task>,string,Button> action=(label,run,style)=>{var button=WorkflowButton(label,async()=>await run(),style);return button;};
             switch(issue)
             {
@@ -203,7 +203,7 @@ internal static partial class Program
                 case "uninstall-modified":
                     title="Some files were modified and kept";
                     detail="Removal skipped managed files that changed after installation. Force removal backs them up first.";
-                    tools.Children.Add(action("Force remove",()=>RunGameOperation(game,"uninstall",true),"Primary"));
+                    tools.Children.Add(action("Force remove",()=>RunGameOperation(game,"uninstall",true),"Destructive"));
                     break;
                 default:
                     title="The last operation failed"+(string.IsNullOrWhiteSpace(game.ErrorCode)?"":" ("+game.ErrorCode+")");
@@ -248,7 +248,7 @@ internal static partial class Program
             var remove=GameSection("Remove OptiScaler","","Restores pre-install originals when available. Modified DLLs and unrelated mods are kept, and the INI is backed up.",out body);
             var force=new CheckBox{Content="Force remove modified managed files (backed up first)",Margin=new Thickness(0,0,0,8),ToolTip="Bypass W_UNINSTALL_MODIFIED by backing up and removing modified managed files."};
             AutomationProperties.SetName(force,"Force remove modified files bypass");body.Children.Add(force);gameActions.Add(force);Watch(force);
-            body.Children.Add(WorkflowButton("Remove OptiScaler",async()=>await RunGameOperation(game,"uninstall",force.IsChecked==true)));
+            body.Children.Add(WorkflowButton("Remove OptiScaler",async()=>await RunGameOperation(game,"uninstall",force.IsChecked==true),"Destructive"));
             foreach(var card in new[]{load,patcher,reinstall,remove})
                 foreach(var button in ((StackPanel)card.Child).Children.OfType<Button>()){button.HorizontalAlignment=HorizontalAlignment.Left;button.Margin=new Thickness(0);}
             gameWorkflow.Children.Add(Columns(420,4,load,patcher,reinstall,remove));

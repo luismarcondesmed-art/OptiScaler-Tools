@@ -65,10 +65,10 @@ internal static partial class Program
         {
             var manifest=ReadGameManifest(game.Folder);
             var column=Column();
-            var heading=SectionHeading("Current setup","");heading.Margin=new Thickness(0,0,0,10);column.Children.Add(heading);
+            var heading=SectionHeading("Current setup","");heading.Margin=new Thickness(0,0,0,12);column.Children.Add(heading);
             column.Children.Add(Facts(170,GameFacts(game,manifest)));
-            var path=MutedText(game.Executable,12.5);path.Margin=new Thickness(0,14,0,0);path.TextTrimming=TextTrimming.CharacterEllipsis;path.TextWrapping=TextWrapping.NoWrap;path.ToolTip=game.Executable;column.Children.Add(path);
-            var links=new WrapPanel{Margin=new Thickness(-8,10,0,-4)};
+            var path=MutedText(game.Executable,13);path.Margin=new Thickness(0,16,0,0);path.TextTrimming=TextTrimming.CharacterEllipsis;path.TextWrapping=TextWrapping.NoWrap;path.ToolTip=game.Executable;column.Children.Add(path);
+            var links=new WrapPanel{Margin=new Thickness(-8,12,0,-4)};
             links.Children.Add(WorkflowButton("Change load method",()=>OpenGameAction(game,"proxy"),"Quiet"));
             links.Children.Add(WorkflowButton("Check OptiPatcher",()=>OpenGameAction(game,"patcher"),"Quiet"));
             links.Children.Add(WorkflowButton("Open folder",()=>Shell(game.Folder),"Quiet"));
@@ -76,6 +76,8 @@ internal static partial class Program
             column.Children.Add(links);
             return Card(column,new Thickness(16));
         }
+
+        static string Capitalized(string text){return char.ToUpperInvariant(text[0])+text.Substring(1);}
 
         static List<KeyValuePair<string,string>> GameFacts(InstalledGame game,GameManifest manifest)
         {
@@ -87,7 +89,7 @@ internal static partial class Program
                 new KeyValuePair<string,string>("OptiScaler",manifest==null?game.OptiScaler??"Unknown":manifest.optiscaler??"Unknown"),
                 new KeyValuePair<string,string>("Streamline",manifest==null||string.IsNullOrWhiteSpace(manifest.streamline)?"Not recorded":manifest.streamline),
                 new KeyValuePair<string,string>("Load method",ProxyLabel(manifest==null?game.Proxy:manifest.proxy)),
-                new KeyValuePair<string,string>("OptiPatcher",manifest==null||string.IsNullOrWhiteSpace(manifest.patcher)?"Not recorded":manifest.patcher),
+                new KeyValuePair<string,string>("OptiPatcher",manifest==null||string.IsNullOrWhiteSpace(manifest.patcher)?"Not recorded":Capitalized(manifest.patcher)),
                 new KeyValuePair<string,string>("Ray Reconstruction plugin",RayReconstructionPlugin(game.Executable)??"None"),
                 new KeyValuePair<string,string>("Updated",when)};
         }
@@ -143,7 +145,7 @@ internal static partial class Program
             {
                 var section=Column();
                 section.Children.Add(SectionHeading(group[0],group[0]=="Frame generation"?"\uE7F4":group[0]=="Upscalers"?"\uE740":"\uE950"));
-                var fields=new HarborColumns{MinColumn=170,MaxColumns=2,Margin=new Thickness(0,10,0,0)};section.Children.Add(fields);
+                var fields=new HarborColumns{MinColumn=170,MaxColumns=2,Margin=new Thickness(0,12,0,0)};section.Children.Add(fields);
                 foreach(string key in group.Skip(1))
                 {
                     var combo=new ComboBox{Margin=new Thickness(0,4,0,0)};

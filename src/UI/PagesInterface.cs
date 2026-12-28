@@ -37,7 +37,7 @@ internal static partial class Program
         {
             var row=new DockPanel();
             foreach(var item in items){DockPanel.SetDock(item,Dock.Left);row.Children.Add(item);}
-            var bar=Card(row,new Thickness(10));bar.Margin=new Thickness(0,12,0,0);
+            var bar=Card(row,new Thickness(12));bar.Margin=new Thickness(0,12,0,0);
             return bar;
         }
 
@@ -51,7 +51,7 @@ internal static partial class Program
             message.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");panel.Children.Add(message);
             if(tools.Length>0)
             {
-                var row=Row();row.HorizontalAlignment=HorizontalAlignment.Center;row.Margin=new Thickness(0,14,0,0);
+                var row=Row();row.HorizontalAlignment=HorizontalAlignment.Center;row.Margin=new Thickness(0,16,0,0);
                 foreach(var tool in tools)row.Children.Add(tool);panel.Children.Add(row);
             }
             return panel;
@@ -60,10 +60,10 @@ internal static partial class Program
         // Label above value, in columns.
         FrameworkElement Facts(double minColumn,IEnumerable<KeyValuePair<string,string>> facts)
         {
-            var grid=new HarborColumns{MinColumn=minColumn,MaxColumns=4,Gap=14};
+            var grid=new HarborColumns{MinColumn=minColumn,MaxColumns=4,Gap=16};
             foreach(var fact in facts)
             {
-                var cell=Column();cell.Children.Add(MutedText(fact.Key,12.5));
+                var cell=Column();cell.Children.Add(MutedText(fact.Key,13));
                 var value=StrongText(fact.Value);value.ToolTip=fact.Value;value.TextWrapping=TextWrapping.NoWrap;value.TextTrimming=TextTrimming.CharacterEllipsis;
                 Typography.SetNumeralAlignment(value,FontNumeralAlignment.Tabular);
                 AutomationProperties.SetName(value,fact.Key+": "+fact.Value);cell.Children.Add(value);grid.Children.Add(cell);
@@ -82,7 +82,7 @@ internal static partial class Program
             var line=new DockPanel();
             var dot=new System.Windows.Shapes.Ellipse{Width=8,Height=8,Margin=new Thickness(1,2,8,0),VerticalAlignment=VerticalAlignment.Center};
             dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,StatusToken(game));line.Children.Add(dot);
-            var words=new TextBlock{Text=game.Status+suffix,FontSize=13.5,TextWrapping=TextWrapping.Wrap};
+            var words=new TextBlock{Text=game.Status+suffix,FontSize=14,TextWrapping=TextWrapping.Wrap};
             words.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");AutomationProperties.SetName(words,"Game status: "+game.Status);
             if(overArt)ShadowOverArt(words);line.Children.Add(words);
             return line;
@@ -95,7 +95,7 @@ internal static partial class Program
             foreach(var option in model.Items.OfType<Choice>())
             {
                 var text=Column();text.Children.Add(StrongText(option.Label));
-                string description;if(descriptions.TryGetValue(option.Value,out description)){var note=MutedText(description,12.5);note.Margin=new Thickness(0,2,0,0);text.Children.Add(note);}
+                string description;if(descriptions.TryGetValue(option.Value,out description)){var note=MutedText(description,13);note.Margin=new Thickness(0,2,0,0);text.Children.Add(note);}
                 var card=new RadioButton{Content=text,Style=(Style)FindResource("OptionCard"),GroupName=name,Tag=option.Value,IsChecked=Selected(model)==option.Value};
                 AutomationProperties.SetName(card,option.Label);AutomationProperties.SetHelpText(card,description??"");
                 string value=option.Value;card.Checked+=(s,e)=>{if(Selected(model)!=value)SetChoice(model,value);};
@@ -185,12 +185,12 @@ internal static partial class Program
             proxyOptions.Margin=new Thickness(0,12,0,0);loader.Children.Add(proxyOptions);proxies.SelectionChanged+=(s,e)=>RefreshInstallAction();
 
             var review=Column();review.Children.Add(SectionHeading("Before you install","\uE73E"));
-            installChecks.Margin=new Thickness(0,10,0,0);review.Children.Add(installChecks);
+            installChecks.Margin=new Thickness(0,12,0,0);review.Children.Add(installChecks);
             var note=MutedText("Files that are replaced are backed up first. Installation stops without changes if the game is running.");note.Margin=new Thickness(0,8,0,0);review.Children.Add(note);
 
             installOptions=Columns(400,2,Card(package,new Thickness(16)),Card(loader,new Thickness(16)));
             installOptionsToggle=MakeButton("Advanced options",()=>ShowInstallOptions(installOptions.Visibility!=Visibility.Visible),"Quiet");
-            installOptionsToggle.HorizontalAlignment=HorizontalAlignment.Left;installOptionsToggle.Margin=new Thickness(0,8,0,8);installOptionsToggle.Padding=new Thickness(10,7,14,7);
+            installOptionsToggle.HorizontalAlignment=HorizontalAlignment.Left;installOptionsToggle.Margin=new Thickness(0,8,0,8);installOptionsToggle.Padding=new Thickness(12,8,16,8);
             var columns=Column();columns.Children.Add(Columns(400,2,Card(game,new Thickness(16)),Card(review,new Thickness(16))));columns.Children.Add(installOptionsToggle);columns.Children.Add(installOptions);
             install=MakeButton("Install",async()=>await Execute("game"),"Primary");install.Margin=new Thickness(0,0,8,0);
             var bar=ActionBar(install,
@@ -204,7 +204,7 @@ internal static partial class Program
         void ShowInstallOptions(bool open)
         {
             installOptions.Visibility=open?Visibility.Visible:Visibility.Collapsed;
-            var label=Row();var chevron=new TextBlock{Text=open?"\uE70E":"\uE70D",FontFamily=SidebarIconFont,FontSize=12,Margin=new Thickness(0,1,10,0),VerticalAlignment=VerticalAlignment.Center};
+            var label=Row();var chevron=new TextBlock{Text=open?"\uE70E":"\uE70D",FontFamily=SidebarIconFont,FontSize=12,Margin=new Thickness(0,1,8,0),VerticalAlignment=VerticalAlignment.Center};
             label.Children.Add(chevron);label.Children.Add(new TextBlock{Text="Advanced options",FontSize=14,VerticalAlignment=VerticalAlignment.Center});installOptionsToggle.Content=label;
             installOptionsToggle.ToolTip="Package version, OptiPatcher and load method";
             AutomationProperties.SetName(installOptionsToggle,"Advanced options");AutomationProperties.SetItemStatus(installOptionsToggle,open?"Expanded":"Collapsed");
@@ -221,7 +221,7 @@ internal static partial class Program
                 var row=new DockPanel{Margin=new Thickness(0,0,0,6)};
                 var glyph=new TextBlock{Text=done?"\uE73E":"\uEA3A",FontFamily=SidebarIconFont,FontSize=14,Width=24,Margin=new Thickness(0,2,0,0)};
                 glyph.SetResourceReference(TextBlock.ForegroundProperty,done?"Success":"TextMuted");row.Children.Add(glyph);
-                var label=new TextBlock{Text=text,FontSize=13.5};label.SetResourceReference(TextBlock.ForegroundProperty,done?"TextPrimary":"TextMuted");
+                var label=new TextBlock{Text=text,FontSize=14};label.SetResourceReference(TextBlock.ForegroundProperty,done?"TextPrimary":"TextMuted");
                 AutomationProperties.SetName(label,(done?"Ready: ":"Pending: ")+text);row.Children.Add(label);installChecks.Children.Add(row);
             };
             line(hasGame,hasGame?System.IO.Path.GetFileName(gamePath.Text)+" selected":"Choose the game executable");
@@ -247,17 +247,13 @@ internal static partial class Program
             var commands=new DockPanel{Margin=new Thickness(0,8,0,6)};DockPanel.SetDock(commands,Dock.Top);pane.Children.Add(commands);
             var icons=Row();DockPanel.SetDock(icons,Dock.Right);commands.Children.Add(icons);
             // Occasional commands live in one labelled menu instead of a row of icons.
-            var menu=new ContextMenu{Style=(Style)FindResource(typeof(ContextMenu))};
-            Func<string,string,Action,MenuItem> entry=(label,glyph,run)=>{
-                var item=new MenuItem{Header=label,Tag=glyph,Style=(Style)FindResource(typeof(MenuItem))};AutomationProperties.SetName(item,label);
-                item.Click+=(s,e)=>{try{run();}catch(Exception ex){ShowError(ex);}};menu.Items.Add(item);Watch(item);return item;};
+            var more=MoreMenu("More library actions");Func<string,string,Action,MenuItem> entry=(label,glyph,run)=>MenuEntry(more,label,glyph,run);
             entry("Scan for games again","\uE72C",()=>{using(var gate=AcquireLock(2000))DiscoverGames();RefreshGames();});
             entry("Import installed game\u2026","\uE8B5",ImportInstalled).ToolTip="Register a game where OptiScaler Tools already installed OptiScaler.";
             removeMissing=entry("Remove missing games","\uE74D",()=>{int n=RemoveMissingGames();RefreshGames();status.Text=n==0?"No missing games found.":"Removed "+n+" missing game entr"+(n==1?"y.":"ies.");});
             removeMissing.ToolTip="Remove registered games whose executable is no longer on disk.";
-            Button more=null;more=LabelledCommand("More","More library actions","\uE712",()=>{menu.PlacementTarget=more;menu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;menu.IsOpen=true;});
-            more.Margin=new Thickness(0);more.ContextMenu=menu;icons.Children.Add(more);
-            updateAll=MakeButton("Update all",async()=>await Execute("all"));updateAll.FontSize=13.5;updateAll.Padding=new Thickness(12,7,14,7);updateAll.HorizontalAlignment=HorizontalAlignment.Left;updateAll.Margin=new Thickness(0);commands.Children.Add(updateAll);
+            icons.Children.Add(more);
+            updateAll=MakeButton("Update all",async()=>await Execute("all"));updateAll.FontSize=14;updateAll.Padding=new Thickness(12,8,16,8);updateAll.HorizontalAlignment=HorizontalAlignment.Left;updateAll.Margin=new Thickness(0);commands.Children.Add(updateAll);
             gameCount.Margin=new Thickness(2,0,0,8);gameCount.FontSize=13;gameCount.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");DockPanel.SetDock(gameCount,Dock.Top);pane.Children.Add(gameCount);
 
             gameList.HorizontalContentAlignment=HorizontalAlignment.Stretch;gameList.SelectionMode=SelectionMode.Single;ScrollViewer.SetHorizontalScrollBarVisibility(gameList,ScrollBarVisibility.Disabled);Watch(gameList);
@@ -266,9 +262,24 @@ internal static partial class Program
             gameList.AddHandler(Button.ClickEvent,new RoutedEventHandler(GameCardAction));
             gameList.SelectionChanged+=(s,e)=>RefreshGameSelection();gameList.MouseDoubleClick+=(s,e)=>{if(!busy&&gameList.SelectedItem!=null)OpenGameAction(SelectedGame(),"update");};pane.Children.Add(gameList);
 
-            Grid.SetColumn(gameHero,2);home.Children.Add(gameHero);
+            // The hero clips its content, so it reaches into the page margin itself to keep room for the scroll bar.
+            gameHero.Margin=new Thickness(0,0,-12,0);Grid.SetColumn(gameHero,2);home.Children.Add(gameHero);
             gameViews.Children.Add(home);gameWorkflow.Margin=new Thickness(0,0,0,8);var workflowScroll=Scroll(gameWorkflow);workflowScroll.Visibility=Visibility.Collapsed;gameViews.Children.Add(workflowScroll);AddBody(page,gameViews);
             foreach(var choice in new[]{new Choice("dxgi","dxgi.dll"),new Choice("asi",".asi + version.dll"),new Choice("winmm","winmm.dll")})managedProxy.Items.Add(choice);
+        }
+
+        // A labelled "More" button that opens a menu below itself.
+        Button MoreMenu(string name)
+        {
+            var menu=new ContextMenu{Style=(Style)FindResource(typeof(ContextMenu))};Button more=null;
+            more=LabelledCommand("More",name,"\uE712",()=>{menu.PlacementTarget=more;menu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;menu.IsOpen=true;});
+            more.Margin=new Thickness(0);more.ContextMenu=menu;return more;
+        }
+
+        MenuItem MenuEntry(Button more,string label,string glyph,Action run)
+        {
+            var item=new MenuItem{Header=label,Tag=glyph,Style=(Style)FindResource(typeof(MenuItem))};AutomationProperties.SetName(item,label);
+            item.Click+=(s,e)=>{try{run();}catch(Exception ex){ShowError(ex);}};more.ContextMenu.Items.Add(item);Watch(item);return item;
         }
 
         void BuildLogsPage(){
@@ -286,35 +297,35 @@ internal static partial class Program
             AutomationProperties.SetName(search,"Search logs");filters.Children.Add(search);
             UseCompactCombo(logFiles,"Log session");logFiles.Tag="No saved sessions";logFiles.Margin=new Thickness(0,0,4,0);
             Grid.SetColumn(logFiles,1);filters.Children.Add(logFiles);
-            loadLogSession=IconCommand("Load log session","\uE8A5",LoadLog);
+            loadLogSession=LabelledCommand("Load","Load log session","\uE8A5",LoadLog);loadLogSession.Margin=new Thickness(0,0,8,0);
             logFiles.SelectionChanged+=(s,e)=>loadLogSession.IsEnabled=!busy&&logFiles.SelectedItem!=null;
             Grid.SetColumn(loadLogSession,2);filters.Children.Add(loadLogSession);
             UseCompactCombo(levels,"Log severity");
             levels.Items.Add("All events");levels.Items.Add("Warnings + errors");levels.Items.Add("Errors only");
             levels.SelectedIndex=0;levels.Margin=new Thickness(0,0,8,0);Grid.SetColumn(levels,3);filters.Children.Add(levels);
-            var links=Row();
-            links.Children.Add(IconCommand("Open logs folder","\uE8B7",()=>{Directory.CreateDirectory(LogsRoot);Shell(LogsRoot);}));
-            links.Children.Add(IconCommand("Open last result","\uF0E3",()=>{string p=System.IO.Path.Combine(LogsRoot,"latest-run.json");if(File.Exists(p))Shell(p);else status.Text="No completed session summary is available yet.";}));
+            var links=logsMore=MoreMenu("More activity actions");
+            MenuEntry(links,"Open logs folder","\uE8B7",()=>{Directory.CreateDirectory(LogsRoot);Shell(LogsRoot);});
+            MenuEntry(links,"Open last result","\uF0E3",()=>{string p=System.IO.Path.Combine(LogsRoot,"latest-run.json");if(File.Exists(p))Shell(p);else status.Text="No completed session summary is available yet.";});
             // Summary of the local usage journal (output/.logs/usage) for planning optimisations.
-            var usageReport=IconCommand("Open usage report","\uE9D2",()=>{try{string report=WriteUsageReport(30);SetStatus("Usage report saved: "+System.IO.Path.GetFileName(report),"success");if(!TestMode)Shell(report);}catch(Exception ex){SetStatus(DescribeException(ex),"error");}});
+            var usageReport=MenuEntry(links,"Open usage report","\uE9D2",()=>{try{string report=WriteUsageReport(30);SetStatus("Usage report saved: "+System.IO.Path.GetFileName(report),"success");if(!TestMode)Shell(report);}catch(Exception ex){SetStatus(DescribeException(ex),"error");}});
             usageReport.ToolTip=UsageEnabled||TestMode?"Open usage report (last 30 days)":"Usage diagnostics are off (app.usage_log = false in OptiScaler-Tools.toml)";
-            links.Children.Add(usageReport);
-            foreach(Button link in links.Children)link.Margin=new Thickness(0);
             Grid.SetColumn(links,4);filters.Children.Add(links);body.Children.Add(filters);
             levels.SelectionChanged+=(s,e)=>RenderLogs();search.TextChanged+=(s,e)=>RenderLogs();
             logs.IsReadOnly=true;logs.CanUserAddRows=false;logs.CanUserDeleteRows=false;logs.AutoGenerateColumns=false;logs.SelectionMode=DataGridSelectionMode.Single;logs.ItemsSource=visibleRows;
             AutomationProperties.SetName(logs,"Activity log events");
             logs.Columns.Add(new DataGridTextColumn{Header="Time",Binding=new Binding("Time"),Width=96});
             logs.Columns.Add(new DataGridTemplateColumn{Header="Level",SortMemberPath="Level",Width=92,CellTemplate=LogLevelTemplate()});
-            logs.Columns.Add(new DataGridTextColumn{Header="Code",Binding=new Binding("Code"),Width=190});
-            logs.Columns.Add(new DataGridTextColumn{Header="Event",Binding=new Binding("Message"),Width=new DataGridLength(1,DataGridLengthUnitType.Star)});
+            // Text that does not fit ends in an ellipsis and is shown whole on hover.
+            Func<string,Style> trimmed=field=>{var text=new Style(typeof(TextBlock));text.Setters.Add(new Setter(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis));text.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,new Binding(field)));return text;};
+            logs.Columns.Add(new DataGridTextColumn{Header="Code",Binding=new Binding("Code"),Width=232,ElementStyle=trimmed("Code")});
+            logs.Columns.Add(new DataGridTextColumn{Header="Event",Binding=new Binding("Message"),Width=new DataGridLength(1,DataGridLengthUnitType.Star),ElementStyle=trimmed("Message")});
             var logArea=new Grid();logArea.Children.Add(logs);
             emptyLog.Text="No events yet. Run an operation or load a session.";
             loadLastLog=MakeButton("Load latest session",()=>{if(logFiles.Items.Count>0){logFiles.SelectedIndex=0;LoadLog();}});loadLastLog.Margin=new Thickness(0);
             emptyLogs=EmptyState("\uE81C",emptyLog,loadLastLog);logArea.Children.Add(emptyLogs);
             var card=Card(logArea,new Thickness(6));card.Margin=new Thickness(0);Grid.SetRow(card,1);body.Children.Add(card);AddBody(page,body);
         }
-        StackPanel emptyLogs;Button loadLastLog;
+        StackPanel emptyLogs;Button loadLastLog,logsMore;
 
         // Severity as shape + word + semantic colour.
         static DataTemplate LogLevelTemplate()

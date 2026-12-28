@@ -28,10 +28,10 @@ internal static partial class Program {
         void OpenArtworkSettings(InstalledGame game){
             if(busy)return;OpenGameAction(game,"more");foreach(var control in gameActions)actions.Remove(control);gameActions.Clear();if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;gameWorkflow.Children.Clear();gameAction="artwork";gameWorkflow.Width=FormWidth;gameWorkflow.HorizontalAlignment=HorizontalAlignment.Left;UpdateContentBackdrop();
             var back=WorkflowButton("Back to games",ShowGameLibrary,"Quiet");back.HorizontalAlignment=HorizontalAlignment.Left;gameWorkflow.Children.Add(back);
-            var title=Text("SteamGridDB artwork",25);title.Margin=new Thickness(0,14,0,12);gameWorkflow.Children.Add(title);gameWorkflow.Children.Add(Text(game.Name,18));
-            var help=Text("The background is downloaded once and reused offline. Steam installations are matched by App ID; for other games, search and select the correct title.",13,"#B4B4B4");help.Margin=new Thickness(0,14,0,20);gameWorkflow.Children.Add(help);
+            var title=Text("SteamGridDB artwork",24);title.Margin=new Thickness(0,16,0,12);gameWorkflow.Children.Add(title);gameWorkflow.Children.Add(Text(game.Name,18));
+            var help=Text("The background is downloaded once and reused offline. Steam installations are matched by App ID; for other games, search and select the correct title.",13,"#B4B4B4");help.Margin=new Thickness(0,16,0,20);gameWorkflow.Children.Add(help);
             gameWorkflow.Children.Add(Text("API key (stored with Windows user protection)",12));
-            var key=new PasswordBox{Width=360,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,8,0,12),Padding=new Thickness(10),Background=Token("BgSurface"),Foreground=Token("TextPrimary")};System.Windows.Automation.AutomationProperties.SetName(key,"SteamGridDB API key");gameWorkflow.Children.Add(key);
+            var key=new PasswordBox{Width=360,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,8,0,12),Padding=new Thickness(12),Background=Token("BgSurface"),Foreground=Token("TextPrimary")};System.Windows.Automation.AutomationProperties.SetName(key,"SteamGridDB API key");gameWorkflow.Children.Add(key);
             var reveal=new CheckBox{Content="Show current API key",Margin=new Thickness(0,4,0,8),Foreground=Token("TextPrimary")};
             var visibleKey=new TextBox{IsReadOnly=true,Visibility=Visibility.Collapsed,Margin=new Thickness(0,0,0,12),Background=Token("BgSurface"),Foreground=Token("TextPrimary")};System.Windows.Automation.AutomationProperties.SetName(visibleKey,"Visible SteamGridDB API key");
             reveal.Checked+=(s,e)=>{visibleKey.Text=ArtworkToken()??"No API key configured";visibleKey.Visibility=Visibility.Visible;};
@@ -39,7 +39,7 @@ internal static partial class Program {
             gameWorkflow.Children.Add(reveal);gameWorkflow.Children.Add(visibleKey);
             var hint=Text(string.IsNullOrWhiteSpace(ArtworkToken())?"No API key configured":"API key configured. Leave blank to keep it.",11,"#919191");gameWorkflow.Children.Add(hint);
             var keyTools=Row();keyTools.Margin=new Thickness(0,12,0,20);keyTools.Children.Add(WorkflowButton("Save key",()=>{SaveArtworkToken(key.Password);key.Clear();hint.Text="API key saved.";if(reveal.IsChecked==true)visibleKey.Text=ArtworkToken();artworkAttempts.Clear();},"Quiet"));keyTools.Children.Add(WorkflowButton("Get API key",()=>Shell("https://www.steamgriddb.com/profile/preferences"),"Quiet"));gameWorkflow.Children.Add(keyTools);
-            gameWorkflow.Children.Add(Text("Search game",12));var query=new TextBox{Text=game.Name,Margin=new Thickness(0,8,0,10)};System.Windows.Automation.AutomationProperties.SetName(query,"Search game");gameWorkflow.Children.Add(query);
+            gameWorkflow.Children.Add(Text("Search game",12));var query=new TextBox{Text=game.Name,Margin=new Thickness(0,8,0,12)};System.Windows.Automation.AutomationProperties.SetName(query,"Search game");gameWorkflow.Children.Add(query);
             var matches=new ComboBox{Margin=new Thickness(0,0,0,12),MinWidth=250};UseCompactCombo(matches,"SteamGridDB game matches");gameWorkflow.Children.Add(matches);
             var result=Text("",12,"#B4B4B4");gameWorkflow.Children.Add(result);
             var tools=new WrapPanel();tools.Margin=new Thickness(0,16,0,0);gameWorkflow.Children.Add(tools);

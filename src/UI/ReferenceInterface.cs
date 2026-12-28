@@ -93,23 +93,25 @@ internal static partial class Program {
             gameHero.ClipToBounds=true;gameHero.Background=Token("Transparent");
             bool withArt=GameArtworkFile(game)!=null;
             var panel=Column();heroSummary=withArt?panel:null;
-            var stack=Column();var scroll=Scroll(stack);gameHero.Children.Add(scroll);
+            var stack=Column();var scroll=Scroll(stack);scroll.Margin=new Thickness(0);gameHero.Children.Add(scroll);
             if(withArt){
                 // The art lives in the window backdrop; the summary floats on its faded lower-left without a panel of its own.
                 panel.Margin=new Thickness(24,22,24,20);panel.MaxWidth=620;panel.HorizontalAlignment=HorizontalAlignment.Left;stack.Children.Add(panel);
             }else{
                 var surface=Card(panel,new Thickness(24,20,24,20));surface.Margin=new Thickness(12,0,0,12);stack.Children.Add(surface);
             }
-            var title=Text(filtered?"No matching games":game==null?"No games installed":game.Name,withArt?34:26);title.TextWrapping=TextWrapping.Wrap;if(withArt)ShadowOverArt(title);title.FontWeight=FontWeights.Medium;title.Margin=new Thickness(0,0,0,10);panel.Children.Add(title);
+            var title=Text(filtered?"No matching games":game==null?"No games installed":game.Name,withArt?34:26);title.TextWrapping=TextWrapping.Wrap;if(withArt)ShadowOverArt(title);title.FontWeight=FontWeights.Medium;title.Margin=new Thickness(0,0,0,12);panel.Children.Add(title);
             if(game==null)panel.Children.Add(MutedText(filtered?"No installed game matches \u201C"+gameSearch.Text.Trim()+"\u201D.":"Install OptiScaler into a game to manage its settings and updates.",14));
             else{
-                var versions=new TextBlock{Text="OptiScaler "+game.OptiScaler+"  ·  Streamline "+game.Streamline,FontSize=13.5,Foreground=Token("TextPrimary"),TextWrapping=TextWrapping.Wrap,ToolTip=game.TechnicalInfo};System.Windows.Documents.Typography.SetNumeralAlignment(versions,FontNumeralAlignment.Tabular);panel.Children.Add(versions);
+                var versions=new TextBlock{Text="OptiScaler "+game.OptiScaler+"  ·  Streamline "+game.Streamline,FontSize=14,Foreground=Token("TextPrimary"),TextWrapping=TextWrapping.Wrap,ToolTip=game.TechnicalInfo};System.Windows.Documents.Typography.SetNumeralAlignment(versions,FontNumeralAlignment.Tabular);
+                // The Installation card below already lists the versions; it is only missing when the game itself is.
+                if(!File.Exists(game.Executable))panel.Children.Add(versions);
                 bool updateAvailable=game.UpdateAvailable;
                 var state=StatusLine(game,updateAvailable?"  \u00B7  "+GameUpdateTarget(game):"");state.Margin=new Thickness(0,8,0,0);if(updateAvailable){System.Windows.Documents.TextElement.SetFontWeight(state,FontWeights.Medium);state.ToolTip="A newer OptiScaler version is available. Update keeps this game's INI, loader and OptiPatcher preference.";}panel.Children.Add(state);
-                var path=MutedText(game.Folder,12.5);path.Margin=new Thickness(0,7,0,0);path.TextWrapping=TextWrapping.NoWrap;path.TextTrimming=TextTrimming.CharacterEllipsis;path.ToolTip=game.Executable;panel.Children.Add(path);
+                var path=MutedText(game.Folder,13);path.Margin=new Thickness(0,8,0,0);path.TextWrapping=TextWrapping.NoWrap;path.TextTrimming=TextTrimming.CharacterEllipsis;path.ToolTip=game.Executable;panel.Children.Add(path);
             }
             var tools=new WrapPanel{Margin=new Thickness(0,16,0,0)};panel.Children.Add(tools);
-            Action<string,Action,bool> add=(text,click,primary)=>{var b=MakeButton(text,click,primary?"Primary":null);b.FontSize=14;b.Margin=new Thickness(0,0,8,6);b.Padding=new Thickness(18,10,18,10);heroActions.Add(b);tools.Children.Add(b);};
+            Action<string,Action,bool> add=(text,click,primary)=>{var b=MakeButton(text,click,primary?"Primary":null);b.FontSize=14;b.Margin=new Thickness(0,0,8,6);b.Padding=new Thickness(16,10,16,10);heroActions.Add(b);tools.Children.Add(b);};
             if(filtered)add("Clear search",()=>{gameSearch.Clear();gameSearch.Focus();},true);
             else if(game==null){add("Add a game",()=>SelectPage(1),true);add("Components",()=>SelectPage(0),false);}
             else if(!File.Exists(game.Executable)){add("Locate .exe",()=>LocateMissingGame(game),true);add("Remove entry",()=>ForgetWithConfirmation(game),false);add("Manage game",()=>OpenGameAction(game,"update"),false);}
@@ -121,7 +123,7 @@ internal static partial class Program {
                 add("Manage game",()=>OpenGameAction(game,"update"),false);
                 if(next=="update"&&NightlyStamp(GameUpdateTarget(game)??"")!=null)add("See what's new",()=>SelectPage(ChangelogPage),false);
             }
-            var record=game==null?null:ReadArtwork(game.Executable);var caption=Text(record!=null&&record.imageId>0?"Artwork: SteamGridDB"+(string.IsNullOrEmpty(record.author)?"":" / "+record.author):"",11,"#9B9DA7");artworkCaption=caption;caption.Margin=new Thickness(0,5,0,0);if(game!=null)panel.Children.Add(caption);
+            var record=game==null?null:ReadArtwork(game.Executable);var caption=Text(record!=null&&record.imageId>0?"Artwork: SteamGridDB"+(string.IsNullOrEmpty(record.author)?"":" / "+record.author):"",11,"#9B9DA7");artworkCaption=caption;caption.Margin=new Thickness(0,4,0,0);if(game!=null)panel.Children.Add(caption);
             if(game!=null&&File.Exists(game.Executable)){
                 // What is installed and how it is configured, so the common questions need no extra page.
                 var cards=new HarborColumns{MinColumn=360,MaxColumn=640,MaxColumns=2,Margin=new Thickness(withArt?24:12,0,0,8)};

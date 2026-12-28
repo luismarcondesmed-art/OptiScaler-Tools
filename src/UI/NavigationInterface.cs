@@ -41,7 +41,7 @@ internal static partial class Program
             pane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             pane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             pane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 10), LastChildFill = false };
+            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12), LastChildFill = false };
             harborCollapse = new Button
             {
                 Content = SidebarGlyph("\uE700"),
@@ -110,11 +110,11 @@ internal static partial class Program
 
         void AddSidebarGroup(int group, string title, int start, int count)
         {
-            var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+            var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
             var heading = new TextBlock
             {
-                Text = title, FontSize = 12.5, FontWeight = FontWeights.Medium,
-                Margin = new Thickness(14, 0, 0, 6)
+                Text = title, FontSize = 13, FontWeight = FontWeights.Medium,
+                Margin = new Thickness(14, 0, 0, 8)
             };
             heading.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
             sidebarHeadings[group] = heading;
@@ -128,7 +128,7 @@ internal static partial class Program
         {
             var icon = new TextBlock
             {
-                Text = glyph, FontFamily = SidebarIconFont, FontSize = 17,
+                Text = glyph, FontFamily = SidebarIconFont, FontSize = 16,
                 TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             icon.SetBinding(TextBlock.ForegroundProperty, SidebarForeground());

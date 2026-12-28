@@ -18,7 +18,7 @@ internal static partial class Program
         internal async Task TestModernInterface()
         {
             double width=Width,height=Height;string theme=harborPreference;
-            try{await TestMotion();TestInteractionStates();TestSearchKeys();TestAdaptiveLayout();TestChangelogPage();CaptureModernPages();}
+            try{await TestMotion();TestInteractionStates();TestSearchKeys();TestAdaptiveLayout();TestChangelogPage();TestInterfacePolish();CaptureModernPages();}
             finally{Motion.Override=null;UpdateMotionResources();Width=width;Height=height;harborPreference=theme;ApplyHarborTheme();gameSearch.Clear();SelectPage(4);UpdateLayout();}
         }
 
@@ -117,6 +117,28 @@ internal static partial class Program
             Width=1024;Height=700;UpdateLayout();PumpDispatcher();UpdateLayout();
             Check(layoutLevel==0&&modelsView.IsVisible&&quickSettings.Children.Count==4&&quickSettings.ColumnsFor(quickSettings.ActualWidth)==2,"The minimum window returns to two columns and separate tabs");
             Check(pageSubtitles.All(x=>x.Visibility==Visibility.Collapsed),"Short windows give the subtitle's row back to the content");
+        }
+
+        // Shared edges, button roles and labels that several pages rely on.
+        void TestInterfacePolish()
+        {
+            Width=1440;Height=900;
+            foreach(string mode in new[]{"dark","light"})
+            {
+                harborPreference=mode;ApplyHarborTheme();SelectPage(1);UpdateLayout();
+                foreach(string surface in new[]{"BgElevated","BgHover"})
+                    Check(ContrastRatio(HarborSolidColor("Error"),HarborSolidColor(surface))>=4.5,"Destructive labels keep 4.5:1 on "+surface+" in "+mode);
+                bool enabled=install.IsEnabled;install.IsEnabled=false;UpdateLayout();
+                Check(((SolidColorBrush)install.Background).Color==((SolidColorBrush)FindResource("BgElevated")).Color,"An unavailable primary action is neutral in "+mode);
+                install.IsEnabled=true;UpdateLayout();
+                Check(((SolidColorBrush)install.Background).Color==harborAccent,"An available primary action uses the accent in "+mode);
+                install.IsEnabled=enabled;
+            }
+            SelectPage(1);UpdateLayout();
+            Check(VisualChildren<System.Windows.Controls.Primitives.ScrollBar>(this).Where(x=>x.IsVisible&&x.Orientation==Orientation.Vertical).All(x=>x.ActualWidth<=10),"Scroll bars stay thin");
+            SelectPage(3);UpdateLayout();
+            Check(logsMore.IsVisible&&logsMore.ContextMenu.Items.OfType<MenuItem>().Select(x=>Convert.ToString(x.Header)).SequenceEqual(new[]{"Open logs folder","Open last result","Open usage report"})&&VisualChildren<TextBlock>(loadLogSession).Any(x=>x.Text=="Load"),
+                  "Activity commands have visible labels");
         }
 
         void CaptureModernPages()

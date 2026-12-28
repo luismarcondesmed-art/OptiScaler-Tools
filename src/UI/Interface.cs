@@ -63,9 +63,9 @@ internal static partial class Program
             contentLayer.SetResourceReference(Border.BackgroundProperty,"BgPrimary");contentLayer.SetResourceReference(Border.BorderBrushProperty,"BorderSubtle");RenderOptions.SetClearTypeHint(contentLayer,ClearTypeHint.Enabled);
             Grid.SetRow(contentLayer,1);Grid.SetColumn(contentLayer,1);canvas.Children.Add(contentLayer);
             right.Children.Add(host);host.SizeChanged+=(s,e)=>ArrangeForSize();
-            var footer=new Grid{Margin=new Thickness(24,0,24,14)};footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            var footer=new Grid{Margin=new Thickness(24,0,24,16)};footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             progress.IsIndeterminate=true;progress.Visibility=Visibility.Hidden;progress.Margin=new Thickness(0,0,0,8);System.Windows.Automation.AutomationProperties.SetName(progress,"Operation in progress");footer.Children.Add(progress);
-            status.Text="";status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");status.FontSize=13.5;status.TextTrimming=TextTrimming.CharacterEllipsis;
+            status.Text="";status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");status.FontSize=14;status.TextTrimming=TextTrimming.CharacterEllipsis;
             statusGlyph.FontFamily=SidebarIconFont;statusGlyph.FontSize=14;statusGlyph.Margin=new Thickness(0,1,8,0);statusGlyph.VerticalAlignment=VerticalAlignment.Center;statusGlyph.Visibility=Visibility.Collapsed;
             var statusLine=new DockPanel();statusLine.Children.Add(statusGlyph);statusLine.Children.Add(status);Grid.SetRow(statusLine,1);footer.Children.Add(statusLine);
             System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock)).AddValueChanged(status,(s,e)=>{if(!settingStatus)ApplyStatusKind(null);});Grid.SetRow(footer,1);right.Children.Add(footer);
@@ -83,29 +83,29 @@ internal static partial class Program
             RefreshState();
         }
         static SolidColorBrush Brush(string color){return HarborBrush(color);}
-        TextBlock Text(string value,double size=14,string color=null){double resolved=size<=12?12.5:size<=13?13.5:size<=14?14:size;return new TextBlock{Text=value,FontSize=resolved,Foreground=Brush(color??"#ECECEC"),TextWrapping=TextWrapping.Wrap};}
+        TextBlock Text(string value,double size=14,string color=null){double resolved=size<=12?12:size<=13?13:size<=14?14:size;return new TextBlock{Text=value,FontSize=resolved,Foreground=Brush(color??"#ECECEC"),TextWrapping=TextWrapping.Wrap};}
         StackPanel Column(){return new StackPanel{Orientation=Orientation.Vertical};}
         StackPanel Row(){return new StackPanel{Orientation=Orientation.Horizontal};}
         Border Card(UIElement child,Thickness? padding=null){return new Border{Background=Token("BgSurface"),BorderBrush=Token("BorderSubtle"),BorderThickness=new Thickness(1),CornerRadius=(CornerRadius)FindResource("RadiusLg"),Padding=padding??new Thickness(16),Margin=new Thickness(0,0,0,12),Child=child};}
-        Button MakeButton(string label,Action click,string style=null){var b=new Button{Content=ActionLabel(label),ToolTip=label,Margin=new Thickness(0,0,10,0)};if(style!=null)b.Style=(Style)FindResource(style);b.Click+=(s,e)=>{try{click();}catch(Exception ex){ShowError(ex);}};actions.Add(b);return b;}
+        Button MakeButton(string label,Action click,string style=null){var b=new Button{Content=ActionLabel(label),ToolTip=label,Margin=new Thickness(0,0,8,0)};if(style!=null)b.Style=(Style)FindResource(style);b.Click+=(s,e)=>{try{click();}catch(Exception ex){ShowError(ex);}};actions.Add(b);return b;}
         void Watch(Control control){actions.Add(control);}
         Grid Page(string title,string subtitle){
             var page=new Grid{Margin=new Thickness(24,16,24,12),Visibility=Visibility.Collapsed};
             page.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             page.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
             var heading=SectionHeading(title,SidebarGlyphs[pages.Count],24);
-            var titles=Column();titles.Margin=new Thickness(0,0,0,14);titles.Children.Add(heading);
-            var caption=MutedText(subtitle,13.5);caption.Margin=new Thickness(32,2,0,0);titles.Children.Add(caption);pageSubtitles.Add(caption);
+            var titles=Column();titles.Margin=new Thickness(0,0,0,16);titles.Children.Add(heading);
+            var caption=MutedText(subtitle,14);caption.Margin=new Thickness(32,2,0,0);titles.Children.Add(caption);pageSubtitles.Add(caption);
             heading.ToolTip=subtitle;
             page.Children.Add(titles);pages.Add(page);host.Children.Add(page);return page;
         }
         void AddBody(Grid page,UIElement body){Grid.SetRow(body,1);page.Children.Add(body);}
-        ScrollViewer Scroll(UIElement body){return new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,0)};}
+        ScrollViewer Scroll(UIElement body){return new ScrollViewer{Content=body,Style=(Style)FindResource("PageScroll"),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Margin=new Thickness(0,0,-12,0),Padding=new Thickness(0,0,12,0)};}
         void SelectPage(int index){if(index>=pages.Count)return;bool changed=index!=pageIndex;pageIndex=index;for(int i=0;i<pages.Count;i++)pages[i].Visibility=i==index?Visibility.Visible:Visibility.Collapsed;if(navigation[index].IsChecked!=true)navigation[index].IsChecked=true;if(index==3)RenderLogs();if(index==ChangelogPage)RenderChangelog();if(index==4&&gameAction!=null)ShowGameLibrary();UpdateContentBackdrop();TrackPage();
             // The library only fades: its artwork is placed from on-screen positions, which a moving page would shift.
             if(changed&&IsLoaded){if(index==4)Motion.Fade(pages[4],Motion.Normal);else Motion.Enter(pages[index]);}
         }
-        Button WorkflowButton(string label,Action click,string style=null){var button=MakeButton(label,click,style);button.Margin=new Thickness(0,0,8,10);gameActions.Add(button);return button;}
+        Button WorkflowButton(string label,Action click,string style=null){var button=MakeButton(label,click,style);button.Margin=new Thickness(0,0,8,12);gameActions.Add(button);return button;}
         void RefreshGameSelection(){
             var game=gameList.SelectedItem as InstalledGame;foreach(var control in gameActions)control.IsEnabled=!busy&&game!=null;
             RenderGameHero(game);if(game!=null){AutoGameTitle(game);AutoGameArtwork(game);}UpdateGameSettingsState();if(game==null){gameDetails.Text="Select a game to manage its installation. Double-click a game to open Manage game.";return;}
@@ -174,8 +174,8 @@ internal static partial class Program
             var grid=new Grid{Margin=new Thickness(0,8,0,0)};for(int c=0;c<columns;c++)grid.ColumnDefinitions.Add(new ColumnDefinition());
             for(int i=0;i<fields.Length;i++){
                 int r=i/columns;if(grid.RowDefinitions.Count<=r)grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-                var cell=Column();cell.VerticalAlignment=VerticalAlignment.Bottom;cell.Margin=new Thickness(i%columns==0?0:4,0,i%columns==columns-1?0:4,10);cell.Children.Add(new TextBlock{Text=fields[i].Label,FontSize=13,FontWeight=FontWeights.Medium});cell.Children.Add(Field(fields[i]));Grid.SetColumn(cell,i%columns);Grid.SetRow(cell,r);grid.Children.Add(cell);
-            }box.Children.Add(grid);return Card(box,new Thickness(14,12,14,4));
+                var cell=Column();cell.VerticalAlignment=VerticalAlignment.Bottom;cell.Margin=new Thickness(i%columns==0?0:4,0,i%columns==columns-1?0:4,12);cell.Children.Add(new TextBlock{Text=fields[i].Label,FontSize=13,FontWeight=FontWeights.Medium});cell.Children.Add(Field(fields[i]));Grid.SetColumn(cell,i%columns);Grid.SetRow(cell,r);grid.Children.Add(cell);
+            }box.Children.Add(grid);return Card(box,new Thickness(16,12,16,4));
         }
         static string IniId(string section,string key){return section+"\0"+key;}
         string IniHelp(IniDocument.Entry entry){return "["+entry.Section+"] "+entry.Key+"\n\n"+(string.IsNullOrWhiteSpace(entry.Description)?"No description is provided in this INI file.":entry.Description);}
@@ -206,9 +206,9 @@ internal static partial class Program
             foreach(var entry in iniEntries.GroupBy(x=>x.Id,StringComparer.OrdinalIgnoreCase).Select(x=>x.First())){
                 if(section!=null&&!entry.Section.Equals(section,StringComparison.OrdinalIgnoreCase))continue;
                 if(query.Length>0&&(entry.Section+" "+entry.Key+" "+rawValues[entry.Id]+" "+entry.Description).IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
-                if(lastSection!=entry.Section){var heading=SectionHeading(entry.Section.Length==0?"General":entry.Section,"\uE8A5");heading.Margin=new Thickness(0,0,0,8);group=Column();group.Children.Add(heading);var card=Card(group,new Thickness(14,12,14,10));card.Margin=new Thickness(0);allRows.Children.Add(card);lastSection=entry.Section;}
+                if(lastSection!=entry.Section){var heading=SectionHeading(entry.Section.Length==0?"General":entry.Section,"\uE8A5");heading.Margin=new Thickness(0,0,0,8);group=Column();group.Children.Add(heading);var card=Card(group,new Thickness(16,12,16,12));card.Margin=new Thickness(0);allRows.Children.Add(card);lastSection=entry.Section;}
                 var row=new Grid{Margin=new Thickness(0,0,0,4)};row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-                string tip=IniHelp(entry);var label=Column();label.Margin=new Thickness(2,2,16,4);label.VerticalAlignment=VerticalAlignment.Center;label.ToolTip=tip;label.Children.Add(StrongText(entry.Key,13.5));string summary=IniSummary(entry.Description);if(summary!=null){var hint=MutedText(summary,12.5);hint.MaxHeight=34;hint.TextTrimming=TextTrimming.CharacterEllipsis;label.Children.Add(hint);}row.Children.Add(label);
+                string tip=IniHelp(entry);var label=Column();label.Margin=new Thickness(2,2,16,4);label.VerticalAlignment=VerticalAlignment.Center;label.ToolTip=tip;label.Children.Add(StrongText(entry.Key,14));string summary=IniSummary(entry.Description);if(summary!=null){var hint=MutedText(summary,13);hint.MaxHeight=34;hint.TextTrimming=TextTrimming.CharacterEllipsis;label.Children.Add(hint);}row.Children.Add(label);
                 var box=new TextBox{Text=rawValues[entry.Id],ToolTip=tip,IsEnabled=!busy,Height=38,Margin=new Thickness(0)};System.Windows.Automation.AutomationProperties.SetName(box,"["+entry.Section+"] "+entry.Key);Grid.SetColumn(box,1);row.Children.Add(box);rawEditors[entry.Id]=box;Watch(box);
                 box.TextChanged+=(s,e)=>{if(loadingIni)return;rawValues[entry.Id]=box.Text;dirty.Add("raw:"+entry.Id);loadingIni=true;try{
                     var known=ProfileFields.FirstOrDefault(x=>IniId(x.Section,x.Key).Equals(entry.Id,StringComparison.OrdinalIgnoreCase));if(known!=null){SetChoice(editors[known.ConfigKey],box.Text);dirty.Add(known.ConfigKey);}
@@ -242,7 +242,7 @@ internal static partial class Program
         FrameworkElement PackageField(ComboBox selector)
         {
             var field=Column();
-            field.Margin=new Thickness(0,0,0,10);
+            field.Margin=new Thickness(0,0,0,12);
             field.Children.Add(SectionHeading("Package","\uE7B8"));
             selector.Margin=new Thickness(0,6,0,0);
             UseCompactCombo(selector,"OptiScaler package");

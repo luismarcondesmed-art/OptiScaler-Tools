@@ -53,7 +53,7 @@ internal static partial class Program {
             else if(key=="detect from steam")glyph="\uE721";
             var text=new ActionText{Label=label,VerticalAlignment=VerticalAlignment.Center};
             text.SetBinding(TextBlock.ForegroundProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(Control),1)});
-            text.Inlines.Add(new Run(glyph){FontFamily=SidebarIconFont,FontSize=15,BaselineAlignment=BaselineAlignment.Center});
+            text.Inlines.Add(new Run(glyph){FontFamily=SidebarIconFont,FontSize=16,BaselineAlignment=BaselineAlignment.Center});
             text.Inlines.Add(new Run("  "+label){BaselineAlignment=BaselineAlignment.Center});return text;
         }
         UIElement ManagementGroup(string title,string glyph,params Button[] buttons)
@@ -120,11 +120,11 @@ internal static partial class Program {
             dialog.Resources=Resources;
             // The SteamGridDB game is chosen here, so a missing or wrong match never sends the user to another screen.
             var gameRow=new DockPanel{Margin=new Thickness(0,0,0,12)};DockPanel.SetDock(gameRow,Dock.Top);dock.Children.Add(gameRow);
-            var gameLabel=new TextBlock{Text="Game",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0),FontWeight=FontWeights.Medium};DockPanel.SetDock(gameLabel,Dock.Left);gameRow.Children.Add(gameLabel);
+            var gameLabel=new TextBlock{Text="Game",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0),FontWeight=FontWeights.Medium};DockPanel.SetDock(gameLabel,Dock.Left);gameRow.Children.Add(gameLabel);
             var matches=new ComboBox{Width=260,Tag="Select a match",Margin=new Thickness(8,0,0,0)};UseCompactCombo(matches,"SteamGridDB game");DockPanel.SetDock(matches,Dock.Right);
             var findGames=new Button{Content=ActionLabel("Search"),Style=(Style)FindResource("Quiet"),Padding=new Thickness(12,6,12,6),Margin=new Thickness(8,0,0,0)};System.Windows.Automation.AutomationProperties.SetName(findGames,"Search SteamGridDB games");DockPanel.SetDock(findGames,Dock.Right);
             gameRow.Children.Add(matches);gameRow.Children.Add(findGames);
-            var query=new TextBox{Text=game.Name,Padding=new Thickness(8,5,8,5),VerticalContentAlignment=VerticalAlignment.Center,ToolTip="Search SteamGridDB by game name"};System.Windows.Automation.AutomationProperties.SetName(query,"Search game name");gameRow.Children.Add(query);
+            var query=new TextBox{Text=game.Name,Padding=new Thickness(8,4,8,4),VerticalContentAlignment=VerticalAlignment.Center,ToolTip="Search SteamGridDB by game name"};System.Windows.Automation.AutomationProperties.SetName(query,"Search game name");gameRow.Children.Add(query);
             var message=new TextBlock{Text="Loading SteamGridDB artwork…",Margin=new Thickness(0,0,0,12),TextWrapping=TextWrapping.Wrap};DockPanel.SetDock(message,Dock.Top);dock.Children.Add(message);
             var footer=new DockPanel{Margin=new Thickness(0,12,0,0),LastChildFill=false};DockPanel.SetDock(footer,Dock.Bottom);dock.Children.Add(footer);
             var apply=new Button{Content=ActionLabel("Use selected artwork"),Style=(Style)FindResource("Primary"),IsEnabled=false};DockPanel.SetDock(apply,Dock.Right);footer.Children.Add(apply);

@@ -32,8 +32,8 @@ internal static partial class Program
             var body=new DockPanel();
             var summary=Card(changelogSummary,new Thickness(16));DockPanel.SetDock(summary,Dock.Top);body.Children.Add(summary);
 
-            var filters=new Grid{Margin=new Thickness(0,0,0,10)};
-            filters.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});filters.ColumnDefinitions.Add(new ColumnDefinition{MaxWidth=420});
+            var filters=new Grid{Margin=new Thickness(0,0,0,12)};
+            filters.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});filters.ColumnDefinitions.Add(new ColumnDefinition());
             var kinds=Row();AutomationProperties.SetName(kinds,"Change type");
             foreach(var kind in new[]{new[]{"","All"}}.Concat(ChangeKinds.Where(x=>x[1]!=null)))
             {
@@ -42,18 +42,17 @@ internal static partial class Program
                 tab.Checked+=(s,e)=>{changelogKind=value;changelogShown=ChangelogStep;RenderChangelog();};kinds.Children.Add(tab);
             }
             filters.Children.Add(kinds);
-            changelogSearch.Style=(Style)FindResource("SearchBox");changelogSearch.Tag="Search changes, for example a game name";changelogSearch.Margin=new Thickness(12,0,0,0);
+            changelogSearch.Style=(Style)FindResource("SearchBox");changelogSearch.Tag="Search changes";changelogSearch.Width=320;changelogSearch.HorizontalAlignment=HorizontalAlignment.Right;
             changelogSearch.ToolTip="Search every listed nightly  (/ or Ctrl+F)";AutomationProperties.SetName(changelogSearch,"Search changelog");
             changelogSearch.TextChanged+=(s,e)=>{changelogShown=ChangelogStep;RenderChangelog();};
             Grid.SetColumn(changelogSearch,1);filters.Children.Add(changelogSearch);
             DockPanel.SetDock(filters,Dock.Top);body.Children.Add(filters);
 
-            // The list follows the page up to a comfortable reading width and stays aligned to the left.
-            var reading=new Grid{Margin=new Thickness(0,0,8,0)};reading.ColumnDefinitions.Add(new ColumnDefinition{MaxWidth=1100});reading.Children.Add(changelogList);
-            body.Children.Add(Scroll(reading));
+            body.Children.Add(Scroll(changelogList));
             refreshNotes=LabelledCommand("Check now","Check for new nightlies","\uE72C",async()=>await LoadLatestNotes());refreshNotes.Margin=new Thickness(0);
             notesStatus.FontSize=13;notesStatus.VerticalAlignment=VerticalAlignment.Center;notesStatus.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");
-            AddBody(page,body);
+            // Summary, filters and list share one comfortable reading width, aligned to the left.
+            var reading=new Grid();reading.ColumnDefinitions.Add(new ColumnDefinition{MaxWidth=1200});reading.Children.Add(body);AddBody(page,reading);
         }
 
         void RenderChangelog()
@@ -113,27 +112,27 @@ internal static partial class Program
             }
             var icon=new TextBlock{Text=outdated.Count>0?"\uE896":releases.Count==0?"\uE789":"\uE73E",FontFamily=SidebarIconFont,FontSize=22,Margin=new Thickness(4,0,16,0),VerticalAlignment=VerticalAlignment.Center};
             icon.SetResourceReference(TextBlock.ForegroundProperty,outdated.Count>0||releases.Count==0?"Accent":"Success");row.Children.Add(icon);
-            var text=Column();text.VerticalAlignment=VerticalAlignment.Center;text.Children.Add(StrongText(title,17));var explanation=MutedText(detail,13.5);explanation.Margin=new Thickness(0,2,0,2);text.Children.Add(explanation);text.Children.Add(notesStatus);row.Children.Add(text);
+            var text=Column();text.VerticalAlignment=VerticalAlignment.Center;text.Children.Add(StrongText(title,18));var explanation=MutedText(detail,14);explanation.Margin=new Thickness(0,2,0,2);text.Children.Add(explanation);text.Children.Add(notesStatus);row.Children.Add(text);
             changelogSummary.Children.Add(row);
         }
 
         FrameworkElement ChangelogEntry(NightlyRelease release,List<NightlyChange> changes,bool latest,List<InstalledGame> games)
         {
-            var body=Column();var header=new DockPanel{Margin=new Thickness(0,0,0,10)};
+            var body=Column();var header=new DockPanel{Margin=new Thickness(0,0,0,12)};
             if(!string.IsNullOrEmpty(release.url)&&release.url.StartsWith("https://github.com/",StringComparison.OrdinalIgnoreCase))
             {
-                string url=release.url;var link=LabelledCommand("GitHub","Open "+release.tag+" on GitHub","\uE774",()=>Shell(url));link.Margin=new Thickness(8,-4,-6,-4);link.VerticalAlignment=VerticalAlignment.Top;
+                string url=release.url;var link=LabelledCommand("GitHub","Open "+release.tag+" on GitHub","\uE774",()=>Shell(url));link.Margin=new Thickness(8,-4,-13,-4);link.VerticalAlignment=VerticalAlignment.Top;
                 changelogActions.Add(link);DockPanel.SetDock(link,Dock.Right);header.Children.Add(link);
             }
             var names=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
             var date=StrongText(NightlyTitle(release),16);date.Margin=new Thickness(0,0,12,0);date.VerticalAlignment=VerticalAlignment.Center;AutomationProperties.SetHeadingLevel(date,AutomationHeadingLevel.Level2);names.Children.Add(date);
             if(latest)names.Children.Add(Pill("Latest","Accent","AccentSoft"));
             if(games.Count>0){var used=Pill("Installed in "+(games.Count==1?games[0].Name:games.Count+" games"),"TextPrimary","BgElevated");used.ToolTip=string.Join("\n",games.Select(x=>x.Name));names.Children.Add(used);}
-            var tag=MutedText(release.tag,12.5);tag.VerticalAlignment=VerticalAlignment.Center;names.Children.Add(tag);
+            var tag=MutedText(release.tag,13);tag.VerticalAlignment=VerticalAlignment.Center;names.Children.Add(tag);
             header.Children.Add(names);body.Children.Add(header);
-            if(changes.Count==0)body.Children.Add(MutedText("No changes were listed for this version.",13.5));
+            if(changes.Count==0)body.Children.Add(MutedText("No changes were listed for this version.",14));
             foreach(var change in changes)body.Children.Add(ChangeRow(change));
-            var card=Card(body,new Thickness(16,14,16,8));AutomationProperties.SetName(card,"Changes in "+release.tag);return card;
+            var card=Card(body,new Thickness(16,16,16,8));AutomationProperties.SetName(card,"Changes in "+release.tag);return card;
         }
 
         FrameworkElement ChangeRow(NightlyChange change)
@@ -160,8 +159,8 @@ internal static partial class Program
 
         Border Pill(string text,string foreground,string background)
         {
-            var label=new TextBlock{Text=text,FontSize=12.5,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.NoWrap};label.SetResourceReference(TextBlock.ForegroundProperty,foreground);
-            var pill=new Border{Child=label,Padding=new Thickness(9,2,9,3),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,8,0),VerticalAlignment=VerticalAlignment.Center};pill.SetResourceReference(Border.BackgroundProperty,background);return pill;
+            var label=new TextBlock{Text=text,FontSize=13,FontWeight=FontWeights.Medium,TextWrapping=TextWrapping.NoWrap};label.SetResourceReference(TextBlock.ForegroundProperty,foreground);
+            var pill=new Border{Child=label,Padding=new Thickness(8,2,8,2),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,0,8,0),VerticalAlignment=VerticalAlignment.Center};pill.SetResourceReference(Border.BackgroundProperty,background);return pill;
         }
 
         bool ChangelogShows(string text){return VisualChildren<TextBlock>(changelogList).Any(x=>x.Text!=null&&x.Text.Contains(text));}
@@ -201,6 +200,8 @@ internal static partial class Program
                     {
                         Width=size.Width;Height=size.Height;UpdateLayout();PumpDispatcher();
                         Check(FitsClient(refreshNotes)&&FitsClient(changelogSearch)&&changelogList.ActualWidth>500,"The changelog fits a "+size.Width+" px window in "+mode);
+                        Func<FrameworkElement,double> right=x=>x.TranslatePoint(new Point(x.ActualWidth,0),host).X;double edge=right((FrameworkElement)changelogSummary.Parent);
+                        Check(changelogList.Children.OfType<FrameworkElement>().All(x=>Math.Abs(right(x)-edge)<1)&&Math.Abs(right(changelogSearch)-edge)<1,"Changelog summary, search and cards share one right edge at "+size.Width+" in "+mode);
                         Capture(Path.Combine(CaptureDir,"changelog-"+mode+"-"+size.Width+".png"));
                     }
                 }

@@ -456,3 +456,15 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
 - **Custo**: a primeira versão procurava o carro a partir de cada pixel. Numa cena limpa custava 0,3 ms, mas com ruído (`grain=0.2`), como na imagem com ray tracing, custava cerca de 1,65 ms. Agora a procura é feita uma vez por bloco de 16x16: 0,17 ms, com o mesmo erro (8,28 com ruído nas duas versões; 28,37 sem correção). Valores são o menor tempo de 4 execuções alternadas em 3440x1440, com dois quadros gerados.
 - **Testes do app**: 277 `--self-test` e 277 `--ui-test` aprovados. Uma execução do `--self-test` falhou no início com `E_IO` (arquivo não encontrado), antes de qualquer teste; não se repetiu em três execuções e a causa não foi identificada.
 - **Limitações**: a cena é sintética; falta confirmar no jogo. Restam pequenas falhas na lateral da sombra e no asfalto junto à borda inferior. A camada de depuração do D3D12 não estava instalada e não foi usada. O adaptador do larp-more-better não recebeu a correção.
+
+## 28/12/2026 — Revisão de acabamento da interface (2.6.4)
+
+- **Pedido**: auditar o app com a skill `unslop` e corrigir o que ela encontrasse. O resultado foi leve; a direção visual (cinzas neutros, Google Sans, acento do Windows, arte dos jogos) foi mantida. Onde a skill e o Harbor divergem, vale o Harbor.
+- **Botões**: remover o OptiScaler usa o novo estilo `Destructive` (superfície neutra, texto `Error`), também na confirmação e no aviso de remoção forçada. Uma ação primária indisponível fica neutra em vez de um acento desbotado.
+- **Navegação**: a barra de acento do item selecionado saiu (regra NÚCLEO do Harbor); a superfície marca a seleção.
+- **Rolagem**: a barra tinha cerca de 13 px porque o `MinWidth` do estilo do sistema vencia o `Width`. Agora o traço tem 6 px e, com o estilo `PageScroll`, fica na margem da página, então conteúdo rolável e fixo terminam na mesma borda.
+- **Escala**: textos em 12/13/14/16/18/24 e espaçamentos soltos de 7, 10, 14 e 18 px levados à grade de 4 px. Ficaram exceções que alinham ícones ou compensam o preenchimento de botões.
+- **Changelog**: resumo, filtros, busca e lista dividem uma largura máxima de 1200 px.
+- **Textos**: o campo de geração de quadros chama-se *Status* (a chave do INI segue `Enabled`); *Disabled* com inicial maiúscula nas fichas; versões só no cartão Installation; rótulo visível *API key*. Em Activity, *Load* e *More* têm texto, e códigos e mensagens longos terminam em reticências, com o texto completo ao passar o mouse.
+- **Evidência**: 277 `--self-test` e 291 `--ui-test` aprovados. Os 14 novos cobrem contraste do texto de remoção (>= 4,5:1 em `BgElevated` e `BgHover`), cor da ação primária disponível e indisponível, bordas do Changelog em 1024 e 1440, largura da barra e rótulos de Activity. Parte das capturas foi revista a olho, nos dois temas.
+- **Limitações**: numa execução, `Keyboard focus draws a 2 px ring on ComboBox Configuration source` falhou; passou nas execuções seguintes, sem mudança nesse código. A causa provável é a janela ter perdido o foco, mas não foi confirmada. No tema claro, o subtítulo de Games continua pouco legível sobre a arte, como antes.

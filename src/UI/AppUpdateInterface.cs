@@ -53,7 +53,7 @@ internal static partial class Program {
             var tools=Row();tools.VerticalAlignment=VerticalAlignment.Center;tools.Margin=new Thickness(16,0,0,0);DockPanel.SetDock(tools,Dock.Right);row.Children.Add(tools);
             var notes=LabelledCommand("Release notes","Open the release notes on GitHub","\uE774",()=>Shell(availableAppUpdate!=null&&!string.IsNullOrEmpty(availableAppUpdate.Url)?availableAppUpdate.Url:"https://github.com/"+AppRepository+"/releases"));
             notes.Margin=new Thickness(0,0,8,0);tools.Children.Add(notes);
-            var step=new Button{Padding=new Thickness(14,8,14,8)};tools.Children.Add(step);
+            var step=new Button{Padding=new Thickness(16,8,16,8)};tools.Children.Add(step);
             var icon=new TextBlock{FontFamily=SidebarIconFont,FontSize=22,Margin=new Thickness(2,0,16,0),VerticalAlignment=VerticalAlignment.Center};row.Children.Add(icon);
             var text=Column();text.VerticalAlignment=VerticalAlignment.Center;row.Children.Add(text);
             text.Children.Add(StrongText("OptiScaler Tools "+Normalize(CurrentAppVersion),16));

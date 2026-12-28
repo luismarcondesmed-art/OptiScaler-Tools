@@ -57,7 +57,8 @@
     Hover, Press, Indicator, Selection, CheckMark and Runner, so everything still works with animations turned off.
   -->
   <Style TargetType="ScrollBar">
-    <Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="10"/>
+    <!-- The system style sets a 17 px minimum, which would win over Width. -->
+    <Setter Property="Background" Value="Transparent"/><Setter Property="Width" Value="10"/><Setter Property="MinWidth" Value="0"/><Setter Property="MinHeight" Value="0"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
       <Grid Background="Transparent"><Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}">
         <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/></Track.DecreaseRepeatButton>
@@ -72,6 +73,15 @@
       </Track></Grid>
     </ControlTemplate></Setter.Value></Setter>
     <Style.Triggers><Trigger Property="Orientation" Value="Horizontal"><Setter Property="Width" Value="Auto"/><Setter Property="Height" Value="10"/></Trigger></Style.Triggers>
+  </Style>
+  <!-- Page scroller: the bar overlays the page margin, so scrolling content keeps the same right edge as fixed content. -->
+  <Style x:Key="PageScroll" TargetType="ScrollViewer">
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollViewer">
+      <Grid Background="{TemplateBinding Background}">
+        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="{TemplateBinding Padding}" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+        <ScrollBar x:Name="PART_VerticalScrollBar" HorizontalAlignment="Right" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}" Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+      </Grid>
+    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="ProgressBar">
     <Setter Property="Height" Value="3"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="Background" Value="{DynamicResource BgElevated}"/>
@@ -136,10 +146,18 @@
           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Opacity" Value="0.9"/></Trigger>
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Opacity" Value="0.8"/></Trigger>
           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Press" Property="Opacity" Value="0.4"/></Trigger>
+          <!-- Neutral, not a faded accent: the label keeps its contrast and only an available action is coloured. -->
+          <Trigger Property="IsEnabled" Value="False">
+            <Setter Property="Background" Value="{DynamicResource BgElevated}"/><Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/><Setter TargetName="Label" Property="Opacity" Value="0.7"/>
+          </Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value>
     </Setter>
+  </Style>
+  <!-- Removes something: neutral surface, error-coloured label. The confirmation dialog still asks first. -->
+  <Style x:Key="Destructive" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Foreground" Value="{DynamicResource Error}"/>
   </Style>
   <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/>
@@ -310,7 +328,7 @@
   </Style>
   <Style x:Key="CompactCombo" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
     <Setter Property="MinHeight" Value="38"/>
-    <Setter Property="FontSize" Value="13.5"/>
+    <Setter Property="FontSize" Value="14"/>
   </Style>
   <Style x:Key="SidebarItem" TargetType="RadioButton">
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -322,7 +340,6 @@
       <Grid x:Name="Press" Background="Transparent" RenderTransformOrigin="0.5,0.5">
         <Border x:Name="Hover" Background="{DynamicResource NavHover}" CornerRadius="{StaticResource RadiusSm}" Opacity="0"/>
         <Border x:Name="Selection" Background="{DynamicResource NavSelected}" CornerRadius="{StaticResource RadiusSm}" Opacity="0"/>
-        <Border x:Name="Marker" Width="3" Height="18" CornerRadius="1.5" HorizontalAlignment="Left" VerticalAlignment="Center" Background="{DynamicResource Accent}" Visibility="Hidden"/>
         <ContentPresenter VerticalAlignment="Center"/>
         <Border x:Name="FocusRing" BorderThickness="2" CornerRadius="{StaticResource RadiusMd}" IsHitTestVisible="False"/>
       </Grid>
@@ -331,7 +348,7 @@
           <Setter TargetName="Hover" Property="Opacity" Value="1"/>
         </Trigger>
         <Trigger Property="IsChecked" Value="True">
-          <Setter TargetName="Selection" Property="Opacity" Value="1"/><Setter TargetName="Marker" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="Selection" Property="Opacity" Value="1"/>
           <Setter Property="FontWeight" Value="Medium"/>
         </Trigger>
         <Trigger Property="IsKeyboardFocused" Value="True">
@@ -418,7 +435,7 @@
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="MenuItem">
       <Border x:Name="Item" Background="Transparent" CornerRadius="{StaticResource RadiusSm}" Padding="10,8,16,8">
-        <DockPanel><TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="15" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/><ContentPresenter ContentSource="Header" VerticalAlignment="Center"/></DockPanel>
+        <DockPanel><TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="16" Width="28" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/><ContentPresenter ContentSource="Header" VerticalAlignment="Center"/></DockPanel>
       </Border>
       <ControlTemplate.Triggers>
         <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource BgHover}"/></Trigger>
@@ -429,7 +446,7 @@
   <!-- One tile of a selectable list (games, artwork). -->
   <Style x:Key="ListTile" TargetType="ListBoxItem">
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-    <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Margin" Value="0,0,0,6"/><Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Margin" Value="0,0,0,8"/><Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
       <Grid>
@@ -450,27 +467,27 @@
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="CardAction" TargetType="Button" BasedOn="{StaticResource Quiet}">
-    <Setter Property="Padding" Value="8,4"/><Setter Property="FontSize" Value="12.5"/><Setter Property="Margin" Value="2,0,0,0"/>
+    <Setter Property="Padding" Value="8,4"/><Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="2,0,0,0"/>
   </Style>
   <!-- Game card: the status row keeps its height, so revealing the actions on hover never moves the list. -->
   <DataTemplate x:Key="GameCard">
-    <Grid Margin="10,9,8,6">
+    <Grid Margin="12,8,8,8">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="32"/></Grid.RowDefinitions>
       <DockPanel>
-        <Image Width="28" Height="28" Margin="0,0,10,0" Source="{Binding GameIcon}"/>
+        <Image Width="28" Height="28" Margin="0,0,8,0" Source="{Binding GameIcon}"/>
         <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextPrimary}" FontSize="14" FontWeight="Medium" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
       </DockPanel>
       <DockPanel Grid.Row="1" LastChildFill="True">
         <StackPanel x:Name="HoverActions" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Visibility="Collapsed">
           <Button Style="{StaticResource CardAction}" Tag="{Binding PrimaryAction}" ToolTip="{Binding Status}" AutomationProperties.Name="{Binding PrimaryLabel}">
-            <TextBlock Text="{Binding PrimaryLabel}" FontSize="12.5" FontWeight="Medium"/>
+            <TextBlock Text="{Binding PrimaryLabel}" FontSize="13" FontWeight="Medium"/>
           </Button>
           <Button Style="{StaticResource CardAction}" Tag="open" ToolTip="Open this game's page: setup, configuration, installation and more" AutomationProperties.Name="Manage">
-            <TextBlock Text="Manage" FontSize="12.5"/>
+            <TextBlock Text="Manage" FontSize="13"/>
           </Button>
         </StackPanel>
         <Ellipse x:Name="StatusDot" Width="7" Height="7" Margin="2,1,8,0" Fill="{DynamicResource Success}" VerticalAlignment="Center"/>
-        <TextBlock x:Name="GameStatus" Text="{Binding Status}" ToolTip="{Binding TechnicalInfo}" FontSize="12.5" Foreground="{DynamicResource TextMuted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        <TextBlock x:Name="GameStatus" Text="{Binding Status}" ToolTip="{Binding TechnicalInfo}" FontSize="13" Foreground="{DynamicResource TextMuted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
       </DockPanel>
     </Grid>
     <DataTemplate.Triggers>
@@ -488,7 +505,7 @@
     <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     <Setter Property="BorderThickness" Value="0"/><Setter Property="GridLinesVisibility" Value="None"/>
     <Setter Property="HeadersVisibility" Value="Column"/><Setter Property="RowHeaderWidth" Value="0"/>
-    <Setter Property="FontSize" Value="13.5"/><Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+    <Setter Property="FontSize" Value="14"/><Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
   </Style>
   <Style TargetType="DataGridRow">
     <Setter Property="Background" Value="Transparent"/><Setter Property="MinHeight" Value="36"/>
@@ -501,7 +518,7 @@
   <Style TargetType="DataGridColumnHeader">
     <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
-    <Setter Property="Padding" Value="10,9"/><Setter Property="BorderThickness" Value="0,0,0,1"/><Setter Property="FontSize" Value="12.5"/><Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Padding" Value="10,9"/><Setter Property="BorderThickness" Value="0,0,0,1"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridColumnHeader">
       <Grid><Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center"/></Border>
       <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Width="8" Cursor="SizeWE"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate></Thumb.Template></Thumb></Grid>

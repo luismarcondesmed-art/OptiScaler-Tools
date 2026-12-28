@@ -69,7 +69,7 @@ internal static partial class Program
             // Destructive actions start on Cancel so Enter does not remove anything by accident.
             return BuildDialog(title,message,destructive?"destructive":"question",new[]{
                 new DialogButton{Label="Cancel",Result=0,IsCancel=true,Focused=destructive},
-                new DialogButton{Label=confirmLabel,Result=1,Style="Primary",IsDefault=!destructive,Focused=!destructive}
+                new DialogButton{Label=confirmLabel,Result=1,Style=destructive?"Destructive":"Primary",IsDefault=!destructive,Focused=!destructive}
             },result=>done(result==1));
         }
 
@@ -84,18 +84,18 @@ internal static partial class Program
             System.Windows.Media.TextOptions.SetTextFormattingMode(dialog,System.Windows.Media.TextFormattingMode.Ideal);
             dialog.SourceInitialized+=(s,e)=>ApplyWindowChrome(dialog);
             var body=Column();
-            var heading=new DockPanel{Margin=new Thickness(0,0,0,10)};
+            var heading=new DockPanel{Margin=new Thickness(0,0,0,12)};
             // The icon carries the message's meaning in shape and in its semantic colour.
             var icon=new TextBlock{Text=DialogGlyph(kind),FontFamily=SidebarIconFont,FontSize=20,Margin=new Thickness(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
             icon.SetResourceReference(TextBlock.ForegroundProperty,DialogToken(kind));AutomationProperties.SetName(icon,kind=="error"?"Error":kind=="warning"||kind=="destructive"?"Warning":kind=="info"?"Information":"Question");
-            heading.Children.Add(icon);heading.Children.Add(StrongText(title,17));body.Children.Add(heading);
+            heading.Children.Add(icon);heading.Children.Add(StrongText(title,18));body.Children.Add(heading);
             var text=MutedText(message,14);text.Margin=new Thickness(32,0,0,20);AutomationProperties.SetName(text,message);body.Children.Add(text);
             var row=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};
             bool answered=false;Button focus=null;
             foreach(var spec in buttons)
             {
                 var button=new Button{Content=spec.Label,Style=(Style)FindResource(spec.Style),IsCancel=spec.IsCancel,IsDefault=spec.IsDefault,
-                    Padding=new Thickness(16,8,16,8),Margin=new Thickness(8,0,0,0),MinWidth=spec.Style=="Primary"?120:96};
+                    Padding=new Thickness(16,8,16,8),Margin=new Thickness(8,0,0,0),MinWidth=spec.Style=="Quiet"?96:120};
                 AutomationProperties.SetName(button,spec.Label);
                 var current=spec;
                 button.Click+=(s,e)=>{if(current.Run!=null){current.Run();if(current.Result<0)return;}answered=true;done(current.Result);dialog.Close();};

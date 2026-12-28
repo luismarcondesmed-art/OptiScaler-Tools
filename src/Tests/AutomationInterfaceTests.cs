@@ -270,7 +270,7 @@ internal static partial class Program
             dialog.WindowStartupLocation=WindowStartupLocation.Manual;dialog.Left=-20000;dialog.Top=-20000;dialog.Show();dialog.UpdateLayout();PumpDispatcher();
             var dialogButtons=VisualChildren<Button>(dialog).ToList();
             var confirm=dialogButtons.First(x=>AutomationProperties.GetName(x)=="Remove OptiScaler");var cancel=dialogButtons.First(x=>AutomationProperties.GetName(x)=="Cancel");
-            Check(dialogButtons.Count==2&&cancel.IsCancel&&!confirm.IsDefault&&confirm.Style==(Style)FindResource("Primary"),
+            Check(dialogButtons.Count==2&&cancel.IsCancel&&!confirm.IsDefault&&confirm.Style==(Style)FindResource("Destructive"),
                   "Destructive confirmations offer Cancel and a labelled action, and Enter does not confirm them");
             foreach(string theme in new[]{"dark","light"})
             {

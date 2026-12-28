@@ -16,7 +16,7 @@ internal static partial class Program
         void OpenApplicationSettings()
         {
             if(settingsDialog!=null){settingsDialog.Activate();return;}
-            var dialog=new Window{Owner=this,Title="Application settings",Width=880,Height=680,MinWidth=720,MinHeight=560,
+            var dialog=new Window{Owner=this,Title="Application settings",Width=880,Height=720,MinWidth=720,MinHeight=560,
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Token("BgPrimary"),
                 Foreground=Token("TextPrimary"),FontFamily=FontFamily,FontSize=14,Resources=Resources};
             System.Windows.Media.TextOptions.SetTextFormattingMode(dialog,System.Windows.Media.TextFormattingMode.Ideal);
@@ -25,7 +25,7 @@ internal static partial class Program
             settingsDialog=dialog;
             var layout=new DockPanel{Background=Token("Transparent")};
             var frame=new Border{Padding=new Thickness(24),Background=Token("BgPrimary"),Child=layout};
-            var title=SectionHeading("Settings","\uE713",22);
+            var title=SectionHeading("Settings","\uE713",24);
             var result=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=13,Margin=new Thickness(0,6,0,0)};
             title.Margin=new Thickness(0,0,0,12);DockPanel.SetDock(title,Dock.Top);layout.Children.Add(title);
             DockPanel.SetDock(result,Dock.Bottom);layout.Children.Add(result);
@@ -70,7 +70,7 @@ internal static partial class Program
             var openComponents=LabelledCommand("Components","Open components","\uE74C",()=>{dialog.Close();SelectPage(0);});
             openComponents.Margin=new Thickness(8,0,0,0);openComponents.ToolTip="Prepare, refresh or replace OptiScaler, Streamline and DLSS Enabler manually";
             DockPanel.SetDock(openComponents,Dock.Right);componentRow.Children.Add(openComponents);
-            var componentInfo=new TextBlock{FontSize=12.5,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,
+            var componentInfo=new TextBlock{FontSize=13,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,
                 Text="Prepared: "+(preparedName??"none yet")+(preparedName!=null&&knownNightly!=null&&IsNewerNightly(knownNightly,preparedName)?" · newer: "+knownNightly:"")+". Updated automatically when you install or update."};
             componentInfo.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");
             AutomationProperties.SetName(componentInfo,"Component status");componentRow.Children.Add(componentInfo);
@@ -78,12 +78,13 @@ internal static partial class Program
             var startupCard=Card(startup,new Thickness(16));startupCard.Margin=new Thickness(0,0,0,12);preferences.Children.Add(startupCard);
 
             var artwork=Column();artwork.Children.Add(SectionHeading("SteamGridDB","\uEB9F"));
-            var secret=new PasswordBox{Password=ArtworkToken()??"",Padding=new Thickness(8),Margin=new Thickness(0,8,0,0),
+            var keyLabel=StrongText("API key",13);keyLabel.Margin=new Thickness(0,8,0,4);artwork.Children.Add(keyLabel);
+            var secret=new PasswordBox{Password=ArtworkToken()??"",Padding=new Thickness(8),
                 ToolTip="API key · encrypted for this Windows account"};
             AutomationProperties.SetName(secret,"SteamGridDB API key");artwork.Children.Add(secret);
             var plain=new TextBox{Visibility=Visibility.Collapsed};
             AutomationProperties.SetName(plain,"Visible SteamGridDB API key");artwork.Children.Add(plain);
-            var reveal=new CheckBox{Content="Show API key"};artwork.Children.Add(reveal);
+            var reveal=new CheckBox{Content="Show API key",VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,16,0)};
             reveal.Checked+=(s,e)=>{plain.Text=secret.Password;plain.Visibility=Visibility.Visible;secret.Visibility=Visibility.Collapsed;};
             reveal.Unchecked+=(s,e)=>{secret.Password=plain.Text;plain.Clear();plain.Visibility=Visibility.Collapsed;secret.Visibility=Visibility.Visible;};
             // The key is saved when the field loses focus or the dialog closes. An empty field keeps the stored key.
@@ -95,14 +96,15 @@ internal static partial class Program
                 catch(Exception ex){result.Text=DescribeException(ex);}
             };
             secret.LostFocus+=(s,e)=>persistKey();plain.LostFocus+=(s,e)=>persistKey();
-            var artworkActions=new WrapPanel{Margin=new Thickness(0,8,0,0)};
-            var account=new Button{Content=ActionLabel("Get key"),Style=(Style)FindResource("Quiet"),Padding=new Thickness(8,7,8,7)};
+            var artworkActions=new WrapPanel{Margin=new Thickness(0,8,0,0)};artworkActions.Children.Add(reveal);
+            var account=new Button{Content=ActionLabel("Get key"),Style=(Style)FindResource("Quiet"),Padding=new Thickness(8,8,8,8)};
             account.Click+=(s,e)=>Shell("https://www.steamgriddb.com/profile/preferences");
             artworkActions.Children.Add(account);artwork.Children.Add(artworkActions);
             var artworkCard=Card(artwork,new Thickness(16));artworkCard.Margin=new Thickness(0,0,0,12);integrations.Children.Add(artworkCard);
 
             var advanced=Column();advanced.Children.Add(SectionHeading("Advanced","\uE90F"));
-            var tools=new WrapPanel{Margin=new Thickness(0,8,0,0)};
+            // Pulled left by the buttons' own padding, so their icons line up with the heading.
+            var tools=new WrapPanel{Margin=new Thickness(-13,8,0,0)};
             var openToml=LabelledCommand("Settings file","Open settings file","\uE8A5",()=>{string toml=Path.Combine(AppRoot,"OptiScaler-Tools.toml");if(!File.Exists(toml)){Settings.FilePath=toml;Settings.Save();}Shell(toml);});
             var clear=LabelledCommand("Clear Streamline","Clear Streamline cache","\uE74D",async()=>{if(busy)return;
                 // Unlike the storage actions above, this removed downloaded files without asking.
@@ -114,17 +116,17 @@ internal static partial class Program
 
             var storage=Column();
             storage.Children.Add(SectionHeading("Storage","\uEDA2"));
-            var storageInfo=new TextBlock{FontSize=12.5,Foreground=Token("TextMuted"),Margin=new Thickness(0,6,0,10),TextWrapping=TextWrapping.Wrap};
+            var storageInfo=new TextBlock{FontSize=13,Foreground=Token("TextMuted"),Margin=new Thickness(0,8,0,12),TextWrapping=TextWrapping.Wrap};
             Typography.SetNumeralAlignment(storageInfo,FontNumeralAlignment.Tabular);
             storage.Children.Add(storageInfo);
             var storageActions=new WrapPanel();
-            var optimizeButton=new Button{Content=ActionLabel("Optimize"),Padding=new Thickness(14,7,14,7),Margin=new Thickness(0,0,8,0),
+            var optimizeButton=new Button{Content=ActionLabel("Optimize"),Padding=new Thickness(16,8,16,8),Margin=new Thickness(0,0,8,0),
                 ToolTip="Remove cache, old packages, old logs, unreferenced files and deduplicate package DLLs. Keeps the latest package, profiles, credentials and rollback backups."};
             AutomationProperties.SetName(optimizeButton,"Optimize storage");
-            var clearCacheButton=new Button{Content=ActionLabel("Clear cache"),Padding=new Thickness(12,7,12,7),Margin=new Thickness(0,0,8,0),
+            var clearCacheButton=new Button{Content=ActionLabel("Clear cache"),Padding=new Thickness(16,8,16,8),Margin=new Thickness(0,0,8,0),
                 ToolTip="Remove downloaded archives, artwork preview thumbnails and temporary cache files."};
             AutomationProperties.SetName(clearCacheButton,"Clear cache");
-            var deleteOldButton=new Button{Content=ActionLabel("Delete old files"),Padding=new Thickness(12,7,12,7),Margin=new Thickness(0,0,0,0),
+            var deleteOldButton=new Button{Content=ActionLabel("Delete old files"),Padding=new Thickness(16,8,16,8),Margin=new Thickness(0,0,0,0),
                 ToolTip="Remove superseded prepared nightlies (keeping the latest) and old activity logs."};
             AutomationProperties.SetName(deleteOldButton,"Delete old files");
             storageActions.Children.Add(optimizeButton);storageActions.Children.Add(clearCacheButton);storageActions.Children.Add(deleteOldButton);
