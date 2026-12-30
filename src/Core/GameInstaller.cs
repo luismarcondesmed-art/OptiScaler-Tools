@@ -211,7 +211,7 @@ internal static partial class Program
             if (!pathTracing) StageLocalSources(staging);
             if(proxy=="asi")File.Copy(Path.Combine(SourceRoot,"asi_loader","asiloader.dll"),Path.Combine(staging,"version.dll"));
             if(preserveIni)PreserveGameSettings(game,staging,executable);
-            bool larp=IsLarpMoreBetter(executable);if(larp)ApplyLarpMoreBetterProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni);
+            bool larp=IsLarpMoreBetter(executable);if(larp)ApplyLarpMoreBetterProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni,LmbUsesRayReconstruction(executable));
             bool darner=IsDarner(executable);if(darner)ApplyDarnerProfile(Path.Combine(staging,"OptiScaler.ini"),preserveIni,executable);
             var lmbMissing=larp?LmbMissingFeatures(Path.Combine(package,"OptiScaler.ini")):new List<string>();
             string patcher=await AddPatcher(executable,staging,patcherMode);
@@ -226,7 +226,7 @@ internal static partial class Program
             using(var gameLock=LockGameFolder(game))
             using(var transaction=new FileTransaction(game,backup)) {
                 // Only remove obsolete managed proxy/patcher files whose hashes still match.
-                if(previous!=null && previous.files!=null)foreach(string old in new[]{"dxgi.dll","OptiScaler.asi","winmm.dll","version.dll","OptiScaler\\plugins\\OptiPatcher.asi"})
+                if(previous!=null && previous.files!=null)foreach(string old in new[]{"dxgi.dll","OptiScaler.asi","winmm.dll","version.dll","OptiScaler\\plugins\\OptiPatcher.asi",LmbGateFile})
                     if(!manifest.files.ContainsKey(old) && previous.files.ContainsKey(old) && File.Exists(Path.Combine(game,old)) && Hash(Path.Combine(game,old))==previous.files[old])transaction.Remove(old);
                 foreach(string relative in manifest.files.Keys)transaction.Put(Contained(staging,relative),relative);
                 transaction.Put(manifestFile,"OptiScaler-Tools.install.json");transaction.Commit();

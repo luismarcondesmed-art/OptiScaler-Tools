@@ -62,6 +62,30 @@ internal static partial class Program
             Check(File.ReadAllText(Path.Combine(GameProfileDirectory(exe),"OptiScaler.ini"))==File.ReadAllText(installed),"The corrected INI is saved to the game's profile");
             ini.Set("Upscalers","Dx12Upscaler","auto");ini.Save(false);
 
+            // 0.9 has the launcher beside larp.exe. A Ray Reconstruction plugin added by the user turns on what it needs, and only that.
+            string flat=Path.Combine(dir,"lmb09"),flatExe=Path.Combine(flat,"larp.exe"),flatToml=Path.Combine(flat,"lmb.toml"),sl=Path.Combine(flat,"bin","streamline"),rrPlugin=Path.Combine(flat,"OptiScaler","plugins","openrr-amd.asi"),gate=Path.Combine(flat,LmbGateFile),quoted=sl.Replace("\\","\\\\");
+            const string flatConfig="[graphics]\nfg_multiplier = \"3x\"\nupscaler = \"dlss\"\n",flatBase="LARP_FG_BACKEND = \"fsr\"\nLARP_FRAME_GENERATOR = \"dlss\"\nLARP_UPSCALER = \"dittosr\"\nLARP_REFLEX = \"on\"\n";
+            Directory.CreateDirectory(sl);File.WriteAllBytes(flatExe,PeFixture());File.WriteAllText(flatToml,flatConfig);
+            foreach(string file in new[]{"sl.interposer.dll","sl.dlss_d.dll","nvngx_dlssd.dll"})File.WriteAllText(Path.Combine(sl,file),"fixture");
+            Check(IsLarpMoreBetter(flatExe)&&LmbRoot(flatExe)==flat&&LmbRoot(exe)==root,"larp-more-better is recognized with the launcher beside larp.exe and above it");
+            InstallGame(flatExe,package,"dxgi","off").GetAwaiter().GetResult();string flatIni=Path.Combine(flat,"OptiScaler.ini");
+            Check(File.ReadAllText(flatToml)==flatConfig+"\n[overrides]\n"+flatBase&&!File.Exists(gate)&&SpoofingKeys.All(x=>new IniDocument(flatIni).Get("Spoofing",x)=="false"),"Without a Ray Reconstruction plugin the profile does not ask for it");
+            Directory.CreateDirectory(Path.GetDirectoryName(rrPlugin));File.WriteAllText(rrPlugin,"user plugin");
+            InstallGame(flatExe,package,"dxgi","off",true).GetAwaiter().GetResult();ini=new IniDocument(flatIni);
+            string rrToml=File.ReadAllText(flatToml);
+            Check(IsAmd64(gate)&&ReadGameManifest(flat).files.ContainsKey(LmbGateFile)&&!ReadGameManifest(flat).files.ContainsKey(@"OptiScaler\plugins\openrr-amd.asi")&&SpoofingKeys.All(x=>ini.Get("Spoofing",x)==(x=="StreamlineSpoofing"?"true":"false")),"A Ray Reconstruction plugin adds the Streamline gate and spoofs only Streamline's own list");
+            Check(rrToml.Contains("LARP_UPSCALER = \"dlss-rr\"\n")&&rrToml.Contains("LARP_STREAMLINE_DIR = \""+quoted+"\"\n")&&rrToml.Contains("LARP_DLSS_PATH = \""+quoted+"\"\n")&&rrToml.Contains("LARP_FRAME_GENERATION = \"3x\"\n")&&rrToml.Contains("LARP_FG_BACKEND = \"fsr\"\n"),"lmb.toml asks for Ray Reconstruction and keeps the chosen frame multiplier");
+            File.WriteAllText(flatToml,rrToml.Replace("\"dlss-rr\"","\"dittosr\""));InstallGame(flatExe,package,"dxgi","off",true).GetAwaiter().GetResult();
+            Check(LmbOverrides(flatExe)["LARP_UPSCALER"]=="dittosr","Turning Ray Reconstruction off in lmb.toml survives updates");
+            File.WriteAllText(flatToml,rrToml);File.Delete(rrPlugin);InstallGame(flatExe,package,"dxgi","off",true).GetAwaiter().GetResult();
+            Check(!File.Exists(gate)&&File.ReadAllText(flatToml)==flatConfig+"\n[overrides]\n"+flatBase&&ReadGameManifest(flat).lmbOverrides.Length==4,"Without the plugin, lmb.toml and the installation return to the normal profile");
+            File.WriteAllText(rrPlugin,"user plugin");InstallGame(flatExe,package,"dxgi","off",true).GetAwaiter().GetResult();
+            File.Delete(gate);RegisterGame(ReadGameManifest(flat));
+            Check(RepairLarpMoreBetter(flatExe)&&IsAmd64(gate)&&!RepairLarpMoreBetter(flatExe),"A missing Streamline gate is restored once");
+            RemoveLmbOverrides(flatExe,ReadGameManifest(flat).lmbOverrides);
+            Check(File.ReadAllText(flatToml)==flatConfig+"\n[overrides]\n","Removing OptiScaler also takes back the Ray Reconstruction lines");
+            ForgetGame(flatExe);
+
             string described=Path.Combine(dir,"described.ini");
             File.WriteAllText(described,"[FrameGen]\n; Or the name of a custom FG\nFGNvngxReplacement=auto\n[fakenvapi]\n; 8 - LatencyFleX 2\nLowLatencyOutput=auto\n");
             Check(LmbMissingFeatures(described).Count==0&&LmbMissingFeatures(Path.Combine(package,"OptiScaler.ini")).Count==0,"A nightly that documents the larp-more-better features is accepted");

@@ -134,7 +134,7 @@ Source: https://github.com/optiscaler/OptiPatcher
 
 ### DLSS Ray Reconstruction plugin
 
-The app does not download or configure a Ray Reconstruction plugin. If you install OtterRR yourself (`OptiScaler/plugins/OtterRR.asi` in the game folder, together with the `OtterRR` folder of its package), installing, updating and removing OptiScaler leave it untouched, and the game page lists it under **Ray Reconstruction plugin**. For Darner on GPUs without an NVIDIA driver, the app also puts NVIDIA's `nvngx_dlssd.dll` in `native\dlss`, which Darner needs to offer Ray Reconstruction, and, when `OtterRR.asi` is installed, beside `native\darner.exe`, where the plugin looks for it. After installing the plugin, close the game and open the app once. A file you put there yourself is kept. The plugin is still yours to install.
+The app does not download a Ray Reconstruction plugin. For larp-more-better, see [Ray Reconstruction on AMD and Intel](#ray-reconstruction-on-amd-and-intel). If you install OtterRR yourself (`OptiScaler/plugins/OtterRR.asi` in the game folder, together with the `OtterRR` folder of its package), installing, updating and removing OptiScaler leave it untouched, and the game page lists it under **Ray Reconstruction plugin**. For Darner on GPUs without an NVIDIA driver, the app also puts NVIDIA's `nvngx_dlssd.dll` in `native\dlss`, which Darner needs to offer Ray Reconstruction, and, when `OtterRR.asi` is installed, beside `native\darner.exe`, where the plugin looks for it. After installing the plugin, close the game and open the app once. A file you put there yourself is kept. The plugin is still yours to install.
 
 The helper does not start the game. On the Install page the default package is **Latest official nightly · prepared automatically**: the newest nightly is downloaded and prepared as part of the installation, so a separate Update step is not required. If GitHub cannot be reached and a prepared package already exists, that package is used and `W_PACKAGE_FALLBACK` is logged. Selecting a specific prepared package installs it as-is without checking online. **Edit OptiScaler.ini** on the Install page opens the game's actual INI directly.
 
@@ -142,7 +142,7 @@ Install, Update, Change proxy, OptiPatcher refresh, and Uninstall check whether 
 
 ### larp-more-better
 
-Select `bin\larp.exe` in the larp-more-better folder; the installation also covers `larp-znver5.exe`. The app recognizes this layout and applies its own profile:
+Select `larp.exe` (in the larp-more-better folder since 0.9, in its `bin` folder before that); the installation also covers `larp-znver5.exe`. The app recognizes this layout and applies its own profile:
 
 - GPU spoofing is turned off. larp-more-better generates shaders for the GPU vendor it detects, so automatic spoofing on AMD or Intel makes it run its NVIDIA paths on the wrong GPU.
 - Without an NVIDIA driver, fakenvapi is turned on and its low-latency output is set to LatencyFleX 2. The automatic choice, Anti-Lag 2, held every frame for about 185 ms with frame generation on. larp-more-better uses it only with `LARP_REFLEX = "on"`, shown below.
@@ -163,6 +163,16 @@ LARP_UPSCALER = "dittosr"
 `LARP_UPSCALER = "dittosr"` makes larp-more-better send DLSS upscaling to OptiScaler without GPU spoofing: DittoSR is not installed, so it falls back to DLSS, which OptiScaler answers. It stops working if DittoSR is installed in `bin\dittosr`. Use `"fsr"` to send FSR instead. While these lines are present, the launcher and F10 menu do not change those settings. Without them, select **FSR** in the launcher; `W_LMB_DLSS` is logged while DLSS is selected.
 
 Values already in `lmb.toml` are kept, and the previous file is saved as `lmb.toml.optiscaler-tools.bak`. To opt out, change or delete a line: updates do not add it again. Removing OptiScaler takes back the lines the app added and you did not change.
+
+#### Ray Reconstruction on AMD and Intel
+
+larp-more-better 0.9 runs DLSS Ray Reconstruction only through Streamline, and loads Streamline only when it finds an NVIDIA card. If you install a Ray Reconstruction plugin for OptiScaler yourself (OpenRR's `openrr-amd.asi` or `OtterRR.asi` in `OptiScaler\plugins`, with the other files of its package beside `larp.exe`), installing or updating OptiScaler, or opening the app with the game and launcher closed, also does this:
+
+- installs `OptiScaler\plugins\LmbStreamlineGate.asi`, which adds an NVIDIA entry to the list of cards larp-more-better checks before loading Streamline. The card it renders on keeps its own name and vendor, so shaders are still made for it;
+- turns on `StreamlineSpoofing`, which reaches only Streamline's own list of cards;
+- sets `LARP_UPSCALER = "dlss-rr"` in `lmb.toml`, with `LARP_STREAMLINE_DIR`, `LARP_DLSS_PATH` and, to keep frame generation on, `LARP_FRAME_GENERATION` with the multiplier chosen in the launcher.
+
+To go back to upscaling only, change `dlss-rr` to `dittosr`; updates keep that. If the plugin is removed, the next installation or app start undoes all of it. `W_LMB_RR` reports a larp-more-better version the library does not recognize. The app does not download these plugins. This was tested outside the game only.
 
 Saving from OptiScaler's own in-game menu writes `SpoofHAGS=auto`, which OptiScaler turns on for this frame-generation input. The app corrects it the next time its window opens or the installation is updated.
 

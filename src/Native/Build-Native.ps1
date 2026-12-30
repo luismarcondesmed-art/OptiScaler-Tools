@@ -1,5 +1,5 @@
-# Rebuilds src/Native/<Name>.dll (LmbDlssEnabler, DarnerDlssInput, DarnerDlssEnabler or DarnerReflex). Needs the Visual Studio C++ build tools; the app itself does not.
-param([ValidateSet('LmbDlssEnabler','DarnerDlssInput','DarnerDlssEnabler','DarnerReflex')][string]$Name='LmbDlssEnabler')
+# Rebuilds src/Native/<Name>.dll (LmbDlssEnabler, LmbStreamlineGate, DarnerDlssInput, DarnerDlssEnabler or DarnerReflex). Needs the Visual Studio C++ build tools; the app itself does not.
+param([ValidateSet('LmbDlssEnabler','LmbStreamlineGate','DarnerDlssInput','DarnerDlssEnabler','DarnerReflex')][string]$Name='LmbDlssEnabler')
 $ErrorActionPreference='Stop'
 $where=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $vs=& $where -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath

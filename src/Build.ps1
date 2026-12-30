@@ -31,7 +31,7 @@ try {
         $writer.Close()
         foreach ($s in $fontStreams) { $s.Dispose() }
     }
-    $nativeResources = @('LmbDlssEnabler', 'DarnerDlssEnabler', 'DarnerDlssInput', 'DarnerReflex') | ForEach-Object { "/resource:$PSScriptRoot\Native\$_.dll,$_.dll" }
+    $nativeResources = @('LmbDlssEnabler', 'LmbStreamlineGate', 'DarnerDlssEnabler', 'DarnerDlssInput', 'DarnerReflex') | ForEach-Object { "/resource:$PSScriptRoot\Native\$_.dll,$_.dll" }
     & $compiler /nologo /optimize+ /target:winexe /main:Program /platform:anycpu $references "/win32icon:$icon" "/resource:$theme,Theme.xaml" "/resource:$PSScriptRoot\fixtures\nightly-20261023.json,NightlyReleaseFixture.json" $nativeResources "/resource:$gResources,$assemblyName.g.resources" "/out:$output" $sources
     if ($LASTEXITCODE -ne 0) { throw 'Application compilation failed.' }
 } finally {

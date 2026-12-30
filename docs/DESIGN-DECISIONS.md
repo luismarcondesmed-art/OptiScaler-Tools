@@ -479,3 +479,15 @@ Passaram 120 verificações lógicas e 120 WPF, incluindo os fluxos de pacotes P
 - **Limitações**: a DLL não é assinada, então a conferência não prova a autoria. `.7z` e `.rar` não são lidos. Um arquivo local sem versão legível nunca é trocado. Pacotes Path Tracing mantêm os próprios arquivos. O selo "Update available" continua olhando só a versão do OptiScaler.
 - **Evidência**: 284 `--self-test` e 291 `--ui-test` aprovados. Os testes novos usam DLLs x64 reais com recurso de versão e cobrem ZIP, pasta extraída, outro mod, x86, ZIP danificado, volta manual e nightly escolhida. Na pasta real (só leitura), os ZIPs da 4.11.0.43 e da 5.0.0.18 foram reconhecidos entre 56 arquivos em 3 s. Nenhum jogo real foi atualizado.
 - **Instabilidade do `--ui-test`**: duas das seis execuções da versão nova falharam em testes diferentes (`Esc clears the search` e `Advanced settings actions show visible text labels`), sem mudança nesse código. Em seguida, três execuções alternadas da 2.6.4 e da 2.7.0 passaram. A causa não foi confirmada.
+
+## 29/12/2026 — Ray Reconstruction no larp-more-better 0.9 em placas AMD (2.8.0)
+
+- **Pedido**: liberar o Ray Reconstruction (e os reflexos crus do BEER-RR) no LMB numa RX 9070 XT.
+- **Achado**: o 0.9.1 põe o launcher ao lado do `larp.exe`; o app não o reconhecia e instalava o perfil genérico, com `Dxgi=auto`. Numa sessão real, o LMB registrou `NVIDIA GeForce RTX 4090 vendor=0x10de`: shaders de NVIDIA numa Radeon.
+- **Bloqueio do RR**: o LMB só carrega o Streamline se `CreateDXGIFactory1`/`EnumAdapters1` listar uma placa NVIDIA, e o RR só roda por ele. O spoof de DXGI passaria, mas troca os shaders.
+- **Mudança**: `LmbStreamlineGate.asi` acrescenta uma placa NVIDIA ao fim dessa lista, só para o `larp_runtime.dll`. É plugin do OptiScaler porque a pasta `mods` do LMB é lida tarde demais. `StreamlineSpoofing=true` age só na lista interna do Streamline.
+- **Overrides**: o LMB respeita apenas o que estiver em `[overrides]`. Com `dlss-rr` numa AMD, ele desligaria o frame generation, por isso o multiplicador escolhido também é gravado. `LARP_FG_BACKEND=fsr` mantém o FG no NGX direto, com o adaptador que já existia.
+- **Opcional**: só vale com um plugin de RR instalado pelo usuário; o app não baixa o OpenRR nem o OtterRR. Sem o plugin, tudo volta ao perfil normal.
+- **BEER-RR**: o LMB 0.9.0 retirou a opção separada; água e vidro crus já vêm ligados com o RR.
+- **Evidência**: `LmbStreamlineGateTest.cpp` processa quadros 2023x847 -> 3440x1440 pelo OptiScaler, Streamline e OpenRR 0.2.4 reais na RX 9070 XT (driver 26.12.1): níveis mantidos, ruído de 0,231 para 0,002, 5,7 ms no último quadro medido. A rede leva cerca de 20 s para ficar pronta na primeira execução; até lá, só amplia a imagem. Sem o módulo, o Streamline não carrega. `--self-test` aprovado, com 8 verificações novas (292), e 291 `--ui-test`.
+- **Limitações**: RR, frame generation e Reflex juntos não foram testados no jogo. Seguem em aberto as quedas de GPU (`0x887A0006`) no ray tracing do LMB nesta placa e o risco do LatencyFleX 2. O OpenRR 0.2.4 não tem mais manutenção.
