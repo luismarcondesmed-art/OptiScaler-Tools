@@ -120,7 +120,7 @@ internal static partial class Program
             packageVersion.FontSize=18;
             update=MakeButton("Prepare nightly",async()=>await Execute("prepare"),"Primary");update.Margin=new Thickness(0,0,8,0);
             updateEnabler=MakeButton("Update DLSS Enabler",async()=>await BrowseAndUpdateDlssEnabler());updateEnabler.Margin=new Thickness(0,0,8,0);
-            updateEnabler.ToolTip="Select a downloaded DLSS Enabler version.dll (or dlss-enabler-headless.dll) to replace source/dlssenabler/version.dll and refresh the prepared package.";
+            updateEnabler.ToolTip="Select a downloaded DLSS Enabler version.dll (or dlss-enabler-headless.dll) to replace source/dlssenabler/version.dll and refresh the prepared package. Updating games does this by itself when your Downloads folder has a newer version.";
             var updateStreamline=MakeButton("Update Streamline",async()=>await Execute("streamline"));updateStreamline.Margin=new Thickness(0);
             openLatest=IconCommand("Open package folder","\uE8B7",OpenReady);
             openEnablerFolder=IconCommand("Open DLSS Enabler folder","\uE838",OpenDlssEnablerFolder);

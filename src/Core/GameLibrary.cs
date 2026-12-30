@@ -161,7 +161,7 @@ internal static partial class Program
         var result=new BatchResult();if(games.Count==0){WriteEvent("INFO","BATCH_EMPTY","No managed games are registered.",null);return result;}
         WriteEvent("INFO","BATCH_START","Updating "+games.Count+" registered games. Game INI values and load methods will be retained.",null);
         if(prepare && games.Any(game=>!UsesPathTracingPackage(ReadGameManifest(game.Folder))))
-            using(var gate=AcquireLock())await Install();
+            using(var gate=AcquireLock()){RefreshDlssEnablerFromDownloads();await Install();}
         foreach(var game in games){
             try{
                 if(!File.Exists(game.Executable)){result.Missing++;RecordGameResult(game.Executable,"Missing","E_GAME_MISSING");WriteEvent("WARN","E_GAME_MISSING","Skipping a missing game or installation: "+game.Executable,null);continue;}

@@ -15,6 +15,8 @@ description: >-
 - **NVIDIA Streamline**: Consulta `NVIDIA-RTX/Streamline`, ignora builds ARM/x86/Linux/debug/symbols, extrai apenas DLLs de produção em `bin/x64` para `source/streamline/` com `.manifest.json` (hashes por DLL) e remove o ZIP do SDK após verificação.
 - **Montagem (`output/<nightly>/`)**: Combina o pacote base com `source/dlssenabler/version.dll` (copiado como `OptiScaler/dlss-enabler-headless.dll`), `source/amd_files/*.dll`, `source/streamline/`, salva o template original em `OptiScaler/OptiScaler-Tools.defaults.ini` antes de aplicar o perfil `[ini]` do TOML e grava `instalacao.json` + `OptiScaler-Tools.changelog.md`.
 
+- **DLSS Enabler nos updates (`DlssEnablerDownloads.cs`)**: `UpdateOneGame`/`UpdateAllGames` aplicam a versão mais nova achada na pasta de downloads do Windows (`.dll`/`.zip`, `ProductName` e x64 conferidos), nunca uma mais antiga. Em `TestMode` a pasta real não é lida; usar `DlssEnablerDownloadsOverride`.
+
 ## 2. Instalador Transacional e Proxies (`GameInstaller.cs`, `GameManagement.cs`)
 
 - **Worker no mesmo binário**: A instalação roda via `OptiScaler-Tools.exe --setup-worker` com lock por destino (`.optiscaler.lock`), validando que o executável do jogo é PE x64 (`0x8664`) e que nenhum caminho contém links/junções (`ReparsePoint`) ou escape de diretório (`Contained`, `SafeFiles`).

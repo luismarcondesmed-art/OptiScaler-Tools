@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 internal static partial class Program
 {
@@ -111,6 +112,8 @@ internal static partial class Program
             UpdateOneGame(gameExe, false, false, latest).GetAwaiter().GetResult();
             Check(Hash(gameEnabler) == Hash(v4),
                 "Updating OptiScaler in a game installs the updated DLSS Enabler DLL");
+
+            DlssEnablerDownloadTests(dir, gameExe, gameEnabler);
         }
         finally
         {
@@ -118,6 +121,62 @@ internal static partial class Program
             Http = savedHttp;
             Root = savedRoot;
             NoOpen = savedOpen;
+            DlssEnablerDownloadsOverride = null;
         }
+    }
+
+    // A real x64 DLL with a version resource, which PeDllFixture does not have.
+    static string VersionedDllFixture(string path, string product, string version, string platform = "x64")
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        using (var compiler = new Microsoft.CSharp.CSharpCodeProvider())
+        {
+            var options = new System.CodeDom.Compiler.CompilerParameters { OutputAssembly = path, CompilerOptions = "/platform:" + platform };
+            var built = compiler.CompileAssemblyFromSource(options, "[assembly:System.Reflection.AssemblyProduct(\"" + product + "\")][assembly:System.Reflection.AssemblyFileVersion(\"" + version + "\")]");
+            if (built.Errors.HasErrors) throw new Exception("Could not build a DLL fixture: " + built.Errors[0]);
+        }
+        return path;
+    }
+
+    static void DlssEnablerDownloadTests(string dir, string gameExe, string gameEnabler)
+    {
+        string build = Path.Combine(dir, "fixtures"), inbox = Path.Combine(dir, "browser-downloads");
+        Directory.CreateDirectory(inbox);
+        Func<string> inUse = () => { var v = DlssEnablerVersion(ResolveDlssEnablerSource()); return v == null ? null : v.ToString(); };
+        string v411 = VersionedDllFixture(Path.Combine(build, "411.dll"), "DLSS Enabler", "4.11.0.43");
+        string v500 = VersionedDllFixture(Path.Combine(build, "500.dll"), "DLSS Enabler", "5.0.0.18");
+        Action<string, string> zip = (dll, name) =>
+        {
+            using (var archive = System.IO.Compression.ZipFile.Open(Path.Combine(inbox, name), System.IO.Compression.ZipArchiveMode.Create))
+                System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(archive, dll, "version.dll");
+        };
+
+        Check(UserDownloadsFolder() == null && !RefreshDlssEnablerFromDownloads(), "Tests never read the real Downloads folder");
+        DlssEnablerDownloadsOverride = inbox;
+        zip(v411, "DLSS Enabler 4.11.0.43 TRUNK.zip");
+        string unversioned = Hash(DlssEnablerCanonicalPath);
+        Check(!RefreshDlssEnablerFromDownloads() && Hash(DlssEnablerCanonicalPath) == unversioned, "A local DLSS Enabler without a readable version is kept");
+
+        // Updating a game applies the newest download; other files in the folder are ignored.
+        UpdateDlssEnabler(v411);
+        zip(v500, "enabler.zip");
+        File.WriteAllText(Path.Combine(inbox, "broken.zip"), "unfinished download");
+        VersionedDllFixture(Path.Combine(inbox, "version.dll"), "Another mod", "9.0.0.0");
+        VersionedDllFixture(Path.Combine(inbox, "version (1).dll"), "DLSS Enabler", "8.0.0.0", "x86");
+        UpdateOneGame(gameExe, true, false).GetAwaiter().GetResult();
+        Check(inUse() == "5.0.0.18" && Hash(gameEnabler) == Hash(v500), "Updating a game installs the newest DLSS Enabler found in Downloads");
+        Check(!RefreshDlssEnablerFromDownloads() && !Directory.GetDirectories(DataRoot, "enabler-*").Any(), "An older or equal download is ignored and no temporary files remain");
+
+        // Update all does the same, from an extracted folder too.
+        string v501 = VersionedDllFixture(Path.Combine(inbox, "DLSS Enabler 5.0.1", "version.dll"), "DLSS Enabler", "5.0.1.0");
+        UpdateAllGames(true, false).GetAwaiter().GetResult();
+        Check(inUse() == "5.0.1.0" && Hash(gameEnabler) == Hash(v501), "Update all installs a newer DLSS Enabler from an extracted download");
+
+        // Going back by hand is respected until something newer than the rejected version arrives.
+        UpdateDlssEnabler(v411);
+        Check(!RefreshDlssEnablerFromDownloads() && inUse() == "4.11.0.43", "An older DLSS Enabler chosen by hand is not replaced by the version it replaced");
+        VersionedDllFixture(Path.Combine(inbox, "dlss-enabler-headless.dll"), "DLSS Enabler", "5.0.2.0");
+        UpdateOneGame(gameExe, true, false, LatestBuild()).GetAwaiter().GetResult();
+        Check(inUse() == "5.0.2.0" && DlssEnablerVersion(gameEnabler).ToString() == "5.0.2.0", "Updating a game to a chosen nightly also applies a newer DLSS Enabler");
     }
 }

@@ -123,6 +123,8 @@ internal static partial class Program
         if (!IsAmd64Dll(full))
             throw new AppError("E_SOURCE_ENABLER", 53, "Select a valid 64-bit Windows DLL (version.dll or dlss-enabler-headless.dll) from DLSS Enabler.");
 
+        string replaced = ResolveDlssEnablerSource();
+        var previousVersion = replaced == null ? null : DlssEnablerVersion(replaced);
         Directory.CreateDirectory(DlssEnablerFolder);
         string target = DlssEnablerCanonicalPath;
         if (!string.Equals(full, Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
@@ -148,6 +150,7 @@ internal static partial class Program
 
         string sha256 = Hash(target);
         string version = ReadDllVersion(target);
+        RememberDlssEnablerChoice(previousVersion, DlssEnablerVersion(target));
         long size = new FileInfo(target).Length;
         bool syncedLatest = false;
         string latestName = null;

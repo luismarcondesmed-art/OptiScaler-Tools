@@ -112,6 +112,8 @@ In PowerShell, pipe the windowed EXE to `Out-Host` to wait for it:
 
 Streamline is fetched from `NVIDIA-RTX/Streamline`. ARM/aarch64, x86/Win32, Linux, macOS, debug, source, and symbol packages are excluded. Only production DLLs directly in `bin/x64` are extracted. The cache is checked against asset identity and per-DLL hashes. A local fallback is reported as a warning; a fallback with known hash mismatches is rejected.
 
+Updating games (**Update**, **Update all** or `--update-all`) also updates DLSS Enabler. The app looks in your Windows Downloads folder for a DLSS Enabler `.dll` or `.zip`, including folders with "enabler" in their name, and uses the newest x64 build if it is newer than `source/dlssenabler/version.dll`. It does not download DLSS Enabler: the official builds are on Nexus Mods and need an account. If you go back to an older version by hand, only something newer than the version you left is applied automatically. The DLL is not digitally signed, so the app checks its product name, version and architecture, not who made it: keep only copies you trust in Downloads. Path Tracing packages keep the files they came with.
+
 The package receives the local DLSS Enabler and AMD files, Streamline, and the selected TOML profile. The previous package is retained if preparation fails. Rebuilding the same nightly regenerates its files; manual modifications in that output folder may be replaced. Other nightly folders are retained.
 
 On the Install page, select the actual Windows x64 game executable and close the game before installing. Automatic mode chooses the first available method:

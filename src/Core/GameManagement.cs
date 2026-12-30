@@ -67,8 +67,13 @@ internal static partial class Program {
             WriteEvent("WARN","W_BYPASS_REINSTALL","Bypassing missing installation manifest and repairing "+Path.GetFileName(executable)+".",new{executable=executable,proxy=m.proxy});
         }
         if(prepare && (requestedPackage=="" || requestedPackage==null && !UsesPathTracingPackage(m)))
-            using(var gate=AcquireLock())await Install();
+            using(var gate=AcquireLock()){RefreshDlssEnablerFromDownloads();await Install();}
         string package=GameUpdatePackage(m,requestedPackage);
+        // A chosen official nightly is not rebuilt, but it still receives the current DLSS Enabler.
+        if(prepare && !string.IsNullOrEmpty(requestedPackage)) {
+            var chosen=ReadPreparedPackage(package);
+            if(chosen!=null && !chosen.IsPathTracing)using(var gate=AcquireLock())RefreshDlssEnablerFromDownloads();
+        }
         string folder=Path.GetDirectoryName(executable);
         bool hasIni=File.Exists(Path.Combine(folder,"OptiScaler.ini"))||File.Exists(Path.Combine(GameProfileDirectory(executable),"OptiScaler.ini"));
         bool preserve=forceReinstall?hasIni:true;
