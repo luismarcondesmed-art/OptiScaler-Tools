@@ -63,7 +63,7 @@ internal static partial class Program
             folder.Click+=(s,e)=>autosave(()=>{openAfter.IsChecked=folder.IsChecked;SavePreferences();});startup.Children.Add(folder);
             checkUpdates.Click+=(s,e)=>autosave(()=>SaveSettings(new System.Collections.Generic.Dictionary<string,string>{{"app.check_updates",checkUpdates.IsChecked==true?"true":"false"}}));startup.Children.Add(checkUpdates);
             download.Click+=(s,e)=>force.IsChecked=download.IsChecked;startup.Children.Add(download);
-            // Package preparation is plumbing: it happens automatically, so it lives here instead of the sidebar.
+            // Package preparation is plumbing: it happens automatically, so it lives here instead of the top bar.
             string preparedPackage=LatestBuild(),knownNightly=LatestKnownNightly();
             string preparedName=preparedPackage==null?null:Path.GetFileName(preparedPackage);
             var componentRow=new DockPanel{Margin=new Thickness(0,8,0,0)};

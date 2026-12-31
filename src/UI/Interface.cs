@@ -53,12 +53,12 @@ internal static partial class Program
             using(var theme=typeof(Program).Assembly.GetManifestResourceStream("Theme.xaml"))Resources.MergedDictionaries.Add((ResourceDictionary)XamlReader.Load(theme));
             InitializeMotion();
             canvas.ColumnDefinitions.Add(new ColumnDefinition());canvas.RowDefinitions.Add(new RowDefinition{Height=new GridLength(80)});canvas.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});Content=canvas;
-            BuildSidebar();
+            BuildTopBar();
             var right=new Grid();right.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});right.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             // The content is one opaque layer with a rounded corner on top of the window material, as in Windows 11 apps.
             // Being opaque, it can also ask for ClearType, which WPF turns off for windows with a transparent background.
             var layers=new Grid();layers.Children.Add(contentBackdrop);layers.Children.Add(right);
-            contentBackdrop.SizeChanged+=(s,e)=>{contentBackdrop.Clip=new RectangleGeometry(new Rect(0,0,contentBackdrop.ActualWidth+40,contentBackdrop.ActualHeight+40),9,9);PlaceOverArtwork();};
+            contentBackdrop.SizeChanged+=(s,e)=>{contentBackdrop.Clip=new RectangleGeometry(new Rect(0,0,contentBackdrop.ActualWidth+40,contentBackdrop.ActualHeight+40),contentLayer.CornerRadius.TopLeft,contentLayer.CornerRadius.TopLeft);PlaceOverArtwork();};
             contentLayer=new Border{Child=layers,CornerRadius=new CornerRadius(10,0,0,0),BorderThickness=new Thickness(1,1,0,0)};
             contentLayer.SetResourceReference(Border.BackgroundProperty,"BgPrimary");contentLayer.SetResourceReference(Border.BorderBrushProperty,"BorderSubtle");RenderOptions.SetClearTypeHint(contentLayer,ClearTypeHint.Enabled);
             Grid.SetRow(contentLayer,1);Grid.SetColumn(contentLayer,1);canvas.Children.Add(contentLayer);
@@ -66,7 +66,7 @@ internal static partial class Program
             var footer=new Grid{Margin=new Thickness(24,0,24,16)};footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});footer.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             progress.IsIndeterminate=true;progress.Visibility=Visibility.Hidden;progress.Margin=new Thickness(0,0,0,8);System.Windows.Automation.AutomationProperties.SetName(progress,"Operation in progress");footer.Children.Add(progress);
             status.Text="";status.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");status.FontSize=14;status.TextTrimming=TextTrimming.CharacterEllipsis;
-            statusGlyph.FontFamily=SidebarIconFont;statusGlyph.FontSize=14;statusGlyph.Margin=new Thickness(0,1,8,0);statusGlyph.VerticalAlignment=VerticalAlignment.Center;statusGlyph.Visibility=Visibility.Collapsed;
+            statusGlyph.FontFamily=IconFont;statusGlyph.FontSize=14;statusGlyph.Margin=new Thickness(0,1,8,0);statusGlyph.VerticalAlignment=VerticalAlignment.Center;statusGlyph.Visibility=Visibility.Collapsed;
             var statusLine=new DockPanel();statusLine.Children.Add(statusGlyph);statusLine.Children.Add(status);Grid.SetRow(statusLine,1);footer.Children.Add(statusLine);
             System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock)).AddValueChanged(status,(s,e)=>{if(!settingStatus)ApplyStatusKind(null);});Grid.SetRow(footer,1);right.Children.Add(footer);
             BuildUpdatePage();BuildInstallPage();BuildEditorPage();BuildLogsPage();BuildLibraryPage();BuildChangelogPage();SelectPage(4);
@@ -93,7 +93,7 @@ internal static partial class Program
             var page=new Grid{Margin=new Thickness(24,16,24,12),Visibility=Visibility.Collapsed};
             page.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
             page.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
-            var heading=SectionHeading(title,SidebarGlyphs[pages.Count],24);
+            var heading=SectionHeading(title,PageGlyphs[pages.Count],24);
             var titles=Column();titles.Margin=new Thickness(0,0,0,16);titles.Children.Add(heading);
             var caption=MutedText(subtitle,14);caption.Margin=new Thickness(32,2,0,0);titles.Children.Add(caption);pageSubtitles.Add(caption);
             heading.ToolTip=subtitle;
@@ -162,7 +162,19 @@ internal static partial class Program
         void RefreshGames(){
             if(updateAll==null)return;string selected=(gameList.SelectedItem as InstalledGame)==null?null:((InstalledGame)gameList.SelectedItem).Executable;
             var refreshWatch=Stopwatch.StartNew();
-            try{var allGames=ReadLibrary().games;var games=allGames.Where(x=>string.IsNullOrWhiteSpace(gameSearch.Text)||(x.Name+" "+x.Executable+" "+x.OptiScaler).IndexOf(gameSearch.Text,StringComparison.OrdinalIgnoreCase)>=0).OrderBy(x=>x.Name,StringComparer.OrdinalIgnoreCase).ToList();gameList.ItemsSource=games;int updates=games.Count(x=>x.UpdateAvailable);gameCount.Text=games.Count==0?"No games found":games.Count+(games.Count==1?" game":" games")+(updates==0?"":"  ·  "+updates+(updates==1?" update available":" updates available"));gameList.SelectedItem=games.FirstOrDefault(x=>x.Executable==selected)??games.FirstOrDefault();RefreshGameSelection();updateAll.IsEnabled=!busy&&games.Count>0;if(removeMissing!=null)removeMissing.IsEnabled=!busy&&allGames.Any(x=>!File.Exists(x.Executable));foreach(var game in games)AutoGameTitle(game);Usage("perf","refresh-games",refreshWatch.Elapsed.TotalMilliseconds,new{items=games.Count});}
+            try{
+                var allGames=ReadLibrary().games;
+                var found=allGames.Where(x=>(string.IsNullOrWhiteSpace(gameSearch.Text)||(x.Name+" "+x.Executable+" "+x.OptiScaler).IndexOf(gameSearch.Text,StringComparison.OrdinalIgnoreCase)>=0)
+                    &&(gameFilter=="updates"?x.UpdateAvailable:gameFilter!="attention"||x.NeedsAttention));
+                // UpdatedUtc is a round-trip UTC date, so text order is date order.
+                var games=(gameSort=="updated"?found.OrderByDescending(x=>x.UpdatedUtc??"",StringComparer.Ordinal).ThenBy(x=>x.Name,StringComparer.OrdinalIgnoreCase):found.OrderBy(x=>x.Name,StringComparer.OrdinalIgnoreCase)).ToList();
+                gameList.ItemsSource=games;int updates=allGames.Count(x=>x.UpdateAvailable);
+                gameCount.Text=(games.Count==allGames.Count?"":games.Count+" of ")+allGames.Count+(allGames.Count==1?" game":" games")+(updates==0?"":"  ·  "+updates+(updates==1?" update available":" updates available"));
+                gameList.SelectedItem=games.FirstOrDefault(x=>x.Executable==selected)??games.FirstOrDefault();RefreshGameSelection();
+                string all=updates==0?"Update all":"Update all ("+updates+")";updateAll.Content=ActionLabel(all);System.Windows.Automation.AutomationProperties.SetName(updateAll,all);
+                updateAll.IsEnabled=!busy&&allGames.Count>0;if(removeMissing!=null)removeMissing.IsEnabled=!busy&&allGames.Any(x=>!File.Exists(x.Executable));
+                foreach(var game in games)AutoGameTitle(game);Usage("perf","refresh-games",refreshWatch.Elapsed.TotalMilliseconds,new{items=games.Count});
+            }
             catch(Exception e){gameCount.Text=ErrorCode(e)+": "+DescribeException(e);updateAll.IsEnabled=false;if(removeMissing!=null)removeMissing.IsEnabled=false;}
         }
         ComboBox Field(ProfileField field){
@@ -480,7 +492,7 @@ internal static partial class Program
             SetChoice(managedProxy,"winmm");await ManageSelected("proxy");Check(ReadGameManifest(folder).proxy=="winmm"&&File.ReadAllText(path).Contains("Enabled=false"),"Per-game proxy changes work through the interface without replacing the INI");
             await ManageSelected("update");Check(ReadGameManifest(folder).proxy=="winmm"&&new IniDocument(path).Get("FrameGen","Enabled")=="false","Per-game update works through the interface and preserves its loader and INI");
             Capture(FilePath.Combine(CaptureDir,"interface-installed-games.png"));
-            Check(canvas.RowDefinitions.Count==2&&canvas.ColumnDefinitions.Count==2&&canvas.ColumnDefinitions[0].Width.Value==ExpandedSidebarWidth&&gameHero.Children.Count>0&&heroActions.Count==(SelectedGame().PrimaryAction=="configure"?2:3)&&Convert.ToString(((Button)heroActions[0]).Content)==SelectedGame().PrimaryLabel,"The expanded sidebar and selected-game panel expose the contextual next step and Manage game");
+            Check(gamePane.IsVisible&&!gamePane.IsDescendantOf(contentLayer)&&gameHero.Children.Count>0&&heroActions.Count==(SelectedGame().PrimaryAction=="configure"?2:3)&&Convert.ToString(((Button)heroActions[0]).Content)==SelectedGame().PrimaryLabel,"The game list sits outside the content and the selected game offers its next step and Manage");
             var sampleGame=SelectedGame();Directory.CreateDirectory(GameProfileDirectory(sampleGame.Executable));
             using(var sample=new System.Drawing.Bitmap(1200,400)){using(var graphics=System.Drawing.Graphics.FromImage(sample)){using(var sky=new System.Drawing.Drawing2D.LinearGradientBrush(new System.Drawing.Rectangle(0,0,1200,400),System.Drawing.Color.FromArgb(28,58,110),System.Drawing.Color.FromArgb(214,112,60),20f))graphics.FillRectangle(sky,0,0,1200,400);graphics.FillEllipse(new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(255,236,200)),760,70,140,140);graphics.FillRectangle(new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(22,26,40)),0,300,1200,100);graphics.FillPolygon(new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(40,44,64)),new[]{new System.Drawing.Point(300,300),new System.Drawing.Point(520,150),new System.Drawing.Point(740,300)});}sample.Save(GameArtworkPath(sampleGame),System.Drawing.Imaging.ImageFormat.Png);}heroSignature=null;RenderGameHero(sampleGame);UpdateLayout();
             PumpDispatcher();UpdateLayout();
@@ -490,11 +502,11 @@ internal static partial class Program
                   &&backdropBitmap.PixelWidth==1200&&Math.Abs(contentBackdrop.ActualWidth-host.ActualWidth)<2&&Math.Abs(backdropImage.ActualWidth-contentBackdrop.ActualWidth)<2
                   &&Math.Abs(backdropImage.ActualHeight*1200/400.0-backdropImage.ActualWidth)<3&&backdropImage.ActualHeight<contentBackdrop.ActualHeight*0.6,
                   "Library artwork spans the content width at its own aspect ratio and native resolution, without cropping, zooming or blur");
-            var bottomFade=backdropImage.OpacityMask as LinearGradientBrush;var listFade=backdropArt.OpacityMask as LinearGradientBrush;
+            var bottomFade=backdropImage.OpacityMask as LinearGradientBrush;
             Check(bottomFade!=null&&bottomFade.GradientStops.First().Color.A==255&&bottomFade.GradientStops.Last().Color.A==0&&bottomFade.GradientStops.Count(x=>x.Color.A==255)>=2
-                  &&listFade!=null&&listFade.GradientStops.All(x=>x.Color.A>=128)&&listFade.GradientStops.Last().Color.A==255
+                  &&backdropArt.OpacityMask==null
                   &&!VisualChildren<Image>(gameHero).Any()&&!VisualChildren<Border>(gameHero).Any(x=>x.OpacityMask!=null||x.Background is LinearGradientBrush),
-                  "Only the art's lower edge dissolves into the window; it keeps its colours, softened at most by half under the game list");
+                  "Only the art's lower edge dissolves into the window; the rest keeps its own colours");
             var heroText=VisualChildren<TextBlock>(gameHero).FirstOrDefault(x=>x.Text==sampleGame.Name);double heroTextY=heroText==null?-1:heroText.TranslatePoint(new Point(),contentBackdrop).Y;
             Check(FontFamily.Source.IndexOf("Google Sans",StringComparison.OrdinalIgnoreCase)>=0&&heroText!=null&&heroText.FontSize>=34&&heroText.Effect is System.Windows.Media.Effects.DropShadowEffect&&((System.Windows.Media.Effects.DropShadowEffect)heroText.Effect).Color==Token("BgPopup").Color
                   &&heroText.TranslatePoint(new Point(),gameHero).X<gameHero.ActualWidth*0.45&&heroTextY>BackdropHeight()*0.55&&heroTextY<BackdropHeight(),
@@ -515,12 +527,18 @@ internal static partial class Program
             var cardButtons=VisualChildren<Button>(gameList).Where(x=>x.Tag is string).ToList();
             Func<string,bool> hasButton=label=>VisualChildren<Button>(gameWorkflow).Any(b=>Convert.ToString(b.ToolTip)==label||Convert.ToString(b.Content)==label||VisualChildren<TextBlock>(b).Any(t=>t.Text!=null&&t.Text.Contains(label)));
             Func<string> checkedTab=()=>VisualChildren<RadioButton>(gameWorkflow).Where(x=>x.IsChecked==true).Select(x=>Convert.ToString(x.Content)).FirstOrDefault();
-            Check(selectedGame.PrimaryAction=="configure"&&cardButtons.Select(x=>Convert.ToString(x.Tag)).SequenceEqual(new[]{"configure","open"})&&cardButtons.All(x=>x.Content is TextBlock&&((TextBlock)x.Content).Text==System.Windows.Automation.AutomationProperties.GetName(x)),"Game cards show the contextual next step and Manage, both labelled");
-            cardButtons.First(x=>Convert.ToString(x.Tag)=="open").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
-            Check(gameList.ItemTemplate.Triggers.OfType<DataTrigger>().Any(x=>((System.Windows.Data.Binding)x.Binding).Path.Path=="IsMouseOver"),"Game cards expose their action buttons on hover, with keyboard and selection fallbacks");
-            Check(gameViews.Children[1].Visibility==Visibility.Visible&&libraryHome.Visibility==Visibility.Collapsed&&managedPackage.IsVisible&&checkedTab()=="Overview"&&VisualChildren<RadioButton>(gameWorkflow).Select(x=>Convert.ToString(x.Content)).SequenceEqual(new[]{"Overview","Configuration","Installation","Appearance & files"}),"Manage opens the game page on its Overview tab without changing files");
-            cardButtons.First(x=>Convert.ToString(x.Tag)=="configure").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));UpdateLayout();
-            Check(checkedTab()=="Configuration"&&gameEditors.Count>0&&gameEditors.Values.All(x=>x.IsVisible),"The card's Configure action opens the game's Configuration tab");
+            Check(selectedGame.PrimaryAction=="configure"&&cardButtons.All(x=>!x.IsVisible),"A game that needs nothing shows no action in its row");
+            Func<ItemsControl,string[]> entries=menu=>menu.Items.OfType<MenuItem>().Select(x=>Convert.ToString(x.Header)).ToArray();
+            var rowMenu=new ContextMenu();FillGameMenu(rowMenu,selectedGame,true);var manage=heroActions.OfType<Button>().Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Manage game");
+            manage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(entries(rowMenu).SequenceEqual(new[]{"Configure","Open game page","Installation","Appearance & files","Edit INI file","Open folder","Remove from list…"})&&entries(manage.ContextMenu).SequenceEqual(entries(rowMenu).Skip(1)),"The row's menu and Manage list the same labelled commands");
+            foreach(string theme in new[]{"dark","light"}){string savedTheme=harborPreference;harborPreference=theme;ApplyHarborTheme();manage.ContextMenu.UpdateLayout();PumpDispatcher();CaptureVisual(manage.ContextMenu,FilePath.Combine(CaptureDir,"interface-manage-menu-"+theme+".png"));harborPreference=savedTheme;ApplyHarborTheme();}
+            manage.ContextMenu.IsOpen=false;
+            Action<string> choose=label=>rowMenu.Items.OfType<MenuItem>().First(x=>Convert.ToString(x.Header)==label).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            choose("Open game page");UpdateLayout();
+            Check(gameViews.Children[1].Visibility==Visibility.Visible&&libraryHome.Visibility==Visibility.Collapsed&&!gamePane.IsVisible&&managedPackage.IsVisible&&checkedTab()=="Overview"&&VisualChildren<RadioButton>(gameWorkflow).Select(x=>Convert.ToString(x.Content)).SequenceEqual(new[]{"Overview","Configuration","Installation","Appearance & files"}),"Open game page shows the Overview tab at full width without changing files");
+            choose("Configure");UpdateLayout();
+            Check(checkedTab()=="Configuration"&&gameEditors.Count>0&&gameEditors.Values.All(x=>x.IsVisible),"The row's Configure opens the game's Configuration tab");
             OpenGameAction(selectedGame,"proxy");UpdateLayout();
             var installationChecks=VisualChildren<CheckBox>(gameWorkflow).Select(x=>System.Windows.Automation.AutomationProperties.GetName(x)).ToList();
             Check(checkedTab()=="Installation"&&managedProxy.IsVisible&&installationChecks.Contains("Repair loader bypass")&&installationChecks.Contains("Force remove modified files bypass")&&new[]{"Apply load method","Check and update","Reinstall","Remove OptiScaler"}.All(hasButton),"The Installation tab gathers load method, OptiPatcher, reinstall and removal with their bypass options");Capture(FilePath.Combine(CaptureDir,"interface-game-installation.png"));

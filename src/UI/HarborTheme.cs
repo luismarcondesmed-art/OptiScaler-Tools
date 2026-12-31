@@ -148,21 +148,14 @@ internal static partial class Program {
                 }
             }
             Resources["HarborPrimaryForeground"]=new SolidColorBrush(harborAccentText);
-            // Mica shows wherever nothing is painted: the title bar and the navigation pane around the opaque content layer.
+            // Mica shows wherever nothing is painted: the top bar and the game list around the opaque content layer.
+            ApplyTopBar(harborMica);
             canvas.Background=harborMica?Brushes.Transparent:Token("BgSidebar");
             if(Application.Current!=null)foreach(Window child in Application.Current.Windows)if(child!=this)ApplyWindowChrome(child);
         }
         readonly Dictionary<string,string> harborSources=new Dictionary<string,string>();
         internal void TestHarborThemes(){
-            ToggleSidebar();UpdateLayout();
-            Check(harborCollapse.ActualWidth>=44&&System.Windows.Automation.AutomationProperties.GetName(harborCollapse)=="Expand navigation"&&sidebarSettingsLabel.Visibility==Visibility.Collapsed,"Compact navigation keeps a named expand button");
-            Capture(Path.Combine(CaptureDir,"interface-sidebar-collapsed.png"));
-            Check(canvas.ColumnDefinitions[0].Width.Value==CompactSidebarWidth&&sidebarLabels.All(x=>x.Visibility==Visibility.Collapsed),"Compact navigation retains icons only");
-            ToggleSidebar();
-            Check(canvas.ColumnDefinitions[0].Width.Value==ExpandedSidebarWidth&&sidebarLabels.All(x=>x.Visibility==Visibility.Visible),"Expanded navigation shows labels");
-            sidebarOverride=null;
-            ApplySidebarMode();
-            Check(((Grid)libraryHome).Children.OfType<GridSplitter>().Any(),"Game list divider exposes a draggable splitter");
+            Check(canvas.Children.OfType<GridSplitter>().Single()==gamePaneDivider&&canvas.ColumnDefinitions[0].MinWidth>=264,"The game list can be resized within limits");
             var regular=new Typeface(FontFamily,FontStyles.Normal,FontWeights.Normal,FontStretches.Normal);
             var medium=new Typeface(FontFamily,FontStyles.Normal,FontWeights.Medium,FontStretches.Normal);
             var bold=new Typeface(FontFamily,FontStyles.Normal,FontWeights.Bold,FontStretches.Normal);
@@ -181,9 +174,9 @@ internal static partial class Program {
                 var sidebar=((SolidColorBrush)FindResource("BgSidebar")).Color;
                 var primary=((SolidColorBrush)FindResource("BgPrimary")).Color;
                 var popup=((SolidColorBrush)FindResource("BgPopup")).Color;
-                Check(Token("TextPrimary").Color!=Token("BgPrimary").Color&&elevated!=surface&&sidebar!=primary,"Harbor preserves distinct semantic surface, border and sidebar tokens in "+mode);
+                Check(Token("TextPrimary").Color!=Token("BgPrimary").Color&&elevated!=surface&&sidebar!=primary,"Harbor preserves distinct semantic surface, border and window tokens in "+mode);
                 Check(new[]{primary,surface,elevated,popup}.All(x=>x.A==255)&&((SolidColorBrush)contentLayer.Background).Color==primary,"Content, cards and popups stay opaque in "+mode);
-                if(harborMica) Check(Background==Brushes.Transparent&&canvas.Background==Brushes.Transparent&&navigationPane.Background==null&&contentLayer.CornerRadius.TopLeft>0,"Mica shows only through the title bar and the navigation pane in "+mode);
+                if(harborMica) Check(Background==Brushes.Transparent&&canvas.Background==Brushes.Transparent&&topBar.Background==null&&((Panel)gamePane).Background==null,"Mica shows only through the top bar and the game list in "+mode);
                 foreach(string accent in new[]{"#FF0078D4","#FFFFB900","#FFE81123","#FF000000","#FFFFFFFF","#FF636FAA"}){
                     UpdateAccent((Color)ColorConverter.ConvertFromString(accent));
                     Check(new[]{"BgPrimary","BgSurface","BgElevated","BgHover"}.All(x=>ContrastRatio(harborAccent,SolidColor(x,harborLight))>=4.5)&&ContrastRatio(harborAccentText,harborAccent)>=4.5&&ContrastRatio(harborAccent,harborAccentSoft)>=4,"Windows accent "+accent+" stays readable in "+mode);

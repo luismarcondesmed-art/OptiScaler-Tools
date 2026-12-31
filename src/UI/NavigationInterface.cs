@@ -11,63 +11,57 @@ internal static partial class Program
 {
     sealed partial class MainWindow
     {
-        const double ExpandedSidebarWidth = 240;
-        const double CompactSidebarWidth = 72;
-        const double CompactSidebarThreshold = 1120;
-        static readonly int[] SidebarOrder = { 4, 1, 5, 2, 3, 0 };
-        // Components (page 0) lives in Settings and Alt+2; its sidebar item stays in the radio group but is hidden.
-        static readonly int[] SidebarKeyboardOrder = { 4, 1, 5, 2, 3 };
-        static readonly string[] SidebarLabels = { "Components", "Add a game", "INI editor", "Activity", "Games", "Changelog" };
-        static readonly string[] SidebarGlyphs = { "\uE74C", "\uE710", "\uE9E9", "\uE81C", "\uE7FC", "\uE789" };
-        static readonly string[] SidebarShortcuts = { "Alt+2", "Alt+3", "Alt+4", "Alt+5", "Alt+1", "Alt+6" };
-        static readonly FontFamily SidebarIconFont = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
+        const double TopBarHeight = 48;
+        // Room Windows needs for its own minimise, maximise and close buttons.
+        const double CaptionButtonsWidth = 146;
+        // Components (page 0) opens from Settings and Add a game (page 1) from the game list. Their items stay in the
+        // radio group, hidden, so SelectPage treats every page alike.
+        static readonly int[] NavigationOrder = { 4, 5, 2, 3 };
+        static readonly string[] PageLabels = { "Components", "Add a game", "INI editor", "Activity", "Games", "Changelog" };
+        static readonly string[] PageGlyphs = { "\uE74C", "\uE710", "\uE9E9", "\uE81C", "\uE7FC", "\uE789" };
+        static readonly string[] PageShortcuts = { "Alt+2", "Alt+3", "Alt+4", "Alt+5", "Alt+1", "Alt+6" };
+        static readonly FontFamily IconFont = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
 
-        readonly StackPanel sidebarSections = new StackPanel();
-        readonly TextBlock[] sidebarLabels = new TextBlock[6];
-        Border navigationPane;
-        readonly TextBlock[] sidebarHeadings = new TextBlock[2];
-        Button harborCollapse;
-        TextBlock sidebarSettingsLabel;
-        bool sidebarCollapsed;
-        bool? sidebarOverride;
+        readonly DockPanel topBar = new DockPanel { Height = TopBarHeight, LastChildFill = false };
+        readonly StackPanel navigationItems = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        FrameworkElement gamePane;
+        GridSplitter gamePaneDivider;
+        Button paneToggle;
+        Image appMark;
+        double gamePaneWidth = 304;
+        bool gamePaneHidden;
 
-        void BuildSidebar()
+        // The top bar is the window's title bar: pages on the left, app-wide commands on the right.
+        void BuildTopBar()
         {
-            canvas.ColumnDefinitions[0].Width = new GridLength(ExpandedSidebarWidth);
+            canvas.ColumnDefinitions[0].Width = new GridLength(0);
             canvas.ColumnDefinitions.Add(new ColumnDefinition());
-            canvas.RowDefinitions[0].Height = new GridLength(0);
+            canvas.RowDefinitions[0].Height = GridLength.Auto;
+            Grid.SetColumnSpan(topBar, 2);
 
-            var pane = new Grid { Margin = new Thickness(8, 2, 8, 10) };
-            pane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            pane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            pane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12), LastChildFill = false };
-            harborCollapse = new Button
-            {
-                Content = SidebarGlyph("\uE700"),
-                Style = (Style)FindResource("SidebarAction"),
-                Width = 48,
-                Height = 44
-            };
-            harborCollapse.Click += (s,e) => ToggleSidebar();
-            DockPanel.SetDock(harborCollapse, Dock.Left);
-            header.Children.Add(harborCollapse);
-            pane.Children.Add(header);
+            // One slot: the list button on the library, the app's icon elsewhere, so the pages never shift.
+            var lead = new Grid { Width = 44, Margin = new Thickness(8, 0, 4, 0) };
+            paneToggle = new Button { Content = IconGlyph("\uE700"), Style = (Style)FindResource("IconCommand"), Width = 40, VerticalAlignment = VerticalAlignment.Center };
+            paneToggle.Click += (s,e) => ToggleGamePane();
+            AutomationProperties.SetAcceleratorKey(paneToggle, "Ctrl+B");
+            appMark = new Image { Source = Icon, Width = 18, Height = 18, Visibility = Visibility.Collapsed };
+            lead.Children.Add(paneToggle);
+            lead.Children.Add(appMark);
+            topBar.Children.Add(lead);
 
-            for (int i = 0; i < SidebarLabels.Length; i++)
+            for (int i = 0; i < PageLabels.Length; i++)
             {
                 int index = i;
                 var item = new RadioButton
                 {
                     GroupName = "Navigation",
-                    Style = (Style)FindResource("SidebarItem"),
-                    ToolTip = SidebarLabels[i] + "  (" + SidebarShortcuts[i] + ")"
+                    Style = (Style)FindResource("TopNavItem"),
+                    ToolTip = PageLabels[i] + "  (" + PageShortcuts[i] + ")"
                 };
                 TextBlock label;
-                item.Content = SidebarItemContent(SidebarGlyphs[i], SidebarLabels[i], out label);
-                sidebarLabels[i] = label;
-                AutomationProperties.SetName(item, SidebarLabels[i]);
-                AutomationProperties.SetAcceleratorKey(item, SidebarShortcuts[i]);
+                item.Content = NavigationContent(PageGlyphs[i], PageLabels[i], out label);
+                AutomationProperties.SetName(item, PageLabels[i]);
+                AutomationProperties.SetAcceleratorKey(item, PageShortcuts[i]);
                 item.Checked += (s,e) => SelectPage(index);
                 item.Click += (s,e) =>
                 {
@@ -76,66 +70,73 @@ internal static partial class Program
                 };
                 navigation.Add(item);
             }
-            AddSidebarGroup(0, "Library", 0, 2);
-            AddSidebarGroup(1, "OptiScaler", 2, 4);
-            navigation[0].Visibility = Visibility.Collapsed;
-            sidebarSections.PreviewKeyDown += NavigateSidebar;
+            foreach (int page in NavigationOrder.Concat(new[] { 0, 1 }))
+            {
+                if (!NavigationOrder.Contains(page)) navigation[page].Visibility = Visibility.Collapsed;
+                navigationItems.Children.Add(navigation[page]);
+            }
+            navigationItems.PreviewKeyDown += NavigateTopBar;
+            AutomationProperties.SetName(navigationItems, "Pages");
 
-            var footer = new StackPanel();
-            footer.Children.Add(BuildAppUpdateButton());
-            var settings = MakeButton("Settings", OpenApplicationSettings, "SidebarAction");
-            settings.Content = SidebarItemContent("\uE713", "Settings", out sidebarSettingsLabel);
+            var commands = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            commands.Children.Add(BuildAppUpdateButton());
+            TextBlock settingsLabel;
+            var settings = MakeButton("Settings", OpenApplicationSettings, "TopBarAction");
+            settings.Content = NavigationContent("\uE713", "Settings", out settingsLabel);
             settings.Margin = new Thickness(0);
             AutomationProperties.SetName(settings, "Settings");
-            footer.Children.Add(settings);
-            var scrolling = new ScrollViewer
-            {
-                Content = sidebarSections,
-                Focusable = false,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-            };
-            Grid.SetRow(scrolling, 1);
-            pane.Children.Add(scrolling);
-            Grid.SetRow(footer, 2);
-            pane.Children.Add(footer);
+            commands.Children.Add(settings);
+            DockPanel.SetDock(commands, Dock.Right);
+            // In this order Tab goes from the list button to the pages, then to the commands.
+            topBar.Children.Add(navigationItems);
+            topBar.Children.Add(commands);
 
-            // Unpainted on purpose: the pane shows the window material (Mica, or the solid fallback).
-            navigationPane = new Border { Child = pane };
-            Grid.SetRow(navigationPane, 1);
-            canvas.Children.Add(navigationPane);
-            SizeChanged += (s,e) => ApplySidebarMode();
-            ApplySidebarMode();
+            // Everything else in the bar drags the window.
+            foreach (var control in new UIElement[] { paneToggle, navigationItems, commands })
+                System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(control, true);
+            canvas.Children.Add(topBar);
+            StateChanged += (s,e) => FitMaximizedWindow();
         }
 
-        void AddSidebarGroup(int group, string title, int start, int count)
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern int GetSystemMetrics(int index);
+
+        // Windows draws its caption buttons under the content, so they only show where nothing is painted. Without the
+        // window material the canvas is solid: then the regular title bar stays and the pages sit right below it.
+        void ApplyTopBar(bool overMaterial)
         {
-            var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
-            var heading = new TextBlock
-            {
-                Text = title, FontSize = 13, FontWeight = FontWeights.Medium,
-                Margin = new Thickness(14, 0, 0, 8)
-            };
-            heading.SetResourceReference(TextBlock.ForegroundProperty, "TextMuted");
-            sidebarHeadings[group] = heading;
-            panel.Children.Add(heading);
-            for (int i = start; i < start + count; i++)
-                panel.Children.Add(navigation[SidebarOrder[i]]);
-            sidebarSections.Children.Add(panel);
+            bool joined = System.Windows.Shell.WindowChrome.GetWindowChrome(this) != null;
+            if (overMaterial != joined)
+                System.Windows.Shell.WindowChrome.SetWindowChrome(this, overMaterial ? new System.Windows.Shell.WindowChrome
+                {
+                    CaptionHeight = TopBarHeight, GlassFrameThickness = new Thickness(-1), CornerRadius = new CornerRadius(0),
+                    ResizeBorderThickness = new Thickness(6), UseAeroCaptionButtons = true
+                } : null);
+            topBar.Margin = new Thickness(0, 0, overMaterial ? CaptionButtonsWidth : 8, 0);
+            FitMaximizedWindow();
         }
 
-        TextBlock SidebarGlyph(string glyph)
+        // A maximised window reaches past the screen by its frame; with the frame gone, the content has to give that back.
+        void FitMaximizedWindow()
+        {
+            bool over = WindowState == WindowState.Maximized && System.Windows.Shell.WindowChrome.GetWindowChrome(this) != null;
+            var source = PresentationSource.FromVisual(this);
+            double scale = source == null || source.CompositionTarget == null ? 1 : source.CompositionTarget.TransformFromDevice.M11;
+            canvas.Margin = new Thickness(over ? (GetSystemMetrics(32) + GetSystemMetrics(92)) * scale : 0);
+        }
+
+        TextBlock IconGlyph(string glyph)
         {
             var icon = new TextBlock
             {
-                Text = glyph, FontFamily = SidebarIconFont, FontSize = 16,
+                Text = glyph, FontFamily = IconFont, FontSize = 16,
                 TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
-            icon.SetBinding(TextBlock.ForegroundProperty, SidebarForeground());
+            icon.SetBinding(TextBlock.ForegroundProperty, ControlForeground());
             return icon;
         }
 
-        static Binding SidebarForeground()
+        static Binding ControlForeground()
         {
             return new Binding("Foreground")
             {
@@ -143,78 +144,79 @@ internal static partial class Program
             };
         }
 
-        FrameworkElement SidebarItemContent(string glyph, string title, out TextBlock label)
+        FrameworkElement NavigationContent(string glyph, string title, out TextBlock label)
         {
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition());
-            grid.Children.Add(SidebarGlyph(glyph));
-            label = new TextBlock
-            {
-                Text = title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center,
-                TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            label.SetBinding(TextBlock.ForegroundProperty, SidebarForeground());
-            label.SetBinding(TextBlock.FontWeightProperty, new Binding("FontWeight")
-            {
-                RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Control), 1)
-            });
-            Grid.SetColumn(label, 1);
-            grid.Children.Add(label);
-            return grid;
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var icon = IconGlyph(glyph);
+            icon.Margin = new Thickness(0, 0, 8, 0);
+            row.Children.Add(icon);
+            label = new TextBlock { Text = title, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
+            label.SetBinding(TextBlock.ForegroundProperty, ControlForeground());
+            row.Children.Add(label);
+            return row;
         }
 
-        void ToggleSidebar()
+        bool OnGameLibrary { get { return pageIndex == 4 && (libraryHome == null || libraryHome.Visibility == Visibility.Visible); } }
+
+        void ToggleGamePane()
         {
-            sidebarOverride = !sidebarCollapsed;
-            ApplySidebarMode();
-            if (!sidebarCollapsed) foreach (var label in sidebarLabels.Concat(sidebarHeadings).Concat(new[] { sidebarSettingsLabel })) Motion.Fade(label, Motion.Normal);
+            if (!OnGameLibrary) return;
+            gamePaneHidden = !gamePaneHidden;
+            ArrangeGamePane();
+            UpdateContentBackdrop();
+            if (!gamePaneHidden) Motion.Fade(gamePane, Motion.Normal);
+            else if (gameList.IsKeyboardFocusWithin || gameSearch.IsKeyboardFocusWithin) paneToggle.Focus();
         }
 
-        void ApplySidebarMode()
+        // The game list belongs to the library. Every other page uses the full width.
+        void ArrangeGamePane()
         {
-            sidebarCollapsed = sidebarOverride ?? (ActualWidth > 0 && ActualWidth < CompactSidebarThreshold);
-            canvas.ColumnDefinitions[0].Width = new GridLength(sidebarCollapsed ? CompactSidebarWidth : ExpandedSidebarWidth);
-            var visibility = sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
-            sidebarSettingsLabel.Visibility = visibility;
-            foreach (var heading in sidebarHeadings) heading.Visibility = visibility;
-            foreach (var label in sidebarLabels) label.Visibility = visibility;
-            if (sidebarAppUpdateLabel != null) sidebarAppUpdateLabel.Visibility = visibility;
-            string action = sidebarCollapsed ? "Expand navigation" : "Collapse navigation";
-            harborCollapse.ToolTip = action + "  (Ctrl+B)";
-            AutomationProperties.SetName(harborCollapse, action);
-            AutomationProperties.SetAcceleratorKey(harborCollapse, "Ctrl+B");
+            if (gamePane == null) return;
+            bool library = OnGameLibrary, show = library && !gamePaneHidden;
+            var column = canvas.ColumnDefinitions[0];
+            if (gamePane.Visibility == Visibility.Visible && column.Width.Value > 0) gamePaneWidth = column.Width.Value;
+            column.MinWidth = show ? 264 : 0;
+            column.MaxWidth = show ? 480 : double.PositiveInfinity;
+            column.Width = new GridLength(show ? gamePaneWidth : 0);
+            gamePane.Visibility = gamePaneDivider.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            contentLayer.CornerRadius = new CornerRadius(show ? 10 : 0, 0, 0, 0);
+            contentLayer.BorderThickness = new Thickness(show ? 1 : 0, 1, 0, 0);
+            paneToggle.Visibility = library ? Visibility.Visible : Visibility.Collapsed;
+            appMark.Visibility = library ? Visibility.Collapsed : Visibility.Visible;
+            string action = gamePaneHidden ? "Show game list" : "Hide game list";
+            paneToggle.ToolTip = action + "  (Ctrl+B)";
+            AutomationProperties.SetName(paneToggle, action);
         }
 
-        static int SidebarKeyboardTarget(int current, Key key)
+        static int NavigationTarget(int current, Key key)
         {
-            int offset = Array.IndexOf(SidebarKeyboardOrder, current);
+            int count = NavigationOrder.Length, offset = Array.IndexOf(NavigationOrder, current);
             switch (key)
             {
-                case Key.Up: return SidebarKeyboardOrder[(offset + SidebarKeyboardOrder.Length - 1) % SidebarKeyboardOrder.Length];
-                case Key.Down: return SidebarKeyboardOrder[(offset + 1) % SidebarKeyboardOrder.Length];
-                case Key.Home: return SidebarKeyboardOrder[0];
-                case Key.End: return SidebarKeyboardOrder[SidebarKeyboardOrder.Length - 1];
+                case Key.Left: return NavigationOrder[(offset + count - 1) % count];
+                case Key.Right: return NavigationOrder[(offset + 1) % count];
+                case Key.Home: return NavigationOrder[0];
+                case Key.End: return NavigationOrder[count - 1];
                 default: return current;
             }
         }
 
-        void NavigateSidebar(object sender, KeyEventArgs e)
+        void NavigateTopBar(object sender, KeyEventArgs e)
         {
-            var item = Keyboard.FocusedElement as RadioButton;
-            int index = navigation.IndexOf(item);
+            int index = navigation.IndexOf(Keyboard.FocusedElement as RadioButton);
             if (index < 0 || Keyboard.Modifiers != ModifierKeys.None) return;
             if (e.Key == Key.Enter)
             {
                 e.Handled = true;
                 if (!busy) SelectPage(index);
             }
-            else if (e.Key == Key.Up || e.Key == Key.Down || e.Key == Key.Home || e.Key == Key.End)
+            else if (e.Key == Key.Left || e.Key == Key.Right || e.Key == Key.Home || e.Key == Key.End)
             {
                 e.Handled = true;
-                navigation[SidebarKeyboardTarget(index, e.Key)].Focus();
+                navigation[NavigationTarget(index, e.Key)].Focus();
             }
         }
+
         bool FitsClient(FrameworkElement element)
         {
             if(!element.IsVisible||element.ActualHeight<=0||element.ActualWidth<=0)return false;
@@ -229,43 +231,53 @@ internal static partial class Program
             string originalTheme = harborPreference;
             try
             {
-                Check(sidebarHeadings[0].Text == "Library" && sidebarHeadings[1].Text == "OptiScaler"
-                    && navigation.Count == 6 && navigation[0].Visibility == Visibility.Collapsed && navigation.Count(x=>x.Visibility==Visibility.Visible) == 5, "Navigation shows two library and three OptiScaler destinations; Components stays in Settings");
+                var visible = navigationItems.Children.OfType<RadioButton>().Where(x=>x.Visibility==Visibility.Visible).Select(AutomationProperties.GetName).ToArray();
+                Check(visible.SequenceEqual(new[]{"Games","Changelog","INI editor","Activity"}) && navigation.Count == 6,
+                      "The top bar shows four pages; Components opens from Settings and Add a game from the game list");
                 for (int i = 0; i < navigation.Count; i++)
                 {
                     var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(navigation[i]);
-                    Check(peer.GetName() == SidebarLabels[i]
-                        && peer.GetAcceleratorKey() == SidebarShortcuts[i], "Automation exposes " + SidebarLabels[i] + " and its shortcut");
+                    Check(peer.GetName() == PageLabels[i]
+                        && peer.GetAcceleratorKey() == PageShortcuts[i], "Automation exposes " + PageLabels[i] + " and its shortcut");
                 }
+                var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(this);
+                Check((chrome != null) == harborMica && (chrome == null || (chrome.UseAeroCaptionButtons && chrome.CaptionHeight == TopBarHeight && topBar.Margin.Right >= 138))
+                    && System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(navigationItems), "The top bar joins the title bar, keeps the Windows buttons clear and stays clickable");
 
                 Width = 1440;
                 UpdateLayout();
                 SelectPage(4);
-                Check(harborCollapse.Focus() && harborCollapse.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)) &&
-                    navigation[4].IsKeyboardFocused, "Tab moves from the menu button to the active navigation destination");
+                Check(paneToggle.Focus() && paneToggle.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)) &&
+                    navigation[4].IsKeyboardFocused, "Tab moves from the list button to the active page");
                 var source = PresentationSource.FromVisual(navigation[4]);
-                navigation[4].RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Down)
-                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
-                Check(navigation[1].IsKeyboardFocused && pageIndex == 4, "Down moves focus in visual order and leaves the current page active");
-                navigation[1].RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter)
-                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
-                Check(pageIndex == 1 && navigation[1].IsChecked == true, "Enter opens the focused destination");
-                navigation[1].RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.End)
-                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
-                Check(navigation[3].IsKeyboardFocused, "End moves keyboard focus to Activity logs");
+                Action<int,Key> press = (page,key) => navigation[page].RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                press(4, Key.Right);
+                Check(navigation[5].IsKeyboardFocused && pageIndex == 4, "Right moves focus in visual order and leaves the current page active");
+                press(5, Key.Enter);
+                Check(pageIndex == 5 && navigation[5].IsChecked == true, "Enter opens the focused page");
+                press(5, Key.End);
+                Check(navigation[3].IsKeyboardFocused, "End moves keyboard focus to Activity");
+                press(3, Key.Right);
+                Check(navigation[4].IsKeyboardFocused, "Right wraps from the last page to the first");
 
                 Width = MinWidth;
+                appUpdateButton.Visibility = Visibility.Visible;appUpdateLabel.Text = "Update to 99.99.99";
                 UpdateLayout();PumpDispatcher();
-                Check(sidebarCollapsed && sidebarLabels.All(x=>x.Visibility==Visibility.Collapsed)
-                    && navigation.All(x=>x.Focusable), "Narrow windows retain a focusable compact navigation rail");
-                ToggleSidebar();
-                Width = 1440;
-                UpdateLayout();PumpDispatcher();
-                Width = MinWidth;
-                UpdateLayout();PumpDispatcher();
-                Check(!sidebarCollapsed, "An explicit expansion survives resizing within the session");
-                sidebarOverride = null;
-                ApplySidebarMode();
+                double rightmost = navigation[3].TranslatePoint(new Point(navigation[3].ActualWidth, 0), canvas).X;
+                Check(NavigationOrder.All(x=>FitsClient(navigation[x])) && rightmost <= appUpdateButton.TranslatePoint(new Point(), canvas).X,
+                      "Pages, the app update and Settings fit side by side at the minimum width");
+                appUpdateButton.Visibility = Visibility.Collapsed;
+
+                SelectPage(4);UpdateLayout();
+                Check(gamePane.IsVisible && gamePane.ActualWidth >= 264 && host.ActualWidth > 600, "The library shows the game list beside the selected game, also at the minimum width");
+                ToggleGamePane();UpdateLayout();
+                Check(!gamePane.IsVisible && canvas.ColumnDefinitions[0].ActualWidth < 1 && AutomationProperties.GetName(paneToggle) == "Show game list", "Hiding the game list gives its width to the game and names the way back");
+                Capture(System.IO.Path.Combine(CaptureDir, "interface-game-list-hidden.png"));
+                SelectPage(3);SelectPage(4);UpdateLayout();
+                Check(!gamePane.IsVisible, "The hidden game list stays hidden while changing pages");
+                Check(FocusPageSearch() && gamePane.IsVisible && gameSearch.IsKeyboardFocused, "Searching brings the game list back");
+                SelectPage(3);UpdateLayout();
+                Check(!gamePane.IsVisible && Math.Abs(host.ActualWidth - canvas.ActualWidth) < 2 && appMark.IsVisible, "Other pages use the full width");
 
                 Height=MinHeight;
                 SelectPage(0);UpdateLayout();PumpDispatcher();
@@ -328,7 +340,7 @@ internal static partial class Program
             {
                 Width = originalWidth;Height = originalHeight;
                 harborPreference = originalTheme;ApplyHarborTheme();
-                sidebarOverride = null;ApplySidebarMode();
+                gamePaneHidden = false;ArrangeGamePane();
                 SelectPage(4);
             }
         }

@@ -110,7 +110,7 @@ internal static partial class Program
                 var run=MakeButton(outdated.Count==1?"Update game":"Update all games",async()=>await Execute("all"),"Primary");run.Margin=new Thickness(8,0,0,0);run.IsEnabled=!busy;
                 changelogActions.Add(run);tools.Children.Add(run);
             }
-            var icon=new TextBlock{Text=outdated.Count>0?"\uE896":releases.Count==0?"\uE789":"\uE73E",FontFamily=SidebarIconFont,FontSize=22,Margin=new Thickness(4,0,16,0),VerticalAlignment=VerticalAlignment.Center};
+            var icon=new TextBlock{Text=outdated.Count>0?"\uE896":releases.Count==0?"\uE789":"\uE73E",FontFamily=IconFont,FontSize=22,Margin=new Thickness(4,0,16,0),VerticalAlignment=VerticalAlignment.Center};
             icon.SetResourceReference(TextBlock.ForegroundProperty,outdated.Count>0||releases.Count==0?"Accent":"Success");row.Children.Add(icon);
             var text=Column();text.VerticalAlignment=VerticalAlignment.Center;text.Children.Add(StrongText(title,18));var explanation=MutedText(detail,14);explanation.Margin=new Thickness(0,2,0,2);text.Children.Add(explanation);text.Children.Add(notesStatus);row.Children.Add(text);
             changelogSummary.Children.Add(row);
@@ -140,7 +140,7 @@ internal static partial class Program
             var kind=ChangeKinds.First(x=>x[0]==change.Kind);
             var row=new Grid{Margin=new Thickness(0,0,0,8)};row.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(108)});row.ColumnDefinitions.Add(new ColumnDefinition());
             var label=Row();label.VerticalAlignment=VerticalAlignment.Top;
-            var glyph=new TextBlock{Text=kind[3],FontFamily=SidebarIconFont,FontSize=13,Width=22,Margin=new Thickness(0,3,0,0)};glyph.SetResourceReference(TextBlock.ForegroundProperty,kind[4]);label.Children.Add(glyph);
+            var glyph=new TextBlock{Text=kind[3],FontFamily=IconFont,FontSize=13,Width=22,Margin=new Thickness(0,3,0,0)};glyph.SetResourceReference(TextBlock.ForegroundProperty,kind[4]);label.Children.Add(glyph);
             var word=MutedText(kind[2],13);word.FontWeight=FontWeights.Medium;word.Margin=new Thickness(0,1,0,0);label.Children.Add(word);row.Children.Add(label);
             var text=Column();Grid.SetColumn(text,1);row.Children.Add(text);
             var title=new TextBlock{FontSize=14,TextWrapping=TextWrapping.Wrap,Text=change.Title};title.SetResourceReference(TextBlock.ForegroundProperty,change.Kind=="internal"?"TextMuted":"TextPrimary");

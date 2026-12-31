@@ -32,7 +32,7 @@ The source ZIP is intended for publishing source, not as a complete OptiScaler r
 
 ## Releases and in-app updates
 
-The app updates itself from the **latest** GitHub release of `luismarcondesmed-art/OptiScaler-Tools` (sidebar *Update app*, Settings → *Check for updates*, or `OptiScaler-Tools.exe --app-update`). A release is offered only when:
+The app updates itself from the **latest** GitHub release of `luismarcondesmed-art/OptiScaler-Tools` (*Update app* in the top bar, Settings → *Check for updates*, or `OptiScaler-Tools.exe --app-update`). A release is offered only when:
 
 - its tag is a version such as `v2.1.0` (date tags like `v2026.10.22` are ignored);
 - it has an asset named exactly `OptiScaler-Tools.exe` with a SHA-256 digest (GitHub computes it for uploaded assets);

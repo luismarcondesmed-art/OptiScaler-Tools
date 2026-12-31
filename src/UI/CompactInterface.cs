@@ -11,7 +11,7 @@ internal static partial class Program
         Button IconCommand(string label, string glyph, Action execute)
         {
             var button=MakeButton(label,execute,"IconCommand");
-            button.Content=SidebarGlyph(glyph);
+            button.Content=IconGlyph(glyph);
             button.Margin=new Thickness(0,0,6,0);
             AutomationProperties.SetName(button,label);
             return button;
@@ -22,7 +22,7 @@ internal static partial class Program
         {
             var button=MakeButton(name,execute,"Quiet");
             var content=new StackPanel {Orientation=Orientation.Horizontal};
-            content.Children.Add(new TextBlock {Text=glyph,FontFamily=SidebarIconFont,FontSize=14,Margin=new Thickness(0,0,8,0),
+            content.Children.Add(new TextBlock {Text=glyph,FontFamily=IconFont,FontSize=14,Margin=new Thickness(0,0,8,0),
                 VerticalAlignment=VerticalAlignment.Center});
             content.Children.Add(new TextBlock {Text=text,FontSize=14,VerticalAlignment=VerticalAlignment.Center});
             button.Content=content;
@@ -35,7 +35,7 @@ internal static partial class Program
         FrameworkElement SectionHeading(string label,string glyph,double size=16)
         {
             var header=new DockPanel();
-            var icon=new TextBlock {Text=glyph,FontFamily=SidebarIconFont,FontSize=size,Margin=new Thickness(0,0,8,0),
+            var icon=new TextBlock {Text=glyph,FontFamily=IconFont,FontSize=size,Margin=new Thickness(0,0,8,0),
                 VerticalAlignment=VerticalAlignment.Center};
             icon.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
             header.Children.Add(icon);

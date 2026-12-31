@@ -86,7 +86,7 @@ internal static partial class Program
             var body=Column();
             var heading=new DockPanel{Margin=new Thickness(0,0,0,12)};
             // The icon carries the message's meaning in shape and in its semantic colour.
-            var icon=new TextBlock{Text=DialogGlyph(kind),FontFamily=SidebarIconFont,FontSize=20,Margin=new Thickness(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
+            var icon=new TextBlock{Text=DialogGlyph(kind),FontFamily=IconFont,FontSize=20,Margin=new Thickness(0,0,12,0),VerticalAlignment=VerticalAlignment.Center};
             icon.SetResourceReference(TextBlock.ForegroundProperty,DialogToken(kind));AutomationProperties.SetName(icon,kind=="error"?"Error":kind=="warning"||kind=="destructive"?"Warning":kind=="info"?"Information":"Question");
             heading.Children.Add(icon);heading.Children.Add(StrongText(title,18));body.Children.Add(heading);
             var text=MutedText(message,14);text.Margin=new Thickness(32,0,0,20);AutomationProperties.SetName(text,message);body.Children.Add(text);

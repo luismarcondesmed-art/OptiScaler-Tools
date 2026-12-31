@@ -64,7 +64,22 @@ internal static partial class Program
                 var flagged=gameList.Items.OfType<InstalledGame>().Where(x=>x.UpdateAvailable).ToList();
                 Check(flagged.Any(x=>x.Executable==executable)&&gameCount.Text.Contains("update")&&gameCount.Text.Contains("available"),
                       "Games installed from an older nightly show Update available and the library counts them");
-                gameList.SelectedItem=flagged.First(x=>x.Executable==executable);
+                Check(VisualChildren<Button>(gameList).Count(x=>x.IsVisible&&Convert.ToString(x.Tag)=="update")==flagged.Count&&AutomationProperties.GetName(updateAll)=="Update all ("+gameList.Items.OfType<InstalledGame>().Count(x=>x.UpdateAvailable)+")",
+                      "Only rows with an update show the arrow, and Update all says how many there are");
+                int everyGame=gameList.Items.Count;gameFilter="attention";RefreshGames();UpdateLayout();
+                Check(gameList.Items.OfType<InstalledGame>().All(x=>x.NeedsAttention)&&gameCount.Text.Contains(" of "+everyGame+" "),"The list can show only the games that need attention and says how many are hidden");
+                if(gameList.Items.Count==0)
+                {
+                    Check(VisualChildren<TextBlock>(gameHero).Any(x=>x.Text=="No game needs attention.")&&Convert.ToString(((Button)heroActions[0]).Content)=="Show all games","An empty filter explains itself and offers every game again");
+                    heroActions[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+                gameFilter="all";gameSort="updated";RefreshGames();
+                var dates=gameList.Items.OfType<InstalledGame>().Select(x=>x.UpdatedUtc??"").ToList();
+                Check(gameList.Items.Count==everyGame&&dates.SequenceEqual(dates.OrderByDescending(x=>x,StringComparer.Ordinal)),"The list can put the most recently updated game first");
+                var viewMenu=new ContextMenu();FillViewMenu(viewMenu);
+                Check(viewMenu.Items.OfType<MenuItem>().Where(x=>AutomationProperties.GetItemStatus(x)=="Selected").Select(x=>Convert.ToString(x.Header)).SequenceEqual(new[]{"All games","Sort by last update"}),"The filter menu marks the current choices");
+                gameSort="name";RefreshGames();UpdateLayout();PumpDispatcher();
+                gameList.SelectedItem=gameList.Items.OfType<InstalledGame>().First(x=>x.Executable==executable);
                 UpdateLayout();PumpDispatcher();
                 Check(VisualChildren<TextBlock>(this).Any(x=>x.IsVisible&&x.Text!=null&&x.Text.Contains("Update available")&&x.Text.Contains(newer)),
                       "The selected game's header names the newer nightly that is available");
@@ -228,9 +243,9 @@ internal static partial class Program
             Func<Task> settle=async()=>{for(int attempt=0;attempt<20&&!busy;attempt++)await Task.Delay(10);for(int attempt=0;attempt<500&&busy;attempt++)await Task.Delay(20);};
 
             SelectPage(0);UpdateLayout();
-            Check(pageIndex==0&&pages[0].IsVisible&&VisualChildren<TextBlock>(pages[0]).Any(x=>x.Text=="Components")&&!navigation[0].IsVisible,"Components opens as a page without a sidebar entry");
+            Check(pageIndex==0&&pages[0].IsVisible&&VisualChildren<TextBlock>(pages[0]).Any(x=>x.Text=="Components")&&!navigation[0].IsVisible,"Components opens as a page without a place in the top bar");
             navigation[4].IsChecked=true;UpdateLayout();
-            Check(pageIndex==4&&navigation[0].IsChecked!=true,"Sidebar destinations still switch pages after visiting Components");
+            Check(pageIndex==4&&navigation[0].IsChecked!=true,"Top bar pages still switch pages after visiting Components");
 
             OpenApplicationSettings();PumpDispatcher();
             var settings=Application.Current.Windows.OfType<Window>().First(x=>x.Title=="Application settings");

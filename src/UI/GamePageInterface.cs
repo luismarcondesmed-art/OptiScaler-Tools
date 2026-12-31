@@ -26,7 +26,7 @@ internal static partial class Program
 
         void GameCardAction(object sender,RoutedEventArgs e)
         {
-            // Raised by the buttons inside the list's cards; scroll bar buttons are not Button.
+            // Raised by the action button in a row of the list; scroll bar buttons are not Button.
             var button=e.OriginalSource as Button;var game=button==null?null:button.DataContext as InstalledGame;if(game==null)return;
             e.Handled=true;if(busy)return;
             string action=Convert.ToString(button.Tag);
@@ -44,7 +44,7 @@ internal static partial class Program
         void ShowGameLibrary()
         {
             if(busy||!ConfirmLeaveGameSettings())return;
-            gameAction=null;libraryHeading.Visibility=Visibility.Visible;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);UpdateContentBackdrop();TrackPage();
+            gameAction=null;libraryHome.Visibility=Visibility.Visible;gameViews.Children[1].Visibility=Visibility.Collapsed;SelectPage(4);UpdateContentBackdrop();TrackPage();
         }
 
         // Unsaved per-game settings are offered for saving before leaving the Configuration tab.
@@ -74,8 +74,8 @@ internal static partial class Program
             if(gameDetails.Parent is Border)((Border)gameDetails.Parent).Child=null;
             gameWorkflow.Children.Clear();gameWorkflow.Width=double.NaN;gameWorkflow.HorizontalAlignment=HorizontalAlignment.Stretch;
             bool opening=gameAction==null;SelectPage(4);gameAction=action;
-            // The game's own header with Back replaces the page title.
-            libraryHeading.Visibility=Visibility.Collapsed;libraryHome.Visibility=Visibility.Collapsed;gameViews.Children[1].Visibility=Visibility.Visible;TrackPage();
+            // The game's own header with Back replaces the library and its list.
+            libraryHome.Visibility=Visibility.Collapsed;gameViews.Children[1].Visibility=Visibility.Visible;TrackPage();
             string tab=GameTabFor(action);
 
             var heading=new DockPanel{Margin=new Thickness(0,0,0,12)};

@@ -14,12 +14,12 @@ internal static partial class Program
 {
     sealed partial class MainWindow
     {
-        // Content widths where a page gains another column (host width in DIPs, without the sidebar).
+        // Content widths where a page gains another column (window width in DIPs).
         const double WideContent=1500,UltrawideContent=2200;
         const double TallContent=800;
         const double FormWidth=720;
         readonly List<TextBlock> pageSubtitles=new List<TextBlock>();
-        FrameworkElement libraryHeading;
+        string gameFilter="all",gameSort="name";
         Action<int> arrangeComponents,arrangeEditor;int layoutLevel=-1;
 
         // 0 = regular, 1 = wide (16:9 full screen), 2 = ultrawide. Pages only rearrange when the level changes.
@@ -27,7 +27,8 @@ internal static partial class Program
         {
             if(host.ActualWidth<=0)return;
             foreach(var subtitle in pageSubtitles)subtitle.Visibility=host.ActualHeight>=TallContent?Visibility.Visible:Visibility.Collapsed;
-            int level=host.ActualWidth>=UltrawideContent?2:host.ActualWidth>=WideContent?1:0;
+            // The pages that rearrange always have the full width; the library beside its list must not switch them back and forth.
+            int level=canvas.ActualWidth>=UltrawideContent?2:canvas.ActualWidth>=WideContent?1:0;
             if(layoutLevel==level)return;
             layoutLevel=level;arrangeComponents(level);arrangeEditor(level);
         }
@@ -45,7 +46,7 @@ internal static partial class Program
         StackPanel EmptyState(string glyph,TextBlock message,params UIElement[] tools)
         {
             var panel=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(24)};
-            var icon=new TextBlock{Text=glyph,FontFamily=SidebarIconFont,FontSize=32,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,12)};
+            var icon=new TextBlock{Text=glyph,FontFamily=IconFont,FontSize=32,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,12)};
             icon.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");panel.Children.Add(icon);
             message.FontSize=14;message.TextAlignment=TextAlignment.Center;message.HorizontalAlignment=HorizontalAlignment.Center;message.MaxWidth=420;
             message.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");panel.Children.Add(message);
@@ -204,7 +205,7 @@ internal static partial class Program
         void ShowInstallOptions(bool open)
         {
             installOptions.Visibility=open?Visibility.Visible:Visibility.Collapsed;
-            var label=Row();var chevron=new TextBlock{Text=open?"\uE70E":"\uE70D",FontFamily=SidebarIconFont,FontSize=12,Margin=new Thickness(0,1,8,0),VerticalAlignment=VerticalAlignment.Center};
+            var label=Row();var chevron=new TextBlock{Text=open?"\uE70E":"\uE70D",FontFamily=IconFont,FontSize=12,Margin=new Thickness(0,1,8,0),VerticalAlignment=VerticalAlignment.Center};
             label.Children.Add(chevron);label.Children.Add(new TextBlock{Text="Advanced options",FontSize=14,VerticalAlignment=VerticalAlignment.Center});installOptionsToggle.Content=label;
             installOptionsToggle.ToolTip="Package version, OptiPatcher and load method";
             AutomationProperties.SetName(installOptionsToggle,"Advanced options");AutomationProperties.SetItemStatus(installOptionsToggle,open?"Expanded":"Collapsed");
@@ -219,7 +220,7 @@ internal static partial class Program
             installChecks.Children.Clear();
             Action<bool,string> line=(done,text)=>{
                 var row=new DockPanel{Margin=new Thickness(0,0,0,6)};
-                var glyph=new TextBlock{Text=done?"\uE73E":"\uEA3A",FontFamily=SidebarIconFont,FontSize=14,Width=24,Margin=new Thickness(0,2,0,0)};
+                var glyph=new TextBlock{Text=done?"\uE73E":"\uEA3A",FontFamily=IconFont,FontSize=14,Width=24,Margin=new Thickness(0,2,0,0)};
                 glyph.SetResourceReference(TextBlock.ForegroundProperty,done?"Success":"TextMuted");row.Children.Add(glyph);
                 var label=new TextBlock{Text=text,FontSize=14};label.SetResourceReference(TextBlock.ForegroundProperty,done?"TextPrimary":"TextMuted");
                 AutomationProperties.SetName(label,(done?"Ready: ":"Pending: ")+text);row.Children.Add(label);installChecks.Children.Add(row);
@@ -231,39 +232,54 @@ internal static partial class Program
 
         void BuildLibraryPage(){
             var page=Page("Games","Select a game to update or configure it.");
-            libraryHeading=(FrameworkElement)page.Children[0];
+            // The top bar already names the page, so the selected game and its artwork start at the top.
+            page.Children[0].Visibility=Visibility.Collapsed;
             var home=new Grid();libraryHome=home;
-            home.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320),MinWidth=280,MaxWidth=560});
-            home.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(5)});home.ColumnDefinitions.Add(new ColumnDefinition{MinWidth=300});
-            var divider=new GridSplitter{Width=5,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,Background=Token("Transparent"),ResizeDirection=GridResizeDirection.Columns,ResizeBehavior=GridResizeBehavior.PreviousAndNext,ToolTip="Drag to resize game list"};
-            Grid.SetColumn(divider,1);home.Children.Add(divider);
 
-            var pane=new DockPanel{Margin=new Thickness(0,0,8,0)};home.Children.Add(pane);
+            // The list sits beside the content, on the window material like the top bar.
+            var pane=new DockPanel{Margin=new Thickness(12,4,12,12),Visibility=Visibility.Collapsed};gamePane=pane;
+            AutomationProperties.SetName(pane,"Game list");Grid.SetRow(pane,1);canvas.Children.Insert(1,pane);
+            gamePaneDivider=new GridSplitter{Width=8,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Stretch,Background=Token("Transparent"),ResizeDirection=GridResizeDirection.Columns,ResizeBehavior=GridResizeBehavior.CurrentAndNext,Focusable=false,ToolTip="Drag to resize the game list",Visibility=Visibility.Collapsed};
+            Grid.SetRow(gamePaneDivider,1);canvas.Children.Add(gamePaneDivider);
+
             gameSearch.Style=(Style)FindResource("SearchBox");gameSearch.Tag="Search games";gameSearch.ToolTip="Search games by name, path or version  (/ or Ctrl+F)";
             AutomationProperties.SetName(gameSearch,"Search games");gameSearch.TextChanged+=(s,e)=>RefreshGames();Watch(gameSearch);
             DockPanel.SetDock(gameSearch,Dock.Top);pane.Children.Add(gameSearch);
 
-            // Library-wide commands stay with the list, so they never sit on top of the game's artwork.
-            var commands=new DockPanel{Margin=new Thickness(0,8,0,6)};DockPanel.SetDock(commands,Dock.Top);pane.Children.Add(commands);
-            var icons=Row();DockPanel.SetDock(icons,Dock.Right);commands.Children.Add(icons);
+            var summary=new DockPanel{Margin=new Thickness(12,8,0,8)};DockPanel.SetDock(summary,Dock.Top);pane.Children.Add(summary);
+            var icons=Row();DockPanel.SetDock(icons,Dock.Right);summary.Children.Add(icons);
+            var view=MenuCommand("Filter and sort","\uE71C",FillViewMenu);icons.Children.Add(view);
             // Occasional commands live in one labelled menu instead of a row of icons.
-            var more=MoreMenu("More library actions");Func<string,string,Action,MenuItem> entry=(label,glyph,run)=>MenuEntry(more,label,glyph,run);
+            var more=MenuCommand("More library actions","\uE712",null);icons.Children.Add(more);
+            Func<string,string,Action,MenuItem> entry=(label,glyph,run)=>MenuEntry(more,label,glyph,run);
             entry("Scan for games again","\uE72C",()=>{using(var gate=AcquireLock(2000))DiscoverGames();RefreshGames();});
             entry("Import installed game\u2026","\uE8B5",ImportInstalled).ToolTip="Register a game where OptiScaler Tools already installed OptiScaler.";
             removeMissing=entry("Remove missing games","\uE74D",()=>{int n=RemoveMissingGames();RefreshGames();status.Text=n==0?"No missing games found.":"Removed "+n+" missing game entr"+(n==1?"y.":"ies.");});
             removeMissing.ToolTip="Remove registered games whose executable is no longer on disk.";
-            icons.Children.Add(more);
-            updateAll=MakeButton("Update all",async()=>await Execute("all"));updateAll.FontSize=14;updateAll.Padding=new Thickness(12,8,16,8);updateAll.HorizontalAlignment=HorizontalAlignment.Left;updateAll.Margin=new Thickness(0);commands.Children.Add(updateAll);
-            gameCount.Margin=new Thickness(2,0,0,8);gameCount.FontSize=13;gameCount.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");DockPanel.SetDock(gameCount,Dock.Top);pane.Children.Add(gameCount);
+            gameCount.FontSize=13;gameCount.TextTrimming=TextTrimming.CharacterEllipsis;gameCount.VerticalAlignment=VerticalAlignment.Center;gameCount.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");summary.Children.Add(gameCount);
+
+            var commands=new System.Windows.Controls.Primitives.UniformGrid{Columns=2,Margin=new Thickness(0,8,0,0)};DockPanel.SetDock(commands,Dock.Bottom);pane.Children.Add(commands);
+            updateAll=MakeButton("Update all",async()=>await Execute("all"));updateAll.ToolTip="Update every game with the newest nightly and DLSS Enabler";
+            var addGame=MakeButton("Add a game",()=>SelectPage(1));addGame.ToolTip="Install OptiScaler into another game  (Alt+3)";AutomationProperties.SetName(addGame,"Add a game");
+            updateAll.Margin=new Thickness(0,0,4,0);addGame.Margin=new Thickness(4,0,0,0);
+            foreach(var button in new[]{updateAll,addGame}){button.FontSize=14;button.Padding=new Thickness(4,8,4,8);commands.Children.Add(button);}
 
             gameList.HorizontalContentAlignment=HorizontalAlignment.Stretch;gameList.SelectionMode=SelectionMode.Single;ScrollViewer.SetHorizontalScrollBarVisibility(gameList,ScrollBarVisibility.Disabled);Watch(gameList);
             AutomationProperties.SetName(gameList,"Installed games");
-            gameList.ItemContainerStyle=(Style)FindResource("ListTile");gameList.ItemTemplate=(DataTemplate)FindResource("GameCard");
+            gameList.ItemContainerStyle=(Style)FindResource("ListRow");gameList.ItemTemplate=(DataTemplate)FindResource("GameRow");
             gameList.AddHandler(Button.ClickEvent,new RoutedEventHandler(GameCardAction));
             gameList.SelectionChanged+=(s,e)=>RefreshGameSelection();gameList.MouseDoubleClick+=(s,e)=>{if(!busy&&gameList.SelectedItem!=null)OpenGameAction(SelectedGame(),"update");};pane.Children.Add(gameList);
 
+            var rowMenu=new ContextMenu{Style=(Style)FindResource(typeof(ContextMenu))};gameList.ContextMenu=rowMenu;
+            gameList.ContextMenuOpening+=(s,e)=>{
+                // CursorLeft is negative when the menu key opened it; a click has to be on a row.
+                var row=e.OriginalSource as DependencyObject;while(row!=null&&!(row is ListBoxItem)&&row is Visual)row=VisualTreeHelper.GetParent(row);
+                var game=gameList.SelectedItem as InstalledGame;if(busy||game==null||(e.CursorLeft>=0&&!(row is ListBoxItem))){e.Handled=true;return;}
+                FillGameMenu(rowMenu,game,true);
+            };
+
             // The hero clips its content, so it reaches into the page margin itself to keep room for the scroll bar.
-            gameHero.Margin=new Thickness(0,0,-12,0);Grid.SetColumn(gameHero,2);home.Children.Add(gameHero);
+            gameHero.Margin=new Thickness(0,0,-12,0);home.Children.Add(gameHero);
             gameViews.Children.Add(home);gameWorkflow.Margin=new Thickness(0,0,0,8);var workflowScroll=Scroll(gameWorkflow);workflowScroll.Visibility=Visibility.Collapsed;gameViews.Children.Add(workflowScroll);AddBody(page,gameViews);
             foreach(var choice in new[]{new Choice("dxgi","dxgi.dll"),new Choice("asi",".asi + version.dll"),new Choice("winmm","winmm.dll")})managedProxy.Items.Add(choice);
         }
@@ -274,6 +290,60 @@ internal static partial class Program
             var menu=new ContextMenu{Style=(Style)FindResource(typeof(ContextMenu))};Button more=null;
             more=LabelledCommand("More",name,"\uE712",()=>{menu.PlacementTarget=more;menu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;menu.IsOpen=true;});
             more.Margin=new Thickness(0);more.ContextMenu=menu;return more;
+        }
+
+        // An icon button that opens a menu below itself; the menu can be filled each time it opens.
+        Button MenuCommand(string name,string glyph,Action<ContextMenu> fill)
+        {
+            var menu=new ContextMenu{Style=(Style)FindResource(typeof(ContextMenu))};Button button=null;
+            button=IconCommand(name,glyph,()=>{if(fill!=null)fill(menu);menu.PlacementTarget=button;menu.Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom;menu.IsOpen=true;});
+            button.Margin=new Thickness(0);button.ContextMenu=menu;return button;
+        }
+
+        MenuItem MenuEntry(ContextMenu menu,string label,string glyph,Action run)
+        {
+            var item=new MenuItem{Header=label,Tag=glyph,Style=(Style)FindResource(typeof(MenuItem))};AutomationProperties.SetName(item,label);
+            item.Click+=(s,e)=>{if(busy)return;try{run();}catch(Exception ex){ShowError(ex);}};menu.Items.Add(item);return item;
+        }
+
+        void FillViewMenu(ContextMenu menu)
+        {
+            menu.Items.Clear();
+            Action<string,bool,Action> option=(label,current,choose)=>{
+                var item=MenuEntry(menu,label,current?"\uE73E":"",()=>{choose();RefreshGames();});if(current)AutomationProperties.SetItemStatus(item,"Selected");};
+            option("All games",gameFilter=="all",()=>gameFilter="all");
+            option("Updates available",gameFilter=="updates",()=>gameFilter="updates");
+            option("Needs attention",gameFilter=="attention",()=>gameFilter="attention");
+            menu.Items.Add(new Separator());
+            option("Sort by name",gameSort=="name",()=>gameSort="name");
+            option("Sort by last update",gameSort=="updated",()=>gameSort="updated");
+        }
+
+        // Everything one game offers, for its row's context menu and for Manage.
+        void FillGameMenu(ContextMenu menu,InstalledGame game,bool withActions)
+        {
+            menu.Items.Clear();
+            bool present=File.Exists(game.Executable);string next=game.PrimaryAction;
+            if(withActions)
+            {
+                if(next=="update")MenuEntry(menu,"Update","\uE895",()=>{gameList.SelectedItem=game;RunCardUpdate();});
+                else if(next=="repair")MenuEntry(menu,"Review and repair","\uE90F",()=>OpenGameAction(game,"update"));
+                else if(next=="locate")MenuEntry(menu,"Locate .exe","\uE721",()=>LocateMissingGame(game));
+                if(present)MenuEntry(menu,"Configure","\uE713",()=>OpenGameAction(game,"configure"));
+                menu.Items.Add(new Separator());
+            }
+            MenuEntry(menu,"Open game page","\uE8A7",()=>OpenGameAction(game,"update"));
+            if(present)
+            {
+                MenuEntry(menu,"Installation","\uE7B8",()=>OpenGameAction(game,"installation"));
+                MenuEntry(menu,"Appearance & files","\uEB9F",()=>OpenGameAction(game,"more"));
+                menu.Items.Add(new Separator());
+                MenuEntry(menu,"Edit INI file","\uE9E9",()=>OpenGameAction(game,"edit"));
+                MenuEntry(menu,"Open folder","\uE8B7",()=>Shell(game.Folder));
+                if(next=="update"&&NightlyStamp(GameUpdateTarget(game)??"")!=null)MenuEntry(menu,"See what's new","\uE789",()=>SelectPage(ChangelogPage));
+            }
+            menu.Items.Add(new Separator());
+            MenuEntry(menu,"Remove from list\u2026","\uE894",()=>ForgetWithConfirmation(game)).ToolTip="Forget this game. Its files are not changed.";
         }
 
         MenuItem MenuEntry(Button more,string label,string glyph,Action run)
@@ -331,7 +401,7 @@ internal static partial class Program
         static DataTemplate LogLevelTemplate()
         {
             var row=new FrameworkElementFactory(typeof(StackPanel));row.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
-            var glyph=new FrameworkElementFactory(typeof(TextBlock));glyph.Name="Glyph";glyph.SetValue(TextBlock.TextProperty,"\uE946");glyph.SetValue(TextBlock.FontFamilyProperty,SidebarIconFont);
+            var glyph=new FrameworkElementFactory(typeof(TextBlock));glyph.Name="Glyph";glyph.SetValue(TextBlock.TextProperty,"\uE946");glyph.SetValue(TextBlock.FontFamilyProperty,IconFont);
             glyph.SetValue(TextBlock.FontSizeProperty,13.0);glyph.SetValue(FrameworkElement.MarginProperty,new Thickness(0,0,6,0));glyph.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);glyph.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");row.AppendChild(glyph);
             var word=new FrameworkElementFactory(typeof(TextBlock));word.Name="Word";word.SetBinding(TextBlock.TextProperty,new Binding("Level"));word.SetValue(TextBlock.FontSizeProperty,13.0);word.SetResourceReference(TextBlock.ForegroundProperty,"TextMuted");row.AppendChild(word);
             var template=new DataTemplate(typeof(UiLogRow)){VisualTree=row};

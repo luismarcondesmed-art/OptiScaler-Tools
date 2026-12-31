@@ -4,16 +4,18 @@ A portable Windows app for preparing OptiScaler nightlies, installing them into 
 
 ## Interface
 
-The WPF interface follows Windows 11: native Mica behind the title bar and the navigation pane, opaque content, Segoe Fluent icons, and one accent colour taken from **Windows Settings → Personalization → Colors** (adjusted when needed so it stays readable).
+The WPF interface follows Windows 11: native Mica behind the top bar and the game list, opaque content, Segoe Fluent icons, and one accent colour taken from **Windows Settings → Personalization → Colors** (adjusted when needed so it stays readable).
 
-- **Games** (`Alt+1`) — every game with OptiScaler, its status and the next useful action. **More** has *Scan for games again*, *Import installed game* and *Remove missing games*.
-- **Add a game** (`Alt+3`) — choose the game executable and press **Install**. Package version, OptiPatcher and load method are under **Advanced options**; the defaults are the recommended ones.
+The pages are at the top, in the window's title bar, with **Settings** on the right. On **Games**, the list of games is on the left and the selected game takes the rest; `Ctrl+B` hides or shows the list. The other pages use the full width.
+
+- **Games** (`Alt+1`) — every game with OptiScaler and its state. An arrow marks a game with an update. The filter button shows only games with updates or that need attention, and sorts by name or last update. **⋯** has *Scan for games again*, *Import installed game* and *Remove missing games*. Right-click a game, or press `Shift+F10`, for its commands; **Manage** has the same ones.
+- **Add a game** (`Alt+3`, or the button under the list) — choose the game executable and press **Install**. Package version, OptiPatcher and load method are under **Advanced options**; the defaults are the recommended ones.
 - **Changelog** (`Alt+6`) — what changed in each OptiScaler nightly, in plain sentences, with filters, search and the version each game uses. It also says how many versions your games are behind and updates them.
 - **INI editor** (`Alt+4`) — every `OptiScaler.ini` setting, for an **Installed game** or for the **Package defaults**. It opens on the game selected in Games.
 - **Activity** (`Alt+5`) — what the app did, with filters and saved sessions.
 - **Settings** — app updates, theme, startup, SteamGridDB, storage and advanced tools.
 
-- **Components** — the prepared OptiScaler nightly, Streamline and DLSS Enabler. Installing or updating a game prepares the newest nightly automatically, so this page is not in the sidebar: open it from **Settings → Startup & downloads → Components** or with `Alt+2`.
+- **Components** — the prepared OptiScaler nightly, Streamline and DLSS Enabler. Installing or updating a game prepares the newest nightly automatically, so this page is not in the top bar: open it from **Settings → Startup & downloads → Components** or with `Alt+2`.
 
 The grouping follows OptiScaler's own upscaling and frame-generation input/output concepts. This is a separate application, not an official OptiScaler manager.
 
@@ -26,7 +28,7 @@ References used for the design and settings:
 
 ### Backdrop
 
-The app requests native Mica (`DWMWA_SYSTEMBACKDROP_TYPE`) in the current theme. Only the title bar and the navigation pane show it; pages, cards, popups and dialogs are opaque, so text always sits on a known colour. In high contrast or when Mica is unavailable, a solid colour is used. Mica availability and appearance depend on Windows, composition, and the user's system settings.
+The app requests native Mica (`DWMWA_SYSTEMBACKDROP_TYPE`) in the current theme. Only the top bar and the game list show it; pages, cards, popups and dialogs are opaque, so text always sits on a known colour. In high contrast or when Mica is unavailable, a solid colour is used and the regular Windows title bar stays above the pages. Mica availability and appearance depend on Windows, composition, and the user's system settings.
 
 ## Editing an INI
 
@@ -196,7 +198,7 @@ Darner v2026.12.26.01 and later fit the interface to ultrawide displays themselv
 
 larp-more-better and Darner are updated often, by their own updaters. If such an update removed OptiScaler, **Update all** installs it again and keeps the game's saved settings. Other games without an installation are only reported.
 
-**Games** in the sidebar maintains a persistent list of installations managed by this app. Successful installs are added automatically, with the executable path, OptiScaler and Streamline versions, loader, OptiPatcher preference, last update time, and per-game result code. Installations from earlier versions are recovered from successful session logs and the configured game when their installation manifests are still available. **Import installed** adds another existing installation by selecting its game executable and verifying its OptiScaler Tools manifest.
+**Games** maintains a persistent list of installations managed by this app. Successful installs are added automatically, with the executable path, OptiScaler and Streamline versions, loader, OptiPatcher preference, last update time, and per-game result code. Installations from earlier versions are recovered from successful session logs and the configured game when their installation manifests are still available. **Import installed** adds another existing installation by selecting its game executable and verifying its OptiScaler Tools manifest.
 
 **Update all** checks and prepares the latest nightly once, then updates every registered game in sequence. Each game keeps its installed loader and OptiPatcher preference. Existing INI values, custom sections, and comments are retained; missing settings from the new package are added. Supported OptiPatcher installation may enable `LoadAsiPlugins` as required. Each game receives its own file backup and transaction. Close the games first.
 
@@ -295,7 +297,7 @@ Use More > Choose artwork to give a game its own background. One local image is 
 
 The selected game automatically downloads a static hero background from SteamGridDB API v2 when an API key is configured. Steam App IDs are detected from steam_appid.txt or the matching Steam appmanifest, including games whose executable is in a nested folder. Other games use an exact normalized title match or one unambiguous full title ending in the executable's normalized name (six characters minimum). Ambiguous results require selection under More > SteamGridDB artwork. That screen provides game search, key configuration and a manual download retry.
 
-The game's background is a full-width band behind the top of the window area beside the sidebar, like a Steam library hero. SteamGridDB heroes are wide (about 3:1), so the art is fitted to the width at its own aspect ratio and native resolution: nothing is cropped, zoomed or blurred, and it keeps its colours. Only its lower edge dissolves into the window material (Mica or solid, light or dark), with a lighter touch under the game list. In **Installed games** the title, toolbar and list sit on the art, and the game's name sits where the art fades, with a soft theme-coloured glow for contrast; status and actions follow below. On the game page the same band heads the page behind Back and the name, then gives way to the cards. Pages that are not about one game (Configuration, Activity logs, Components) keep a plain surface, and games without artwork keep a plain information card.
+The game's background is a full-width band at the top of the content, beside the game list, like a Steam library hero. SteamGridDB heroes are wide (about 3:1), so the art is fitted to the width at its own aspect ratio and native resolution: nothing is cropped, zoomed or blurred, and it keeps its colours. Only its lower edge dissolves into the window material (light or dark). In **Games** the game's name sits where the art fades, with a soft theme-coloured glow for contrast; status and actions follow below. On the game page the same band heads the page behind Back and the name, then gives way to the cards. Pages that are not about one game (Configuration, Activity logs, Components) keep a plain surface, and games without artwork keep a plain information card.
 
 **Choose SteamGridDB background** chooses the game itself too. A **Game** row at the top has a name field, **Search** and a list of SteamGridDB matches. When the game is not matched automatically (no Steam App ID and no single exact title match), pick the right entry there and its artwork loads in place. Applying an image also saves that game match.
 
@@ -333,7 +335,7 @@ The interface uses Segoe UI Variable / Segoe UI, with 15–16 px body text and l
 SteamGridDB results render explicit game titles. The themed selector is verified with a simulated API response; this does not diagnose an unseen network error or screenshot.
 
 ## Harbor appearance
-The application now uses a neutral Harbor-inspired sidebar and solid surfaces. Choose System, Dark or Light in the sidebar. System follows Windows; manual choices persist. The previous executable is retained under work/OptiScaler-Tools.pre-harbor.exe during development. See docs/design-validation/README.md for verification scope and limitations.
+The application now uses a neutral Harbor-inspired top bar and solid surfaces. Choose System, Dark or Light in Settings. System follows Windows; manual choices persist. The previous executable is retained under work/OptiScaler-Tools.pre-harbor.exe during development. See docs/design-validation/README.md for verification scope and limitations.
 
 ## Source distribution and storage
 See PUBLISHING.md for the clean GitHub source export, Windows build workflow and storage policy. Run src/Export-GitHub.ps1 to create a source-only ZIP. Runtime components, prepared nightlies, personal configuration, credentials, logs and development artifacts are excluded. Disposable gallery previews use a 30-day/128 MiB retention target; selected artwork and rollback data are retained.

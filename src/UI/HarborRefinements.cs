@@ -53,7 +53,7 @@ internal static partial class Program {
             else if(key=="detect from steam")glyph="\uE721";
             var text=new ActionText{Label=label,VerticalAlignment=VerticalAlignment.Center};
             text.SetBinding(TextBlock.ForegroundProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(Control),1)});
-            text.Inlines.Add(new Run(glyph){FontFamily=SidebarIconFont,FontSize=16,BaselineAlignment=BaselineAlignment.Center});
+            text.Inlines.Add(new Run(glyph){FontFamily=IconFont,FontSize=16,BaselineAlignment=BaselineAlignment.Center});
             text.Inlines.Add(new Run("  "+label){BaselineAlignment=BaselineAlignment.Center});return text;
         }
         UIElement ManagementGroup(string title,string glyph,params Button[] buttons)
