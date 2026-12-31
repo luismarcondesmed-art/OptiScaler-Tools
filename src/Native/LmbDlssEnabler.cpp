@@ -2,10 +2,12 @@
 // OptiScaler and fills in what larp-more-better's direct NGX path does differently from Streamline:
 //   DLSSG.IsRecording  - without it DLSS Enabler closes the caller's command list, whose own Close then fails (E_FAIL).
 //   DLSSG.EnableInterp - without it DLSS Enabler succeeds but writes nothing, so the generated pictures stay black.
-//   DLSSG.MvecScale    - larp-more-better normalizes it by the vector size, DLSS Enabler expects pixels. Uncorrected, motion
-//                        is ignored and moving objects are doubled.
+//   DLSSG.MvecScale    - larp-more-better before 0.9 normalizes it by the vector size, DLSS Enabler expects pixels. Uncorrected,
+//                        motion is ignored and moving objects are doubled. 0.9 sends pixels; scaled again, moving objects show
+//                        the scenery through them.
 //   DLSSG.Reset        - larp-more-better sets it on the first generated picture only. The others of the same frame would then be
 //                        blended with the picture before the camera cut, so it is repeated for the whole group.
+// It also corrects the depth and vectors, so a fast car is not repeated on the road beneath it (DarnerGuides.h).
 // Installed as OptiScaler\custom\LmbDlssEnabler\dlssg\nvngx_dlssg.dll.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -38,9 +40,10 @@ struct Parameters
     virtual void Reset() = 0;
 };
 
-#ifdef CORRECT_GUIDES
-#include "DarnerGuides.h"
+#ifndef GUIDES_LOG
+#define GUIDES_LOG L"OptiScaler-Tools-LMB-FG.log"
 #endif
+#include "DarnerGuides.h"
 
 static HMODULE self;
 static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
@@ -81,16 +84,12 @@ FORWARD(Shutdown, (), ())
 FORWARD(Shutdown1, (void* device), (device))
 FORWARD(GetScratchBufferSize, (int feature, const Parameters* parameters, size_t* size), (feature, parameters, size))
 FORWARD(CreateFeature, (void* list, int feature, Parameters* parameters, void** handle), (list, feature, parameters, handle))
-#ifndef CORRECT_GUIDES
-FORWARD(ReleaseFeature, (void* handle), (handle))
-#else
 extern "C" __declspec(dllexport) Result NVSDK_NGX_D3D12_ReleaseFeature(void* handle)
 {
     static auto real = Forward<Result (*)(void*)>("DLSSG_NVSDK_NGX_D3D12_ReleaseFeature");
     Guides::Free();
     return real != nullptr ? real(handle) : Fail;
 }
-#endif
 FORWARD(GetFeatureRequirements, (void* adapter, const void* discovery, void* supported), (adapter, discovery, supported))
 
 extern "C" __declspec(dllexport) Result NVSDK_NGX_D3D12_PopulateParameters_Impl(Parameters* parameters)
@@ -102,6 +101,13 @@ extern "C" __declspec(dllexport) Result NVSDK_NGX_D3D12_PopulateParameters_Impl(
     if (Succeeded(result) && parameters != nullptr && Succeeded(parameters->Get("DLSSG.MultiFrameCountMax", &most)) && most > 5)
         parameters->Set("DLSSG.MultiFrameCountMax", 5);
     return result;
+}
+
+// A normalized scale is a few pixels at most over the size (1/2000); one in pixels is about 1, or the size itself.
+static bool Normalized(float scale, unsigned int size)
+{
+    const float pixels = scale < 0 ? -scale : scale;
+    return pixels * (float) size <= 16.0f;
 }
 
 static void SetIfMissing(Parameters* parameters, const char* name)
@@ -139,15 +145,14 @@ extern "C" __declspec(dllexport) Result NVSDK_NGX_D3D12_EvaluateFeature(void* li
     const bool scaled = wanted && parameters != nullptr && Succeeded(parameters->Get("DLSSG.MvecScaleX", &x)) &&
                         Succeeded(parameters->Get("DLSSG.MvecScaleY", &y)) &&
                         Succeeded(parameters->Get("DLSSG.MVecsSubrectWidth", &width)) &&
-                        Succeeded(parameters->Get("DLSSG.MVecsSubrectHeight", &height)) && width != 0 && height != 0;
+                        Succeeded(parameters->Get("DLSSG.MVecsSubrectHeight", &height)) && width != 0 && height != 0 &&
+                        Normalized(x, width) && Normalized(y, height);
     if (scaled)
     {
         parameters->Set("DLSSG.MvecScaleX", x * (float) width);
         parameters->Set("DLSSG.MvecScaleY", y * (float) height);
     }
-#ifdef CORRECT_GUIDES
     Guides::Swap guides(self, list, parameters, index, resetGroup);
-#endif
     Result result = real(list, handle, parameters, callback);
     if (scaled)
     {

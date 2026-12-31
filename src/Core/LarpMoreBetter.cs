@@ -52,7 +52,8 @@ internal static partial class Program
     }
     static bool LmbHasNvidia() {return LmbNvapiPresent??File.Exists(Path.Combine(Environment.SystemDirectory,"nvapi64.dll"));}
     // fakenvapi answers larp-more-better's Reflex calls without GPU spoofing. Its automatic output, Anti-Lag 2, held every frame for
-    // about 185 ms with frame generation on; LatencyFleX 2 did not. NVIDIA GPUs keep their own Reflex.
+    // about 185 ms with frame generation on; LatencyFleX 2 did not. It lost the device of an RX 9070 XT in a
+    // synthetic test; LatencyFleX 1 (2) is the fallback should that happen in the game. NVIDIA GPUs keep their own Reflex.
     static void ApplyLmbLowLatency(IniDocument ini,bool keepExplicit) {
         bool nvidia=LmbHasNvidia();
         if(!keepExplicit||IsAutomatic(ini.Get("fakenvapi","UseFakenvapi")))ini.Set("fakenvapi","UseFakenvapi",nvidia?"false":"true");

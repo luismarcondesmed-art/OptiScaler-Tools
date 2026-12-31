@@ -81,6 +81,19 @@ static float Noise() { static unsigned x = 1; x = x * 1664525 + 1013904223; retu
 extern "C" __declspec(dllexport) int Run(const wchar_t* streamline, const wchar_t* models, bool supportOnly) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     IDXGIFactory1* one = nullptr; IDXGIFactory6* six = nullptr; IDXGIAdapter1* adapter = nullptr; DXGI_ADAPTER_DESC1 d{};
+    // The settings' question comes first and is the only one by preference that is answered with an NVIDIA card.
+    IDXGIAdapter1* described = nullptr;
+    for (int turn = 0; turn < 2; ++turn) {
+        CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&one));
+        one->QueryInterface(__uuidof(IDXGIFactory6), reinterpret_cast<void**>(&six));
+        six->EnumAdapterByGpuPreference(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, __uuidof(IDXGIAdapter1), reinterpret_cast<void**>(&adapter));
+        adapter->GetDesc1(&d); printf("     asked %d: %ls (%04x), %llu MB\n", turn + 1, d.Description, d.VendorId, static_cast<unsigned long long>(d.DedicatedVideoMemory >> 20));
+        Check(turn ? d.VendorId != 0x10DE : d.VendorId == 0x10DE && wcsstr(d.Description, L"RTX 50") && d.DedicatedVideoMemory, turn ? "later questions get the real card" : "the settings see an RTX 50");
+        IDXGIOutput* screen = nullptr;
+        Check(SUCCEEDED(adapter->EnumOutputs(0, &screen)), "with its screens"); if (screen) screen->Release();
+        if (turn) adapter->Release(); else described = adapter;
+        six->Release(); one->Release();
+    }
     CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&one));
     bool nvidia = false;
     for (UINT i = 0; SUCCEEDED(one->EnumAdapters1(i, &adapter)); ++i) {
@@ -117,6 +130,10 @@ extern "C" __declspec(dllexport) int Run(const wchar_t* streamline, const wchar_
     said = supported(1001, &info); printf("     DLSS Ray Reconstruction: %d\n", said); Check(said == 0, "DLSS Ray Reconstruction is supported");
     ID3D12Device* device = nullptr;
     Check(SUCCEEDED(D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_12_0, __uuidof(ID3D12Device), reinterpret_cast<void**>(&device))), "a device");
+    // Only now: larp-more-better has made no device yet when it asks the questions above.
+    ID3D12Device* made = nullptr;
+    Check(SUCCEEDED(D3D12CreateDevice(described, D3D_FEATURE_LEVEL_12_0, __uuidof(ID3D12Device), reinterpret_cast<void**>(&made))), "a device can be made on the card the settings see"); if (made) made->Release();
+    described->Release();
     said = setDevice(device); printf("     slSetD3DDevice: %d\n", said); Check(said == 0, "Streamline takes the device");
     int (*range)(const RrOptions*, RrSettings*) = nullptr;
     function(1001, "slDLSSDGetOptimalSettings", reinterpret_cast<void**>(&range));

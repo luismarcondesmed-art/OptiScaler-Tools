@@ -2,6 +2,7 @@
 // shader-readable state in which NGX receives them. Whatever cannot be handled leaves the caller's parameters as they are.
 // An empty file named "repeated-car-fix.off" beside this DLL turns it off, also while the game runs.
 #include <d3d12.h>
+#include <math.h>
 #include <stdio.h>
 #include "DarnerGuidesBrightness.h"
 #include "DarnerGuidesCorrect.h"
@@ -33,7 +34,7 @@ static void Tell(const char* what)
     told = what;
     wchar_t path[MAX_PATH + 40];
     DWORD length = GetTempPathW(MAX_PATH, path);
-    if (length == 0 || length >= MAX_PATH || wcscat_s(path, L"OptiScaler-Tools-Darner-FG.log") != 0) return;
+    if (length == 0 || length >= MAX_PATH || wcscat_s(path, GUIDES_LOG) != 0) return;
     HANDLE file = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_ALWAYS, 0, nullptr);
     if (file == INVALID_HANDLE_VALUE) return;
     LARGE_INTEGER bytes;
@@ -229,7 +230,10 @@ static bool Record(ID3D12GraphicsCommandList* list, Parameters* p, ID3D12Resourc
     Turn(list, writes, 2, Writable, Readable);
     latest = current;
     previous = true;
-    Tell("active");
+    // A camera that never moves means that the game does not send its own: still objects cannot be told from moving ones then.
+    static bool moved;
+    for (int i = 0; i < 16 && !moved; i++) moved = fabsf(frame.matrix[i] - (i % 5 == 0 ? 1.0f : 0.0f)) > 1e-4f;
+    Tell(moved ? "active" : "active, the camera has not moved yet");
     return true;
 }
 

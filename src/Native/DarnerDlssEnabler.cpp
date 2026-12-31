@@ -3,5 +3,5 @@
 // It also corrects the depth and vectors, so a fast car is not repeated on the road beneath it (DarnerGuides.h).
 // Installed as OptiScaler\custom\DarnerDlssEnabler\dlssg\nvngx_dlssg.dll.
 #define MVEC_SCALE_IN_PIXELS
-#define CORRECT_GUIDES
+#define GUIDES_LOG L"OptiScaler-Tools-Darner-FG.log"
 #include "LmbDlssEnabler.cpp"

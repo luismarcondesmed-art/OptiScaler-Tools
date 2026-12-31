@@ -42,32 +42,56 @@ void Brightness(uint3 id : SV_DispatchThreadID)
 
 float2 Motion(int2 at) { return vectorsIn.Load(int3(at, 0)) * toPixels; }
 
-// Whether the vector is what the camera's own movement gives.
+// Whether the vector is what the camera's own movement gives. A game's vectors are not exact. With a narrow limit neighbouring pixels were judged
+// differently, and the generator made dark dots of that; what really moves is far beyond this one.
 bool StandsStill(int2 at, float2 motion, out float previousDepth)
 {
     float2 uv = (at + 0.5) / size;
     float4 p = mul(float4(uv.x * 2 - 1, 1 - uv.y * 2, depthIn.Load(int3(at, 0)), 1), toPrevious);
     previousDepth = saturate(p.z / p.w);
     float2 expected = (float2(p.x, -p.y) / p.w * 0.5 + 0.5 - uv) * size;
-    return p.w > 0 && distance(expected, motion) < 1 + 0.05 * length(expected);
+    return p.w > 0 && distance(expected, motion) < 2 + 0.2 * length(expected);
 }
 
-// Relative difference between the surroundings now and in the previous picture. Relative, so that it also works at night.
-float Mismatch(int2 at, float2 motion)
+// Difference between the surroundings now and in the previous picture. x: relative, so that it also works at night. y: of the pattern alone, each
+// picture by its own average. A lamp that flickers changes x wherever its light falls, whatever moves there, but not y.
+float2 Mismatch(int2 at, float2 motion)
 {
     uint w, h;
     before.GetDimensions(w, h);
-    float difference = 0, sum = 0.004;
+    float difference = 0, sumA = 0.002, sumB = 0.002;
+    float a[9], b[9];
+    uint n = 0;
     [unroll] for (int y = -1; y <= 1; y++)
         [unroll] for (int x = -1; x <= 1; x++)
         {
             int2 p = clamp(at + int2(x, y) * 2, 0, (int2) size - 1);
-            float a = now.Load(int3(p, 0));
-            float b = before.SampleLevel(linearClamp, clamp(p + 0.5 + motion, 0.5, size - 0.5) / float2(w, h), 0);
-            difference += abs(a - b);
-            sum += a + b;
+            a[n] = now.Load(int3(p, 0));
+            b[n] = before.SampleLevel(linearClamp, clamp(p + 0.5 + motion, 0.5, size - 0.5) / float2(w, h), 0);
+            difference += abs(a[n] - b[n]);
+            sumA += a[n];
+            sumB += b[n];
+            n++;
         }
-    return difference / sum;
+    float pattern = 0;
+    [unroll] for (n = 0; n < 9; n++) pattern += abs(a[n] / sumA - b[n] / sumB);
+    return float2(difference / (sumA + sumB), pattern * 0.5);
+}
+
+// What leaves the picture has no vector in the next one, so the generator treats a strip along the edges in its own way. With the corrected depth the
+// strip's inner border became visible, like a pane laid around the picture. There the depth stays as it is; no car is ever hidden behind the edge.
+bool Leaves(int2 at, float2 motion)
+{
+    float2 next = at + 0.5 - motion * 1.5;
+    return any(next < 0) || any(next >= size);
+}
+
+// Whether something that moves by itself hid this place in the previous picture. It moves little on the screen, so its present place is used.
+bool WasHidden(int2 at, float2 motion)
+{
+    int2 then = (int2) (at + 0.5 + motion);
+    float ignored;
+    return all(then >= 0) && all(then < (int2) size) && !StandsStill(then, Motion(then), ignored);
 }
 
 static const uint Tile = 16, Directions = 6;
@@ -78,14 +102,18 @@ static const uint Tile = 16, Directions = 6;
 [numthreads(8, 8, 1)]
 void Movers(uint3 id : SV_DispatchThreadID)
 {
-    uint found = 0;
-    [loop] for (int i = 0; i < 16 && found == 0; i++)
+    uint found = 0, moving = 0;
+    [loop] for (int i = 0; i < 16; i++)
     {
         int2 at = id.xy * Tile + int2(i & 3, i >> 2) * 4 + 2;
         float ignored;
-        if (all(at < (int2) size) && !StandsStill(at, Motion(at), ignored)) found = (at.y << 16 | at.x) + 1;
+        if (all(at < (int2) size) && !StandsStill(at, Motion(at), ignored))
+        {
+            found = (at.y << 16 | at.x) + 1;
+            moving++;
+        }
     }
-    moversOut[id.xy] = found;
+    moversOut[id.xy] = moving >= 3 ? found : 0; // a single one is an error in the vectors
 }
 
 [RootSignature(ROOT)]
@@ -120,11 +148,11 @@ void Correct(uint3 id : SV_DispatchThreadID)
     float depth = depthIn.Load(int3(at, 0)), previousDepth;
     float2 vector_ = vectorsIn.Load(int3(at, 0)), motion = vector_ * toPixels;
     bool still = StandsStill(at, motion, previousDepth);
-    float depthThen = still ? previousDepth : depth;
+    float depthThen = still && !Leaves(at, motion) && NearestMover(at, 0) != 0 ? previousDepth : depth;
     uint travelling = 0;
     [branch] if (still && hasPrevious != 0 && dot(motion, motion) >= 4)
     {
-        float best = -1;
+        float best = -1, ownPattern = 0;
         float2 tried = 1e9;
         [loop] for (uint d = 0; d < Directions; d++)
         {
@@ -135,14 +163,18 @@ void Correct(uint3 id : SV_DispatchThreadID)
             tried = moves;
             if (best < 0)
             {
-                float own = Mismatch(at, motion);
-                if (own < 0.03) break;
-                best = own * 0.45;
+                float2 own = Mismatch(at, motion);
+                if (own.x < 0.03 || own.y < 0.02) break;
+                // A place that has just come into view differs from the previous picture whatever it does, so that proves little.
+                bool hidden = WasHidden(at, motion);
+                if (hidden && (NearestMover(at, 3) != 0 || NearestMover(at, 4) != 0)) break; // beside the object, not beneath it
+                best = own.x * (hidden ? 0.2 : 0.45);
+                ownPattern = own.y * (hidden ? 0.3 : 0.7);
             }
-            float with = Mismatch(at, moves);
-            if (with < best)
+            float2 with = Mismatch(at, moves);
+            if (with.x < best && with.y < ownPattern)
             {
-                best = with;
+                best = with.x;
                 depthThen = depth;
                 vector_ = its;
                 travelling = 1;
@@ -154,7 +186,33 @@ void Correct(uint3 id : SV_DispatchThreadID)
     travelsOut[at] = travelling;
 }
 
-// The inside of a shadow is too even to tell its motion. What lies between a moving object and a travelling edge below it travels, too.
+// How many of the 25 places around it travel. The picture's noise and flickering lights make single pixels seem to.
+uint Travelling(int2 at)
+{
+    uint n = 0;
+    [unroll] for (int y = -2; y <= 2; y++)
+        [unroll] for (int x = -2; x <= 2; x++) n += travels.Load(int3(at + int2(x, y), 0));
+    return n;
+}
+static const uint Enough = 15;
+
+// The shadow of a car is wide. Where sunlight meets the shade of a tree, only narrow patches seem to travel; they drew stripes down the road.
+bool Wide(int2 at)
+{
+    static const float slopes[4] = { 0, -0.45, 0.45, 1 }; // its edge is slanted when the car is seen from the side
+    int apart = max((int) (size.y / 100), 1) * 2;
+    bool wide = false;
+    [loop] for (uint s = 0; s < 4 && !wide; s++)
+    {
+        uint n = 0;
+        [unroll] for (int x = -4; x <= 4; x++) n += travels.Load(int3(at + int2(x * apart, x * apart * slopes[s]), 0));
+        wide = n >= 6;
+    }
+    return wide;
+}
+
+// The neighbours decide together. The inside of a shadow is too even to tell its motion: what lies between a moving object and a travelling edge
+// below it travels, too.
 [RootSignature(ROOT)]
 [numthreads(8, 8, 1)]
 void Fill(uint3 id : SV_DispatchThreadID)
@@ -162,13 +220,23 @@ void Fill(uint3 id : SV_DispatchThreadID)
     if (any(id.xy >= (uint2) size) || hasPrevious == 0) return;
     int2 at = id.xy;
     uint above = NearestMover(at, 0);
-    if (above == 0 || travels.Load(int3(at, 0)) != 0) return;
-    float ignored;
+    bool travelling = travels.Load(int3(at, 0)) != 0;
+    if (travelling && Travelling(at) >= Enough && Wide(at)) return;
+    float previousDepth;
     float2 motion = Motion(at);
-    if (dot(motion, motion) < 4 || !StandsStill(at, motion, ignored)) return;
+    if (travelling)
+    {
+        StandsStill(at, motion, previousDepth);
+        depthOut[at] = Leaves(at, motion) ? depthIn.Load(int3(at, 0)) : previousDepth;
+        vectorsOut[at] = vectorsIn.Load(int3(at, 0));
+    }
+    if (above == 0 || dot(motion, motion) < 4 || !StandsStill(at, motion, previousDepth)) return;
+    // A tile at the object's side holds some of it, too. Only what is straight below it counts.
+    int2 over = int2(at.x, Point(above).y), higher = int2(at.x, max(over.y - (int) Tile, 0));
+    if (StandsStill(over, Motion(over), previousDepth) && StandsStill(higher, Motion(higher), previousDepth)) return;
     int pace = max((int) (size.y / 100), 1);
     [loop] for (int down = 1; down <= 30; down++)
-        if (travels.Load(int3(at + int2(0, down * pace), 0)) != 0)
+        if (travels.Load(int3(at + int2(0, down * pace), 0)) != 0 && Travelling(at + int2(0, down * pace)) >= Enough && Wide(at + int2(0, down * pace)))
         {
             depthOut[at] = depthIn.Load(int3(at, 0));
             vectorsOut[at] = vectorsIn.Load(int3(Point(above), 0));
